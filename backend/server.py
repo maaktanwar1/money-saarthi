@@ -1291,6 +1291,135 @@ async def google_auth(request: Request, response: Response):
         logging.error(f"Google auth error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+# ==================== EMAIL AUTH ROUTES ====================
+
+class EmailRegister(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+
+class EmailLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+@api_router.post("/auth/register")
+async def register_with_email(data: EmailRegister, response: Response):
+    """Register a new user with email and password"""
+    try:
+        import bcrypt
+        
+        # Check if user already exists
+        existing_user = await db.users.find_one({"email": data.email.lower()})
+        if existing_user:
+            raise HTTPException(status_code=400, detail="Email already registered. Please login.")
+        
+        # Hash password
+        password_hash = bcrypt.hashpw(data.password.encode('utf-8'), bcrypt.gensalt())
+        
+        # Create user
+        user_id = str(uuid.uuid4())
+        user_data = {
+            "user_id": user_id,
+            "email": data.email.lower(),
+            "name": data.name,
+            "password_hash": password_hash.decode('utf-8'),
+            "picture": None,
+            "phone": None,
+            "trading_experience": None,
+            "years_trading": None,
+            "preferred_style": None,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "subscription": {
+                "plan": "free",
+                "status": "active",
+                "expires_at": None
+            }
+        }
+        
+        await db.users.insert_one(user_data)
+        
+        # Create session
+        session_token = secrets.token_urlsafe(32)
+        await db.user_sessions.insert_one({
+            "session_token": session_token,
+            "user_id": user_id,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+        })
+        
+        # Set cookie
+        response.set_cookie(
+            key="session_token",
+            value=session_token,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            max_age=30*24*60*60,
+            path="/"
+        )
+        
+        # Return user (without password)
+        user_response = {k: v for k, v in user_data.items() if k != 'password_hash' and k != '_id'}
+        return {"user": user_response, "needs_profile": True}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Registration error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/auth/login")
+async def login_with_email(data: EmailLogin, response: Response):
+    """Login user with email and password"""
+    try:
+        import bcrypt
+        
+        # Find user
+        user = await db.users.find_one({"email": data.email.lower()})
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+        
+        # Check if user has password (might be Google-only user)
+        if not user.get("password_hash"):
+            raise HTTPException(status_code=401, detail="This account uses Google login. Please sign in with Google.")
+        
+        # Verify password
+        if not bcrypt.checkpw(data.password.encode('utf-8'), user["password_hash"].encode('utf-8')):
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+        
+        # Create session
+        session_token = secrets.token_urlsafe(32)
+        await db.user_sessions.insert_one({
+            "session_token": session_token,
+            "user_id": user["user_id"],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+        })
+        
+        # Set cookie
+        response.set_cookie(
+            key="session_token",
+            value=session_token,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            max_age=30*24*60*60,
+            path="/"
+        )
+        
+        # Return user (without password)
+        user_response = {k: v for k, v in user.items() if k != 'password_hash' and k != '_id'}
+        return {
+            "user": user_response,
+            "needs_profile": not user.get("phone")
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Login error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 # Keep legacy endpoint for backward compatibility
 @api_router.post("/auth/session")
 async def process_session(request: Request, response: Response):
