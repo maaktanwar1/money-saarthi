@@ -1,0 +1,1153 @@
+import { useState, useEffect } from "react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import axios from "axios";
+import { 
+  TrendingUp, Calculator, List, PieChart, BookOpen, 
+  Crown, Zap, Target, Moon, Sun, Plus, X, RefreshCw,
+  LogOut, User, BarChart3, Activity, Newspaper, Calendar,
+  Bitcoin, Shield, Lock
+} from "lucide-react";
+import MoneySaarthiLogo from "../components/MoneySaarthiLogo";
+import MarketTicker from "../components/MarketTicker";
+import StockChartModal from "../components/StockChartModal";
+import FNOBySector from "../components/FNOBySector";
+import CryptoSection from "../components/CryptoSection";
+import MarketNews from "../components/MarketNews";
+import MarketCalendar from "../components/MarketCalendar";
+import { useTheme } from "../components/ThemeProvider";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+function Dashboard() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { theme, isDark } = useTheme();
+  
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(location.state?.user || null);
+  const [showProfileForm, setShowProfileForm] = useState(location.state?.showProfileForm || false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState(null);
+  const [accessDenied, setAccessDenied] = useState(false);
+  
+  // Profile form state
+  const [phone, setPhone] = useState("");
+  const [tradingExperience, setTradingExperience] = useState("Beginner");
+  const [yearsTrading, setYearsTrading] = useState(0);
+  const [preferredStyle, setPreferredStyle] = useState("Intraday");
+  
+  // Scanner data
+  const [marketStats, setMarketStats] = useState(null);
+  const [dayGainers, setDayGainers] = useState([]);
+  const [dayLosers, setDayLosers] = useState([]);
+  const [swingScanner, setSwingScanner] = useState([]);
+  const [optionApex, setOptionApex] = useState([]);
+  const [highVolume, setHighVolume] = useState([]);
+  const [sectorRotation, setSectorRotation] = useState([]);
+  const [positionalBuildups, setPositionalBuildups] = useState([]);
+  const [buildupType, setBuildupType] = useState("long_buildup");
+  const [watchlist, setWatchlist] = useState([]);
+  const [sectorInsights, setSectorInsights] = useState([]);
+  const [fnoStocks, setFnoStocks] = useState([]);
+  
+  // NSE Live Data
+  const [nseSectorPerformance, setNseSectorPerformance] = useState([]);
+  const [nseGainersLosers, setNseGainersLosers] = useState({ gainers: [], losers: [] });
+  const [nse52WeekData, setNse52WeekData] = useState({ near_52_week_high: [], near_52_week_low: [] });
+  const [marketStatus, setMarketStatus] = useState(null);
+  
+  // UI state
+  const [marginResult, setMarginResult] = useState(null);
+  const [darkMode, setDarkMode] = useState(isDark);
+  const [showAddSymbol, setShowAddSymbol] = useState(false);
+  const [newSymbol, setNewSymbol] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [activeSection, setActiveSection] = useState('scanners');
+  const [selectedStock, setSelectedStock] = useState(null);
+
+  // Sync darkMode with theme
+  useEffect(() => {
+    setDarkMode(isDark);
+  }, [isDark]);
+
+  // Check subscription status
+  useEffect(() => {
+    const checkSubscription = async () => {
+      try {
+        const response = await axios.get(`${API}/user/subscription`, { withCredentials: true });
+        setSubscriptionStatus(response.data);
+        if (!response.data.has_access) {
+          setAccessDenied(true);
+        }
+      } catch (error) {
+        console.error("Error checking subscription:", error);
+        if (error.response?.status === 402) {
+          setAccessDenied(true);
+        }
+      }
+    };
+    checkSubscription();
+  }, []);
+
+  // Fetch all data
+  const fetchAllData = async () => {
+    try {
+      setRefreshing(true);
+      const [stats, gainers, losers, swing, options, volume, rotation, buildups, watch, sectors, fnoList] = await Promise.all([
+        axios.get(`${API}/market-stats`),
+        axios.get(`${API}/scanners/day-gainers`),
+        axios.get(`${API}/scanners/day-losers`),
+        axios.get(`${API}/scanners/swing`),
+        axios.get(`${API}/scanners/option-apex`),
+        axios.get(`${API}/scanners/high-volume`),
+        axios.get(`${API}/scanners/sector-rotation`),
+        axios.get(`${API}/scanners/positional-buildups?buildup_type=${buildupType}`),
+        axios.get(`${API}/watchlist`, { withCredentials: true }).catch(() => ({ data: [] })),
+        axios.get(`${API}/sector-insights`),
+        axios.get(`${API}/scanners/fno-stocks`)
+      ]);
+
+      setMarketStats(stats.data);
+      setDayGainers(gainers.data);
+      setDayLosers(losers.data);
+      setSwingScanner(swing.data);
+      setOptionApex(options.data);
+      setHighVolume(volume.data);
+      setSectorRotation(rotation.data);
+      setPositionalBuildups(buildups.data);
+      setWatchlist(watch.data);
+      setSectorInsights(sectors.data);
+      setFnoStocks(fnoList.data);
+      
+      // Fetch NSE live data
+      fetchNSEData();
+      
+      setLoading(false);
+      setRefreshing(false);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+  
+  // Fetch NSE live data
+  const fetchNSEData = async () => {
+    try {
+      const [sectorPerf, gainersLosers, week52, status] = await Promise.all([
+        axios.get(`${API}/nse/sector-performance`).catch(() => ({ data: { sectors: [] } })),
+        axios.get(`${API}/nse/gainers-losers`).catch(() => ({ data: { gainers: [], losers: [] } })),
+        axios.get(`${API}/nse/52week-high-low?index=NIFTY%20500`).catch(() => ({ data: { near_52_week_high: [], near_52_week_low: [] } })),
+        axios.get(`${API}/nse/market-status`).catch(() => ({ data: null }))
+      ]);
+      
+      setNseSectorPerformance(sectorPerf.data.sectors || []);
+      setNseGainersLosers(gainersLosers.data || { gainers: [], losers: [] });
+      setNse52WeekData(week52.data || { near_52_week_high: [], near_52_week_low: [] });
+      setMarketStatus(status.data);
+    } catch (error) {
+      console.error("Error fetching NSE data:", error);
+    }
+  };
+
+  // Initial data fetch
+  useEffect(() => {
+    if (!showProfileForm) {
+      fetchAllData();
+    } else {
+      setLoading(false);
+    }
+  }, [showProfileForm]);
+
+  // Auto-refresh every 30 seconds
+  useEffect(() => {
+    if (!autoRefresh || showProfileForm) return;
+    
+    const interval = setInterval(() => {
+      fetchAllData();
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [autoRefresh, showProfileForm, buildupType]);
+
+  // Fetch positional buildups when type changes
+  useEffect(() => {
+    if (!showProfileForm && buildupType) {
+      const fetchBuildups = async () => {
+        try {
+          const response = await axios.get(`${API}/scanners/positional-buildups?buildup_type=${buildupType}`);
+          setPositionalBuildups(response.data);
+        } catch (error) {
+          console.error("Error fetching buildups:", error);
+        }
+      };
+      fetchBuildups();
+    }
+  }, [buildupType, showProfileForm]);
+
+  // Calculate margin
+  const calculateMargin = async () => {
+    try {
+      const response = await axios.post(`${API}/margin-calculator`, {
+        stock: "NIFTY",
+        lots: 1,
+        price: 24156
+      });
+      setMarginResult(response.data);
+    } catch (error) {
+      console.error("Error calculating margin:", error);
+    }
+  };
+
+  // Add to watchlist
+  const addToWatchlist = async () => {
+    if (!newSymbol.trim()) return;
+    
+    try {
+      await axios.post(`${API}/watchlist`, 
+        { symbol: newSymbol.toUpperCase() },
+        { withCredentials: true }
+      );
+      setNewSymbol("");
+      setShowAddSymbol(false);
+      fetchAllData();
+    } catch (error) {
+      console.error("Error adding to watchlist:", error);
+      alert("Could not add symbol. Please check if it's a valid F&O stock.");
+    }
+  };
+
+  // Remove from watchlist
+  const removeFromWatchlist = async (itemId) => {
+    try {
+      await axios.delete(`${API}/watchlist/${itemId}`, { withCredentials: true });
+      fetchAllData();
+    } catch (error) {
+      console.error("Error removing from watchlist:", error);
+    }
+  };
+
+  // Submit profile
+  const handleProfileSubmit = async (e) => {
+    e.preventDefault();
+    
+    try {
+      const response = await axios.put(
+        `${API}/auth/profile`,
+        {
+          phone,
+          trading_experience: tradingExperience,
+          years_trading: parseInt(yearsTrading),
+          preferred_style: preferredStyle
+        },
+        { withCredentials: true }
+      );
+      
+      setUser(response.data);
+      setShowProfileForm(false);
+      fetchAllData();
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      alert("Failed to update profile. Please try again.");
+    }
+  };
+
+  // Logout
+  const handleLogout = async () => {
+    try {
+      await axios.post(`${API}/auth/logout`, {}, { withCredentials: true });
+      navigate('/login');
+    } catch (error) {
+      console.error("Logout error:", error);
+      navigate('/login');
+    }
+  };
+
+  // Handle stock click for chart
+  const handleStockClick = (symbol) => {
+    setSelectedStock(symbol);
+  };
+
+  useEffect(() => {
+    if (!showProfileForm) {
+      calculateMargin();
+    }
+  }, [showProfileForm]);
+
+  // Access Denied Screen - Show when user doesn't have paid access
+  if (accessDenied) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white flex items-center justify-center p-8">
+        <div className="max-w-md w-full text-center">
+          <div className="w-24 h-24 mx-auto mb-8 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center">
+            <Lock className="w-12 h-12 text-white" />
+          </div>
+          <h1 className="text-3xl font-bold mb-4">Premium Access Required</h1>
+          <p className="text-gray-400 mb-8">
+            This content is available for premium subscribers only. 
+            Purchase a subscription to unlock all features.
+          </p>
+          <div className="space-y-4">
+            <Link to="/pricing">
+              <button className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-4 px-8 rounded-xl hover:scale-105 transition-all">
+                View Pricing Plans
+              </button>
+            </Link>
+            <button 
+              onClick={handleLogout}
+              className="w-full bg-white/10 text-white font-bold py-4 px-8 rounded-xl hover:bg-white/20 transition-all"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Profile Form
+  if (showProfileForm) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white p-8 flex items-center justify-center">
+        <div className="max-w-2xl w-full bg-white/10 backdrop-blur-lg p-8 rounded-2xl border border-white/20">
+          <h2 className="text-3xl font-bold mb-6 text-center">Complete Your Profile</h2>
+          <p className="text-gray-300 mb-8 text-center">Help us personalize your trading experience</p>
+          
+          <form onSubmit={handleProfileSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium mb-2">Phone Number</label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+                placeholder="+91 9876543210"
+                className="w-full p-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-gray-400"
+                data-testid="phone-input"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Trading Experience Level</label>
+              <select
+                value={tradingExperience}
+                onChange={(e) => setTradingExperience(e.target.value)}
+                className="w-full p-3 bg-white/10 border border-white/20 rounded-xl text-white"
+                data-testid="experience-select"
+              >
+                <option value="Beginner">Beginner (0-1 years)</option>
+                <option value="Intermediate">Intermediate (1-3 years)</option>
+                <option value="Advanced">Advanced (3-5 years)</option>
+                <option value="Expert">Expert (5+ years)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Years of Trading</label>
+              <input
+                type="number"
+                value={yearsTrading}
+                onChange={(e) => setYearsTrading(e.target.value)}
+                min="0"
+                max="50"
+                required
+                className="w-full p-3 bg-white/10 border border-white/20 rounded-xl text-white"
+                data-testid="years-input"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">Preferred Trading Style</label>
+              <select
+                value={preferredStyle}
+                onChange={(e) => setPreferredStyle(e.target.value)}
+                className="w-full p-3 bg-white/10 border border-white/20 rounded-xl text-white"
+                data-testid="style-select"
+              >
+                <option value="Intraday">Intraday Trading</option>
+                <option value="Swing">Swing Trading</option>
+                <option value="Both">Both Intraday & Swing</option>
+                <option value="Positional">Positional Trading</option>
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all"
+              data-testid="profile-submit"
+            >
+              Complete Setup & Continue
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-24 h-24 mx-auto mb-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-2xl animate-pulse">
+            <Zap className="w-12 h-12 text-white" />
+          </div>
+          <h1 className="text-3xl font-bold mb-2 text-white">Money Saarthi</h1>
+          <p className="text-gray-400">Loading LIVE F&O Data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen ${darkMode ? 'bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900' : 'bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50'} ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+      
+      {/* Live Market Ticker */}
+      <MarketTicker darkMode={darkMode} />
+      
+      <div className="min-h-screen p-4 md:p-8">
+        
+        {/* HEADER */}
+        <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 mb-8 rounded-2xl shadow-xl`}>
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
+            <div className="flex items-center space-x-4">
+              <MoneySaarthiLogo size="md" showText={true} />
+            </div>
+            <div className="flex items-center space-x-4 flex-wrap justify-center">
+              {user && (
+                <div className="flex items-center gap-3 px-4 py-2 bg-white/10 rounded-xl">
+                  <User className="w-5 h-5" />
+                  <span className="font-medium">{user.name}</span>
+                </div>
+              )}
+              <button
+                onClick={() => fetchAllData()}
+                className={`p-3 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all ${refreshing ? 'animate-spin' : ''}`}
+                data-testid="refresh-button"
+              >
+                <RefreshCw className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => setDarkMode(!darkMode)}
+                className={`p-3 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all`}
+                data-testid="theme-toggle"
+              >
+                {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+              <Link to="/courses">
+                <button className="bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2">
+                  <BookOpen className="w-5 h-5" />
+                  Courses
+                </button>
+              </Link>
+              <Link to="/pricing">
+                <button className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2">
+                  <Crown className="w-5 h-5" />
+                  Pricing
+                </button>
+              </Link>
+              {subscriptionStatus?.is_admin && (
+                <Link to="/admin">
+                  <button className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2">
+                    <Shield className="w-5 h-5" />
+                    Admin
+                  </button>
+                </Link>
+              )}
+              <button
+                onClick={handleLogout}
+                className="bg-gradient-to-r from-red-500 to-pink-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2"
+                data-testid="logout-button"
+              >
+                <LogOut className="w-5 h-5" />
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* NAVIGATION TABS */}
+        <div className="flex flex-wrap gap-3 mb-8">
+          {[
+            { id: 'scanners', label: 'Scanners', icon: BarChart3 },
+            { id: 'nselive', label: 'NSE Live', icon: Activity },
+            { id: 'sectors', label: 'F&O by Sector', icon: PieChart },
+            { id: 'crypto', label: 'Crypto', icon: Bitcoin },
+            { id: 'news', label: 'News', icon: Newspaper },
+            { id: 'calendar', label: 'Calendar', icon: Calendar },
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveSection(tab.id)}
+              className={`px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 ${
+                activeSection === tab.id
+                  ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
+                  : darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'
+              }`}
+              data-testid={`tab-${tab.id}`}
+            >
+              <tab.icon className="w-5 h-5" />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* MARKET STATS */}
+        {marketStats && (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8" data-testid="market-stats">
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all cursor-pointer`} onClick={() => handleStockClick('NIFTY')}>
+              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>NIFTY</p>
+              <p className="text-2xl font-bold text-green-400">{marketStats.nifty.price}</p>
+              <span className={marketStats.nifty.change.includes('+') ? 'text-green-400' : 'text-red-400'}>
+                {marketStats.nifty.change}
+              </span>
+            </div>
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all cursor-pointer`} onClick={() => handleStockClick('BANKNIFTY')}>
+              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>BANKNIFTY</p>
+              <p className="text-2xl font-bold text-red-400">{marketStats.banknifty.price}</p>
+              <span className={marketStats.banknifty.change.includes('+') ? 'text-green-400' : 'text-red-400'}>
+                {marketStats.banknifty.change}
+              </span>
+            </div>
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all`}>
+              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>VIX</p>
+              <p className="text-2xl font-bold text-yellow-400">{marketStats.vix.value}</p>
+              <span className="text-yellow-300">{marketStats.vix.signal}</span>
+            </div>
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all`}>
+              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>PCR</p>
+              <p className="text-2xl font-bold text-orange-400">{marketStats.pcr.value}</p>
+              <span className="text-orange-300">{marketStats.pcr.signal}</span>
+            </div>
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all`}>
+              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>FNO Vol</p>
+              <p className="text-2xl font-bold text-purple-400">{marketStats.fno_volume.value}</p>
+              <span className="text-purple-300">{marketStats.fno_volume.change}</span>
+            </div>
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all`}>
+              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>Pro Users</p>
+              <p className="text-2xl font-bold text-emerald-400">{marketStats.pro_users.count}</p>
+            </div>
+          </div>
+        )}
+
+        {/* SCANNERS SECTION */}
+        {activeSection === 'scanners' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 mb-8">
+            
+            {/* DAY GAINERS */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-yellow-400">
+                <Zap className="w-7 h-7 mr-3" />
+                Day Gainers F&O
+              </h3>
+              <div className="space-y-3">
+                {dayGainers.length > 0 ? dayGainers.map((stock, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                    onClick={() => handleStockClick(stock.symbol)}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-bold text-lg">{stock.symbol}</p>
+                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>Vol: {stock.volume} | OI: {stock.oi_change}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">{stock.price}</p>
+                        <p className="text-green-400 font-bold">{stock.change}</p>
+                      </div>
+                    </div>
+                  </div>
+                )) : (
+                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Loading gainers...</p>
+                )}
+              </div>
+            </div>
+
+            {/* DAY LOSERS */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-red-400">
+                <TrendingUp className="w-7 h-7 mr-3 rotate-180" />
+                Day Losers F&O
+              </h3>
+              <div className="space-y-3">
+                {dayLosers.length > 0 ? dayLosers.map((stock, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                    onClick={() => handleStockClick(stock.symbol)}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-bold text-lg">{stock.symbol}</p>
+                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>Vol: {stock.volume} | OI: {stock.oi_change}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">{stock.price}</p>
+                        <p className="text-red-400 font-bold">{stock.change}</p>
+                      </div>
+                    </div>
+                  </div>
+                )) : (
+                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>No losers today!</p>
+                )}
+              </div>
+            </div>
+
+            {/* HIGH VOLUME GAINERS */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-orange-400">
+                <Activity className="w-7 h-7 mr-3" />
+                High Volume Auto
+              </h3>
+              <div className="space-y-3">
+                {highVolume.length > 0 ? highVolume.map((stock, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                    onClick={() => handleStockClick(stock.symbol)}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-bold text-lg">{stock.symbol}</p>
+                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>
+                          Vol: {stock.volume} ({stock.volume_ratio})
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">{stock.price}</p>
+                        <p className={`text-xs font-bold ${
+                          stock.signal === "STRONG BUY" ? "text-emerald-400" : 
+                          stock.signal === "BUY" ? "text-green-400" : "text-yellow-400"
+                        }`}>
+                          {stock.signal}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )) : (
+                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Scanning...</p>
+                )}
+              </div>
+            </div>
+
+            {/* SWING SCANNER */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-emerald-400">
+                <TrendingUp className="w-7 h-7 mr-3" />
+                Swing Scanner
+              </h3>
+              <div className="space-y-3">
+                {swingScanner.length > 0 ? swingScanner.map((stock, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                    onClick={() => handleStockClick(stock.symbol)}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-bold text-lg">{stock.symbol}</p>
+                        <p className="text-emerald-400 font-semibold text-sm">{stock.signal} • Target: {stock.target}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">{stock.price}</p>
+                        <p className="text-green-400 font-bold">{stock.change}</p>
+                      </div>
+                    </div>
+                  </div>
+                )) : (
+                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>No swing opportunities</p>
+                )}
+              </div>
+            </div>
+
+            {/* OPTION APEX */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-red-400">
+                <Target className="w-7 h-7 mr-3" />
+                Option Apex
+              </h3>
+              <div className="space-y-3">
+                {optionApex.map((option, idx) => (
+                  <div key={idx} className={`${darkMode ? 'bg-white/5' : 'bg-gray-100'} p-4 rounded-xl`}>
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-bold text-lg">{option.symbol}</p>
+                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>OI: {option.oi} • {option.change}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">{option.premium}</p>
+                        <p className={`font-bold ${option.signal === 'LONG' ? 'text-green-400' : 'text-red-400'}`}>{option.signal}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* SECTOR ROTATION */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-purple-400">
+                <BarChart3 className="w-7 h-7 mr-3" />
+                Sector Rotation
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                {sectorRotation.map((sector, idx) => (
+                  <div key={idx} className={`${darkMode ? 'bg-white/5' : 'bg-gray-100'} p-4 rounded-xl text-center`}>
+                    <p className="font-bold">{sector.name}</p>
+                    <p className={`text-xl font-bold mt-1 ${sector.change > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {sector.change > 0 ? '+' : ''}{sector.change}%
+                    </p>
+                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      {sector.trend}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* POSITIONAL BUILDUPS */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl lg:col-span-2 xl:col-span-3`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-cyan-400">
+                <Target className="w-7 h-7 mr-3" />
+                Positional Buildups
+              </h3>
+              
+              {/* Buildup Type Tabs */}
+              <div className="flex flex-wrap gap-3 mb-6">
+                {[
+                  { type: "long_buildup", label: "Long Build Up", color: "from-emerald-500 to-teal-500" },
+                  { type: "short_buildup", label: "Short Build Up", color: "from-red-500 to-pink-500" },
+                  { type: "long_unwinding", label: "Long Unwinding", color: "from-orange-500 to-yellow-500" },
+                  { type: "short_covering", label: "Short Covering", color: "from-blue-500 to-cyan-500" }
+                ].map(item => (
+                  <button
+                    key={item.type}
+                    onClick={() => setBuildupType(item.type)}
+                    className={`px-4 py-2 rounded-xl font-semibold transition-all ${
+                      buildupType === item.type
+                        ? `bg-gradient-to-r ${item.color} text-white`
+                        : darkMode ? "bg-white/10 hover:bg-white/20" : "bg-gray-200 hover:bg-gray-300"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {positionalBuildups.length > 0 ? positionalBuildups.map((buildup, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                    onClick={() => handleStockClick(buildup.symbol)}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <p className="font-bold text-lg">{buildup.symbol}</p>
+                        <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>{buildup.date}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">₹{buildup.price?.toFixed(2)}</p>
+                        <p className={`text-sm font-bold ${buildup.price_change > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {buildup.price_change > 0 ? '+' : ''}{buildup.price_change?.toFixed(2)}%
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Vol: {buildup.volume}</span>
+                      <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>OI: {buildup.oi_change}</span>
+                    </div>
+                  </div>
+                )) : (
+                  <div className="col-span-4 text-center py-8">
+                    <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+                      No {buildupType.replace('_', ' ')} positions found
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* MARGIN CALCULATOR */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-8 rounded-2xl lg:col-span-2`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center">
+                <Calculator className="w-7 h-7 mr-3" />
+                FNO Margin Calculator
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <select className={`p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl`}>
+                  <option>NIFTY (50 lots)</option>
+                  <option>BANKNIFTY (15 lots)</option>
+                  <option>RELIANCE (250)</option>
+                </select>
+                <input 
+                  type="number" 
+                  defaultValue="24156" 
+                  className={`p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl`}
+                />
+                <button 
+                  onClick={calculateMargin}
+                  className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3 px-4 rounded-xl hover:scale-105 transition-all"
+                >
+                  Calculate
+                </button>
+              </div>
+              {marginResult && (
+                <div className="text-3xl font-bold text-emerald-400 text-center p-6 bg-emerald-500/10 rounded-2xl border border-emerald-500/30">
+                  ₹{marginResult.total_margin.toLocaleString('en-IN')}
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mt-2`}>
+                    Contract Value: ₹{marginResult.contract_value.toLocaleString('en-IN')}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* WATCHLIST */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center justify-between">
+                <span className="flex items-center">
+                  <List className="w-7 h-7 mr-3" />
+                  Watchlist
+                </span>
+                <button 
+                  onClick={() => setShowAddSymbol(!showAddSymbol)}
+                  className={`p-2 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all`}
+                >
+                  <Plus className="w-5 h-5" />
+                </button>
+              </h3>
+              
+              {showAddSymbol && (
+                <div className="mb-4 flex gap-2">
+                  <input
+                    type="text"
+                    value={newSymbol}
+                    onChange={(e) => setNewSymbol(e.target.value)}
+                    placeholder="Enter symbol (e.g., RELIANCE)"
+                    className={`flex-1 p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl`}
+                  />
+                  <button
+                    onClick={addToWatchlist}
+                    className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all"
+                  >
+                    Add
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {watchlist.slice(0, 5).map((item) => (
+                  <div 
+                    key={item.id} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl flex justify-between items-center cursor-pointer transition-all`}
+                    onClick={() => handleStockClick(item.symbol)}
+                  >
+                    <div>
+                      <p className="font-bold text-lg">{item.symbol}</p>
+                      <p className={`font-bold ${item.change?.includes('+') ? 'text-green-400' : 'text-red-400'}`}>{item.change}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <p className="font-bold">{item.price}</p>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); removeFromWatchlist(item.id); }}
+                        className="p-2 hover:bg-red-500/20 rounded-lg transition-all"
+                      >
+                        <X className="w-4 h-4 text-red-400" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {watchlist.length === 0 && (
+                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>No items in watchlist</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* F&O BY SECTOR SECTION */}
+        {activeSection === 'sectors' && (
+          <FNOBySector darkMode={darkMode} onStockClick={handleStockClick} />
+        )}
+
+        {/* NSE LIVE SECTION */}
+        {activeSection === 'nselive' && (
+          <div className="space-y-8">
+            {/* Market Status Banner */}
+            {marketStatus && (
+              <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-4 rounded-xl flex items-center justify-between`}>
+                <div className="flex items-center gap-4">
+                  <div className={`w-3 h-3 rounded-full ${
+                    marketStatus.markets?.some(m => m.market === 'Capital Market' && m.marketStatus === 'Open')
+                      ? 'bg-green-500 animate-pulse' : 'bg-red-500'
+                  }`} />
+                  <span className="font-bold">
+                    Market: {marketStatus.markets?.find(m => m.market === 'Capital Market')?.marketStatus || 'Unknown'}
+                  </span>
+                  <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+                    {marketStatus.markets?.find(m => m.market === 'Capital Market')?.marketStatusMessage}
+                  </span>
+                </div>
+                <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                  {marketStatus.tradeDate}
+                </span>
+              </div>
+            )}
+
+            {/* NSE Sector Performance */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-2xl font-bold mb-6 flex items-center text-blue-400">
+                <PieChart className="w-7 h-7 mr-3" />
+                NSE Sector Performance (Live)
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {nseSectorPerformance.slice(0, 15).map((sector, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl text-center transition-all`}
+                  >
+                    <p className="font-bold text-sm truncate" title={sector.index}>{sector.index?.replace('NIFTY ', '')}</p>
+                    <p className={`text-xl font-bold mt-1 ${sector.percentChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {sector.percentChange >= 0 ? '+' : ''}{sector.percentChange?.toFixed(2)}%
+                    </p>
+                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      {sector.last?.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* NSE Top Gainers */}
+              <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+                <h3 className="text-2xl font-bold mb-6 flex items-center text-green-400">
+                  <TrendingUp className="w-7 h-7 mr-3" />
+                  NSE Top Gainers (NIFTY 50)
+                </h3>
+                <div className="space-y-3">
+                  {nseGainersLosers.gainers?.slice(0, 8).map((stock, idx) => (
+                    <div 
+                      key={idx} 
+                      className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                      onClick={() => handleStockClick(stock.symbol)}
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-bold text-lg">{stock.symbol}</p>
+                          <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>
+                            Vol: {stock.totalTradedVolume?.toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold">₹{stock.lastPrice?.toLocaleString('en-IN')}</p>
+                          <p className="text-green-400 font-bold">+{stock.pChange?.toFixed(2)}%</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {(!nseGainersLosers.gainers || nseGainersLosers.gainers.length === 0) && (
+                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Loading NSE data...</p>
+                  )}
+                </div>
+              </div>
+
+              {/* NSE Top Losers */}
+              <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+                <h3 className="text-2xl font-bold mb-6 flex items-center text-red-400">
+                  <TrendingUp className="w-7 h-7 mr-3 rotate-180" />
+                  NSE Top Losers (NIFTY 50)
+                </h3>
+                <div className="space-y-3">
+                  {nseGainersLosers.losers?.slice(0, 8).map((stock, idx) => (
+                    <div 
+                      key={idx} 
+                      className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                      onClick={() => handleStockClick(stock.symbol)}
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-bold text-lg">{stock.symbol}</p>
+                          <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>
+                            Vol: {stock.totalTradedVolume?.toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold">₹{stock.lastPrice?.toLocaleString('en-IN')}</p>
+                          <p className="text-red-400 font-bold">{stock.pChange?.toFixed(2)}%</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {(!nseGainersLosers.losers || nseGainersLosers.losers.length === 0) && (
+                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Loading NSE data...</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 52 Week High/Low */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Near 52-Week High */}
+              <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+                <h3 className="text-2xl font-bold mb-6 flex items-center text-emerald-400">
+                  <Target className="w-7 h-7 mr-3" />
+                  Near 52-Week High
+                  <span className="ml-2 text-sm font-normal text-gray-400">
+                    ({nse52WeekData.total_near_high || 0} stocks)
+                  </span>
+                </h3>
+                <div className="space-y-3">
+                  {nse52WeekData.near_52_week_high?.slice(0, 6).map((stock, idx) => (
+                    <div 
+                      key={idx} 
+                      className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                      onClick={() => handleStockClick(stock.symbol)}
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-bold text-lg">{stock.symbol}</p>
+                          <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>
+                            52W High: ₹{stock.yearHigh?.toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold">₹{stock.lastPrice?.toLocaleString('en-IN')}</p>
+                          <p className="text-emerald-400 text-sm font-medium">
+                            {stock.nearWKH?.toFixed(1)}% away
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-2 w-full bg-gray-700 rounded-full h-1.5">
+                        <div 
+                          className="bg-emerald-400 h-1.5 rounded-full" 
+                          style={{ width: `${100 - (stock.nearWKH || 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {(!nse52WeekData.near_52_week_high || nse52WeekData.near_52_week_high.length === 0) && (
+                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Loading 52-week data...</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Near 52-Week Low */}
+              <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+                <h3 className="text-2xl font-bold mb-6 flex items-center text-orange-400">
+                  <Target className="w-7 h-7 mr-3 rotate-180" />
+                  Near 52-Week Low
+                  <span className="ml-2 text-sm font-normal text-gray-400">
+                    ({nse52WeekData.total_near_low || 0} stocks)
+                  </span>
+                </h3>
+                <div className="space-y-3">
+                  {nse52WeekData.near_52_week_low?.slice(0, 6).map((stock, idx) => (
+                    <div 
+                      key={idx} 
+                      className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all`}
+                      onClick={() => handleStockClick(stock.symbol)}
+                    >
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-bold text-lg">{stock.symbol}</p>
+                          <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm`}>
+                            52W Low: ₹{stock.yearLow?.toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold">₹{stock.lastPrice?.toLocaleString('en-IN')}</p>
+                          <p className="text-orange-400 text-sm font-medium">
+                            {stock.nearWKL?.toFixed(1)}% above
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-2 w-full bg-gray-700 rounded-full h-1.5">
+                        <div 
+                          className="bg-orange-400 h-1.5 rounded-full" 
+                          style={{ width: `${stock.nearWKL || 0}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {(!nse52WeekData.near_52_week_low || nse52WeekData.near_52_week_low.length === 0) && (
+                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Loading 52-week data...</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CRYPTO SECTION */}
+        {activeSection === 'crypto' && (
+          <CryptoSection darkMode={darkMode} />
+        )}
+
+        {/* NEWS SECTION */}
+        {activeSection === 'news' && (
+          <MarketNews darkMode={darkMode} />
+        )}
+
+        {/* CALENDAR SECTION */}
+        {activeSection === 'calendar' && (
+          <MarketCalendar darkMode={darkMode} />
+        )}
+
+        {/* PRO UPGRADE */}
+        <div className={`${darkMode ? 'glass-dark bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border-emerald-400/30' : 'glass-light bg-gradient-to-r from-emerald-100 to-teal-100'} p-8 rounded-2xl mt-8`}>
+          <div className="text-center">
+            <div className="w-20 h-20 mx-auto mb-6 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-2xl">
+              <Crown className="w-10 h-10 text-white" />
+            </div>
+            <h3 className="text-3xl font-black mb-4">Go PRO Today</h3>
+            <p className="text-xl text-emerald-400 mb-8 font-semibold">Unlock All 30+ Scanners & Courses</p>
+            <div className="space-y-3 mb-8">
+              <div className="flex items-center justify-center text-lg">
+                <span className="mr-3">✅</span> All 30+ Scanners & Alerts
+              </div>
+              <div className="flex items-center justify-center text-lg">
+                <span className="mr-3">✅</span> 20+ Premium Courses
+              </div>
+              <div className="flex items-center justify-center text-lg">
+                <span className="mr-3">✅</span> Real-time Market Updates
+              </div>
+            </div>
+            <Link to="/pricing">
+              <button className="w-full md:w-auto bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black py-5 px-12 rounded-2xl text-xl shadow-2xl hover:scale-105 transition-all border-4 border-emerald-400/50">
+                🚀 GET PRO ₹750/mo (₹500 OFF!)
+              </button>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Stock Chart Modal */}
+      {selectedStock && (
+        <StockChartModal 
+          symbol={selectedStock} 
+          onClose={() => setSelectedStock(null)} 
+          darkMode={darkMode} 
+        />
+      )}
+
+      <style jsx>{`
+        .glass-dark {
+          background: var(--theme-card-bg, rgba(255, 255, 255, 0.08));
+          backdrop-filter: blur(20px);
+          border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .glass-light {
+          background: var(--theme-card-bg, rgba(255, 255, 255, 0.9));
+          backdrop-filter: blur(20px);
+          border: 1px solid rgba(0, 0, 0, 0.1);
+          box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+      `}</style>
+    </div>
+  );
+}
+
+export default Dashboard;
