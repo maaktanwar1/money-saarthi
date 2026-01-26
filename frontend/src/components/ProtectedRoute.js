@@ -1,62 +1,103 @@
 import { useState, useEffect, createContext, useContext } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axios from 'axios';
-import { Crown, Lock, ArrowRight, X } from 'lucide-react';
+import { Crown, X, Unlock } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Create User Context for sharing user data across components
+// User Context
 const UserContext = createContext(null);
-
 export const useUser = () => useContext(UserContext);
 
-// Check if user has active subscription
-const isSubscriptionActive = (user) => {
+// FREE TOOLS - Available to all logged-in users (no subscription needed)
+export const FREE_TOOLS = [
+  '/dashboard',
+  '/',
+  '/news',
+  '/calendar',
+  '/crypto',
+  '/watchlist',
+  '/tools/margin',
+  '/tools/pnl',
+  '/fno-stocks'
+];
+
+// Check if a path is a free tool
+export const isFreeTool = (path) => {
+  return FREE_TOOLS.some(freePath => path === freePath || path.startsWith(freePath + '/'));
+};
+
+// Check subscription status
+export const isSubscriptionActive = (user) => {
   if (!user) return false;
-  
-  // Admin always has access
   if (user.is_admin) return true;
-  
-  // Free access granted by admin
   if (user.has_free_access) return true;
-  
-  // Check if user is paid and subscription is active
   if (user.is_paid && user.subscription_end) {
-    const subEnd = new Date(user.subscription_end);
-    return subEnd > new Date();
+    return new Date(user.subscription_end) > new Date();
   }
-  
   return false;
 };
 
-// Basic Protected Route - Just requires login
 function ProtectedRoute({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
+  
+  // Check localStorage first for mobile compatibility
+  const getStoredUser = () => {
+    const stored = localStorage.getItem('user');
+    if (stored) {
+      try { return JSON.parse(stored); } catch (e) { return null; }
+    }
+    return null;
+  };
+  
+  const storedUser = getStoredUser();
   const [isAuthenticated, setIsAuthenticated] = useState(
-    location.state?.user ? true : null
+    location.state?.user || storedUser ? true : null
   );
-  const [user, setUser] = useState(location.state?.user || null);
+  const [user, setUser] = useState(location.state?.user || storedUser || null);
 
   useEffect(() => {
     // If user data passed from AuthCallback, skip auth check
     if (location.state?.user) {
       setIsAuthenticated(true);
       setUser(location.state.user);
+      localStorage.setItem('user', JSON.stringify(location.state.user));
+      return;
+    }
+    
+    // If we have user in localStorage, use that (mobile-friendly)
+    if (storedUser) {
+      setIsAuthenticated(true);
+      setUser(storedUser);
+      // Try to refresh from backend in background (don't block or redirect on failure)
+      const sessionId = localStorage.getItem('session_id');
+      axios.get(`${API}/auth/me`, { 
+        withCredentials: true,
+        headers: sessionId ? { 'X-Session-ID': sessionId } : {}
+      })
+        .then(response => {
+          setUser(response.data);
+          localStorage.setItem('user', JSON.stringify(response.data));
+        })
+        .catch(() => console.log('Background auth refresh failed, using cached user'));
       return;
     }
 
     // Verify session with backend
     const checkAuth = async () => {
       try {
+        const sessionId = localStorage.getItem('session_id');
         const response = await axios.get(`${API}/auth/me`, {
-          withCredentials: true
+          withCredentials: true,
+          headers: sessionId ? { 'X-Session-ID': sessionId } : {}
         });
         
         if (response.status === 200) {
           setUser(response.data);
           setIsAuthenticated(true);
+          localStorage.setItem('user', JSON.stringify(response.data));
         } else {
           throw new Error('Not authenticated');
         }
@@ -82,7 +123,7 @@ function ProtectedRoute({ children }) {
     );
   }
 
-  // Render children with user context if authenticated
+  // Render children if authenticated
   return isAuthenticated ? (
     <UserContext.Provider value={user}>
       {children}
@@ -90,46 +131,48 @@ function ProtectedRoute({ children }) {
   ) : null;
 }
 
-// Premium Route - Requires active subscription
-export function PremiumRoute({ children, featureName = "This feature" }) {
+// Premium Route - Requires subscription OR is a free tool
+export function PremiumRoute({ children, featureName = "This feature", isFree = false }) {
   const navigate = useNavigate();
   const location = useLocation();
+  
+  const getStoredUser = () => {
+    const stored = localStorage.getItem('user');
+    if (stored) {
+      try { return JSON.parse(stored); } catch (e) { return null; }
+    }
+    return null;
+  };
+  
+  const storedUser = getStoredUser();
   const [isAuthenticated, setIsAuthenticated] = useState(
-    location.state?.user ? true : null
+    location.state?.user || storedUser ? true : null
   );
-  const [user, setUser] = useState(location.state?.user || null);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [user, setUser] = useState(location.state?.user || storedUser || null);
 
   useEffect(() => {
     if (location.state?.user) {
       setIsAuthenticated(true);
       setUser(location.state.user);
+      localStorage.setItem('user', JSON.stringify(location.state.user));
+      return;
+    }
+    
+    if (storedUser) {
+      setIsAuthenticated(true);
+      setUser(storedUser);
+      axios.get(`${API}/auth/me`, { withCredentials: true })
+        .then(response => {
+          setUser(response.data);
+          localStorage.setItem('user', JSON.stringify(response.data));
+        })
+        .catch(() => {});
       return;
     }
 
-    const checkAuth = async () => {
-      try {
-        const response = await axios.get(`${API}/auth/me`, {
-          withCredentials: true
-        });
-        
-        if (response.status === 200) {
-          setUser(response.data);
-          setIsAuthenticated(true);
-        } else {
-          throw new Error('Not authenticated');
-        }
-      } catch (error) {
-        console.error('Auth check failed:', error);
-        setIsAuthenticated(false);
-        navigate('/login');
-      }
-    };
-
-    checkAuth();
+    navigate('/login');
   }, [location.state?.user, navigate]);
 
-  // Show loading
   if (isAuthenticated === null) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
@@ -141,8 +184,9 @@ export function PremiumRoute({ children, featureName = "This feature" }) {
     );
   }
 
-  // Check subscription status
-  const hasAccess = isSubscriptionActive(user);
+  // Check if this is a free tool OR user has premium access
+  const toolIsFree = isFree || isFreeTool(location.pathname);
+  const hasAccess = toolIsFree || isSubscriptionActive(user);
 
   if (!hasAccess) {
     return (
@@ -152,42 +196,22 @@ export function PremiumRoute({ children, featureName = "This feature" }) {
             <div className="w-20 h-20 bg-gradient-to-r from-amber-500 to-orange-500 rounded-full flex items-center justify-center mx-auto mb-6">
               <Crown className="w-10 h-10 text-white" />
             </div>
-            
-            <h2 className="text-2xl font-bold text-white mb-3">
-              Premium Feature
-            </h2>
-            
-            <p className="text-gray-400 mb-6">
-              <span className="text-purple-400 font-semibold">{featureName}</span> is available for premium subscribers only. 
-              Upgrade now to unlock all powerful trading tools!
+            <h2 className="text-2xl font-bold text-white mb-3">Premium Feature</h2>
+            <p className="text-gray-400 mb-4">
+              <span className="text-purple-400 font-semibold">{featureName}</span> is available for premium subscribers only.
             </p>
-
-            <div className="space-y-3">
-              <Link 
-                to="/pricing" 
-                className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-all"
-              >
-                <Crown className="w-5 h-5" />
-                Upgrade to Premium
-                <ArrowRight className="w-5 h-5" />
-              </Link>
-              
-              <button 
-                onClick={() => navigate('/dashboard')}
-                className="w-full bg-slate-700 hover:bg-slate-600 text-gray-300 font-medium py-3 px-6 rounded-xl transition-all"
-              >
-                Back to Dashboard
-              </button>
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-slate-700">
-              <p className="text-sm text-gray-500">
-                Already paid? Your payment may be pending approval.{' '}
-                <Link to="/pricing" className="text-purple-400 hover:text-purple-300">
-                  Check status
-                </Link>
+            <div className="bg-emerald-500/20 border border-emerald-500/30 rounded-lg p-3 mb-6">
+              <p className="text-emerald-400 text-sm flex items-center justify-center gap-2">
+                <Unlock className="w-4 h-4" />
+                Free tools: News, Calendar, Crypto, Watchlist, Calculators
               </p>
             </div>
+            <Link 
+              to="/pricing" 
+              className="inline-block bg-gradient-to-r from-purple-600 to-pink-600 text-white font-medium py-3 px-6 rounded-xl"
+            >
+              Upgrade to Premium
+            </Link>
           </div>
         </div>
       </UserContext.Provider>
@@ -201,52 +225,32 @@ export function PremiumRoute({ children, featureName = "This feature" }) {
   );
 }
 
-// Subscription Banner Component for Dashboard
+// Subscription Banner
 export function SubscriptionBanner() {
   const user = useUser();
   const [dismissed, setDismissed] = useState(false);
   
-  if (!user || dismissed) return null;
-  
-  const hasAccess = isSubscriptionActive(user);
-  
-  // Show banner only for non-subscribed users
-  if (hasAccess) return null;
+  if (!user || dismissed || isSubscriptionActive(user)) return null;
   
   return (
     <div className="bg-gradient-to-r from-purple-900/50 to-pink-900/50 border border-purple-500/30 rounded-xl p-4 mb-6 relative">
-      <button 
-        onClick={() => setDismissed(true)}
-        className="absolute top-2 right-2 text-gray-400 hover:text-white"
-      >
+      <button onClick={() => setDismissed(true)} className="absolute top-2 right-2 text-gray-400 hover:text-white">
         <X className="w-5 h-5" />
       </button>
-      
       <div className="flex items-center gap-4">
-        <div className="w-12 h-12 bg-gradient-to-r from-amber-500 to-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
+        <div className="w-12 h-12 bg-gradient-to-r from-amber-500 to-orange-500 rounded-full flex items-center justify-center">
           <Crown className="w-6 h-6 text-white" />
         </div>
-        
         <div className="flex-1">
           <h3 className="text-white font-semibold">Unlock Premium Features</h3>
-          <p className="text-gray-400 text-sm">
-            Get access to advanced scanners, real-time signals, options analytics & more
-          </p>
+          <p className="text-gray-400 text-sm">Get access to advanced scanners, real-time signals & more</p>
         </div>
-        
-        <Link 
-          to="/pricing" 
-          className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-medium py-2 px-4 rounded-lg flex items-center gap-2 transition-all whitespace-nowrap"
-        >
-          <Crown className="w-4 h-4" />
-          Upgrade Now
+        <Link to="/pricing" className="bg-gradient-to-r from-purple-600 to-pink-600 text-white font-medium py-2 px-4 rounded-lg">
+          Upgrade
         </Link>
       </div>
     </div>
   );
 }
-
-// Export helper function
-export { isSubscriptionActive };
 
 export default ProtectedRoute;

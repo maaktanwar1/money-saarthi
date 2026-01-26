@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -13,6 +14,7 @@ function IndexContribution() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [index, setIndex] = useState('NIFTY50');
+  const [selectedStock, setSelectedStock] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -135,7 +137,11 @@ function IndexContribution() {
                   </thead>
                   <tbody>
                     {data.all_contributions?.map((stock, i) => (
-                      <tr key={i} className="border-b hover:bg-muted/50">
+                      <tr 
+                        key={i} 
+                        className="border-b hover:bg-muted/50 cursor-pointer"
+                        onClick={() => setSelectedStock(stock.symbol)}
+                      >
                         <td className="p-3 font-semibold">{stock.symbol}</td>
                         <td className="p-3 text-right">{stock.weight}%</td>
                         <td className="p-3 text-right">₹{stock.price}</td>
@@ -157,6 +163,14 @@ function IndexContribution() {
           </Card>
         )}
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

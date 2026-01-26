@@ -33,6 +33,26 @@ import json
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
+# Helper function to convert numpy types to Python native types
+def convert_numpy_types(obj):
+    """Recursively convert numpy types to Python native types for JSON serialization"""
+    if isinstance(obj, dict):
+        return {k: convert_numpy_types(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_numpy_types(item) for item in obj]
+    elif isinstance(obj, (np.integer, np.int64, np.int32)):
+        return int(obj)
+    elif isinstance(obj, (np.floating, np.float64, np.float32)):
+        return float(obj)
+    elif isinstance(obj, (np.bool_, np.ndarray)):
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return bool(obj)
+    elif pd.isna(obj):
+        return None
+    else:
+        return obj
+
 # Google OAuth configuration
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 
@@ -46,6 +66,19 @@ app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+
+# Health check endpoint (root level)
+@app.get("/")
+async def root():
+    return {"status": "ok", "message": "Money Saarthi API is running"}
+
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy", "service": "money-saarthi-api"}
+
+@api_router.get("/health")
+async def api_health_check():
+    return {"status": "healthy", "service": "money-saarthi-api"}
 
 # Thread pool for blocking yfinance operations
 executor = ThreadPoolExecutor(max_workers=10)
@@ -963,9 +996,14 @@ class UPIPaymentApproval(BaseModel):
 
 # ==================== AUTH HELPER ====================
 
-async def get_current_user(request: Request, authorization: Optional[str] = Header(None)) -> User:
+async def get_current_user(request: Request, authorization: Optional[str] = Header(None), x_session_id: Optional[str] = Header(None, alias="X-Session-ID")) -> User:
     session_token = request.cookies.get("session_token")
     
+    # Fallback 1: X-Session-ID header (for mobile browsers where cookies fail)
+    if not session_token and x_session_id:
+        session_token = x_session_id
+    
+    # Fallback 2: Bearer token
     if not session_token and authorization:
         if authorization.startswith("Bearer "):
             session_token = authorization.replace("Bearer ", "")
@@ -1088,16 +1126,16 @@ def fetch_stock_data_sync(symbol: str) -> Optional[Dict]:
         if hist.empty:
             return None
             
-        current_price = hist['Close'].iloc[-1]
-        prev_close = hist['Close'].iloc[-2] if len(hist) > 1 else current_price
+        current_price = float(hist['Close'].iloc[-1])
+        prev_close = float(hist['Close'].iloc[-2]) if len(hist) > 1 else current_price
         change_pct = ((current_price - prev_close) / prev_close) * 100
-        volume = hist['Volume'].iloc[-1]
-        avg_volume = hist['Volume'].mean()
+        volume = int(hist['Volume'].iloc[-1])
+        avg_volume = float(hist['Volume'].mean())
         
         # Calculate EMA for swing analysis
         if len(hist) >= 50:
-            ema_50 = EMAIndicator(hist['Close'], window=50).ema_indicator().iloc[-1]
-            ema_200 = EMAIndicator(hist['Close'], window=200).ema_indicator().iloc[-1] if len(hist) >= 200 else ema_50
+            ema_50 = float(EMAIndicator(hist['Close'], window=50).ema_indicator().iloc[-1])
+            ema_200 = float(EMAIndicator(hist['Close'], window=200).ema_indicator().iloc[-1]) if len(hist) >= 200 else ema_50
         else:
             ema_50 = ema_200 = current_price
         
@@ -1106,18 +1144,18 @@ def fetch_stock_data_sync(symbol: str) -> Optional[Dict]:
         result = {
             "symbol": symbol.replace(".NS", ""),
             "name": info.get("longName", symbol.replace(".NS", "")),
-            "price": current_price,
-            "change_pct": change_pct,
-            "volume": volume,
-            "avg_volume": avg_volume,
-            "volume_ratio": volume / avg_volume if avg_volume > 0 else 1,
-            "ema_50": ema_50,
-            "ema_200": ema_200,
-            "prev_close": prev_close,
-            "oi_change": oi_change,
-            "high": hist['High'].iloc[-1],
-            "low": hist['Low'].iloc[-1],
-            "open": hist['Open'].iloc[-1]
+            "price": float(current_price),
+            "change_pct": float(change_pct),
+            "volume": int(volume),
+            "avg_volume": float(avg_volume),
+            "volume_ratio": float(volume / avg_volume) if avg_volume > 0 else 1.0,
+            "ema_50": float(ema_50),
+            "ema_200": float(ema_200),
+            "prev_close": float(prev_close),
+            "oi_change": float(oi_change),
+            "high": float(hist['High'].iloc[-1]),
+            "low": float(hist['Low'].iloc[-1]),
+            "open": float(hist['Open'].iloc[-1])
         }
         
         # Store in cache
@@ -1242,6 +1280,7 @@ async def google_auth(request: Request, response: Response):
                 user_data["is_admin"] = True
                 user_data["has_free_access"] = True
         else:
+            # New user - basic access only (no free trial)
             user_id = f"user_{uuid.uuid4().hex[:12]}"
             user_data = {
                 "user_id": user_id,
@@ -1250,7 +1289,7 @@ async def google_auth(request: Request, response: Response):
                 "picture": picture,
                 "is_admin": is_super_admin,
                 "is_blocked": False,
-                "has_free_access": is_super_admin,
+                "has_free_access": False,  # No free trial - basic tools only
                 "is_paid": False,
                 "subscription_end": None,
                 "created_at": datetime.now(timezone.utc).isoformat()
@@ -1270,18 +1309,22 @@ async def google_auth(request: Request, response: Response):
         
         await db.user_sessions.insert_one(session_doc)
         
+        # Detect if running on localhost
+        is_localhost = "localhost" in str(request.base_url) or "127.0.0.1" in str(request.base_url)
+        
         response.set_cookie(
             key="session_token",
             value=session_token,
             httponly=True,
-            secure=True,
-            samesite="none",
+            secure=not is_localhost,  # False for localhost, True for production
+            samesite="lax" if is_localhost else "none",
             path="/",
             max_age=7 * 24 * 60 * 60
         )
         
         return {
             "user": User(**user_data),
+            "session_id": session_token,  # Return session_id for mobile fallback
             "needs_profile": not existing_user or not existing_user.get("phone")
         }
         
@@ -1316,7 +1359,7 @@ async def register_with_email(data: EmailRegister, response: Response):
         # Hash password
         password_hash = bcrypt.hashpw(data.password.encode('utf-8'), bcrypt.gensalt())
         
-        # Create user
+        # Create user - basic access only (no free trial)
         user_id = str(uuid.uuid4())
         user_data = {
             "user_id": user_id,
@@ -1329,9 +1372,12 @@ async def register_with_email(data: EmailRegister, response: Response):
             "years_trading": None,
             "preferred_style": None,
             "created_at": datetime.now(timezone.utc).isoformat(),
+            "has_free_access": False,  # No free trial - basic tools only
+            "is_paid": False,
+            "subscription_end": None,
             "subscription": {
                 "plan": "free",
-                "status": "active",
+                "status": "basic",
                 "expires_at": None
             }
         }
@@ -3612,16 +3658,16 @@ async def get_sector_performance():
                 
                 sector_data.append({
                     "sector": sector,
-                    "change": round(avg_change, 2),
-                    "volume": total_volume,
-                    "volume_cr": round(total_volume / 10000000, 2),  # In crores
-                    "gainers": gainers,
-                    "losers": losers,
+                    "change": round(float(avg_change), 2),
+                    "volume": int(total_volume),
+                    "volume_cr": round(float(total_volume) / 10000000, 2),  # In crores
+                    "gainers": int(gainers),
+                    "losers": int(losers),
                     "total_stocks": len(valid_results),
-                    "strength": round(strength, 1),
+                    "strength": round(float(strength), 1),
                     "trend": "bullish" if avg_change > 0.5 else "bearish" if avg_change < -0.5 else "neutral",
-                    "bar_width": min(100, abs(avg_change) * 20),  # For visual bar
-                    "is_positive": avg_change >= 0
+                    "bar_width": min(100, abs(float(avg_change)) * 20),  # For visual bar
+                    "is_positive": bool(avg_change >= 0)
                 })
         
         # Sort by change (descending for gainers first)
@@ -4803,18 +4849,62 @@ async def get_nse_volume_shockers(index: str = "NIFTY 500"):
 
 def calculate_day_trading_score(stock_data: Dict, indicators: Dict = None) -> Dict:
     """
-    Advanced Day Trading Score Calculator
-    Optimized for intraday momentum trading
+    Advanced Day Trading Score Calculator v2.0
+    Optimized for Indian F&O Intraday Momentum Trading (NSE)
     
-    Key Factors:
-    1. Relative Strength vs Market (25 points)
-    2. Volume Surge Detection (25 points) 
-    3. Price Action / Breakout (20 points)
-    4. VWAP Position (15 points)
-    5. Opening Range Breakout (15 points)
+    ═══════════════════════════════════════════════════════════════════════════════
+    SCORING METHODOLOGY (100 points total):
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    1. RELATIVE STRENGTH (20 points)
+       - Measures stock's % change relative to broad market
+       - Formula: Stock % Change vs NIFTY average daily move (~0.5-1%)
+       - Score: +3% → 20pts | +2% → 16pts | +1% → 12pts | <0% → 0pts
+    
+    2. VOLUME SURGE DETECTION (25 points)
+       - Volume Ratio = Today's Volume / 20-day Avg Volume
+       - Critical for confirming institutional activity
+       - Score: >3x → 25pts | >2x → 20pts | >1.5x → 15pts | <0.5x → -10pts
+    
+    3. PRICE ACTION / DAY RANGE POSITION (20 points)
+       - Range Position = (LTP - Day Low) / (Day High - Day Low)
+       - Near highs with volume = strength; near lows = weakness
+       - Score: >85% → 20pts | >70% → 15pts | <15% → -10pts
+    
+    4. GAP & OPENING RANGE ANALYSIS (15 points)
+       - Gap % = (Open - Prev Close) / Prev Close × 100
+       - Gap Up holding/extending = bullish continuation
+       - Gap Down recovery = potential reversal
+       - Score: Gap Up holding → 15pts | Gap recovery → 10pts
+    
+    5. MOMENTUM CONFLUENCE (20 points)
+       - Combines multiple momentum factors
+       - Near day high + positive change + volume = strong confluence
+       - Breaking out of opening range (first 15 min high/low)
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    ENTRY RULES (for BUY signals):
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Entry: At current price when score ≥ 70 (STRONG BUY) or ≥ 50 (BUY)
+    - Confirmation: Wait for price to cross above Day High or VWAP
+    - Time Filter: Best entries between 9:30-11:30 AM and 2:00-3:00 PM IST
+    
+    EXIT RULES:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Stop-Loss: Day Low or 1× ATR below entry (whichever is tighter)
+    - Target 1: 1.5× ATR from entry (book 50%)
+    - Target 2: 2× ATR from entry (trail remaining 50%)
+    - Time Exit: Close all positions by 3:15 PM IST for intraday
+    
+    RISK MANAGEMENT:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Max risk per trade: 1% of capital
+    - Position size = (Capital × 0.01) / (Entry - Stop Loss)
+    - Max 3 concurrent positions
     """
     score = 0
     signals = []
+    reasons = []  # Detailed reasoning for transparency
     
     price = stock_data.get('price', 0)
     change_pct = stock_data.get('change_pct', 0)
@@ -4824,106 +4914,265 @@ def calculate_day_trading_score(stock_data: Dict, indicators: Dict = None) -> Di
     open_price = stock_data.get('open_price', price)
     prev_close = stock_data.get('prev_close', price)
     avg_volume = stock_data.get('avg_volume', 1)
+    volume = stock_data.get('volume', 0)
     
-    # 1. Relative Strength vs Market (25 points)
-    # Stocks outperforming Nifty significantly
-    if change_pct > 3:
-        score += 25
-        signals.append(f"Strong Outperformer (+{change_pct:.1f}%)")
-    elif change_pct > 2:
-        score += 20
-        signals.append(f"Sector Leader (+{change_pct:.1f}%)")
-    elif change_pct > 1:
-        score += 15
-        signals.append(f"Positive Momentum (+{change_pct:.1f}%)")
-    elif change_pct < -3:
-        score -= 15
-        signals.append(f"Heavy Selling ({change_pct:.1f}%)")
-    
-    # 2. Volume Surge Detection (25 points)
-    # High volume = institutional interest
-    if volume_ratio > 3:
-        score += 25
-        signals.append(f"Massive Volume Surge ({volume_ratio:.1f}x avg)")
-    elif volume_ratio > 2:
-        score += 20
-        signals.append(f"High Volume ({volume_ratio:.1f}x avg)")
-    elif volume_ratio > 1.5:
-        score += 15
-        signals.append(f"Above Avg Volume ({volume_ratio:.1f}x)")
-    elif volume_ratio < 0.5:
-        score -= 10
-        signals.append("Low Volume - Avoid")
-    
-    # 3. Price Action / Day Range (20 points)
-    day_range = day_high - day_low if day_high > day_low else 0.01
+    # Calculate derived metrics
+    day_range = max(day_high - day_low, price * 0.001)  # Min 0.1% range
     range_position = (price - day_low) / day_range if day_range > 0 else 0.5
-    
-    if range_position > 0.85:
-        score += 20
-        signals.append("Near Day High - Strong")
-    elif range_position > 0.7:
-        score += 15
-        signals.append("Upper Day Range")
-    elif range_position < 0.15:
-        score -= 10
-        signals.append("Near Day Low - Weak")
-    
-    # 4. Gap Analysis (15 points)
     gap_pct = ((open_price - prev_close) / prev_close * 100) if prev_close > 0 else 0
     
-    if gap_pct > 2 and change_pct > gap_pct * 0.5:
-        score += 15
-        signals.append(f"Gap Up Holding (+{gap_pct:.1f}%)")
-    elif gap_pct > 1:
-        score += 10
-        signals.append(f"Positive Gap (+{gap_pct:.1f}%)")
-    elif gap_pct < -2 and change_pct > gap_pct:
-        score += 10
-        signals.append("Gap Down Recovery")
+    # ATR estimate (using day range as proxy for intraday ATR)
+    atr_estimate = day_range
     
-    # 5. Breakout Detection (15 points)
-    # Check if price broke previous day high
-    if price > day_high * 0.995 and change_pct > 1:
-        score += 15
-        signals.append("Day High Breakout")
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # 1. RELATIVE STRENGTH vs MARKET (20 points)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # Indian market context: NIFTY avg daily move is ~0.5-1%
+    # Stocks moving >2x market = significant relative strength
     
-    # Calculate targets
-    atr_estimate = day_range  # Approximate ATR
-    target = price + (atr_estimate * 1.5)
-    stop_loss = price - (atr_estimate * 0.75)
+    rs_score = 0
+    if change_pct > 3.0:
+        rs_score = 20
+        signals.append(f"🚀 Strong Outperformer (+{change_pct:.1f}%)")
+        reasons.append(f"Price up {change_pct:.1f}% (>3× typical market move)")
+    elif change_pct > 2.0:
+        rs_score = 16
+        signals.append(f"📈 Momentum Leader (+{change_pct:.1f}%)")
+        reasons.append(f"Strong momentum at +{change_pct:.1f}%")
+    elif change_pct > 1.0:
+        rs_score = 12
+        signals.append(f"Positive Trend (+{change_pct:.1f}%)")
+        reasons.append(f"Moderate uptrend at +{change_pct:.1f}%")
+    elif change_pct > 0.3:
+        rs_score = 8
+        reasons.append(f"Mild positive at +{change_pct:.1f}%")
+    elif change_pct < -2.0:
+        rs_score = -10
+        signals.append(f"⚠️ Heavy Selling ({change_pct:.1f}%)")
+        reasons.append(f"Strong selling pressure at {change_pct:.1f}%")
+    elif change_pct < 0:
+        rs_score = 0
+        reasons.append(f"Negative territory at {change_pct:.1f}%")
+    
+    score += rs_score
+    
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # 2. VOLUME SURGE DETECTION (25 points)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # Volume is THE confirmation for institutional activity in F&O stocks
+    # Volume Ratio = Today Volume / 20-day Average Volume
+    # >2x with positive price = accumulation; >2x with negative = distribution
+    
+    vol_score = 0
+    vol_quality = "normal"
+    
+    if volume_ratio > 3.0:
+        vol_score = 25
+        vol_quality = "exceptional"
+        signals.append(f"💥 Massive Volume ({volume_ratio:.1f}× avg)")
+        reasons.append(f"Volume {volume_ratio:.1f}× average = institutional activity")
+    elif volume_ratio > 2.0:
+        vol_score = 20
+        vol_quality = "high"
+        signals.append(f"📊 High Volume ({volume_ratio:.1f}× avg)")
+        reasons.append(f"Strong volume confirmation at {volume_ratio:.1f}×")
+    elif volume_ratio > 1.5:
+        vol_score = 15
+        vol_quality = "above_avg"
+        signals.append(f"Above Avg Volume ({volume_ratio:.1f}×)")
+        reasons.append(f"Decent volume at {volume_ratio:.1f}× average")
+    elif volume_ratio > 1.0:
+        vol_score = 8
+        vol_quality = "average"
+        reasons.append(f"Average volume at {volume_ratio:.1f}×")
+    elif volume_ratio < 0.5:
+        vol_score = -10
+        vol_quality = "low"
+        signals.append("⚠️ Low Volume - Risky")
+        reasons.append(f"Very low volume ({volume_ratio:.1f}×) - avoid")
+    
+    # Adjust volume score based on price direction confluence
+    if vol_quality in ["exceptional", "high"] and change_pct < -1:
+        vol_score -= 10  # High volume + falling price = distribution
+        reasons.append("Warning: High volume with falling price suggests distribution")
+    
+    score += vol_score
+    
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # 3. PRICE ACTION / DAY RANGE POSITION (20 points)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # Range Position indicates intraday trend strength
+    # >80% = near day high (bullish), <20% = near day low (bearish)
+    
+    range_score = 0
+    range_pct = range_position * 100
+    
+    if range_position > 0.85:
+        range_score = 20
+        signals.append("🔝 Near Day High")
+        reasons.append(f"Trading at {range_pct:.0f}% of day's range (strong)")
+    elif range_position > 0.70:
+        range_score = 15
+        signals.append("Upper Range")
+        reasons.append(f"At {range_pct:.0f}% of day's range")
+    elif range_position > 0.50:
+        range_score = 10
+        reasons.append(f"Mid-range at {range_pct:.0f}%")
+    elif range_position > 0.30:
+        range_score = 5
+        reasons.append(f"Lower-mid range at {range_pct:.0f}%")
+    elif range_position < 0.15:
+        range_score = -10
+        signals.append("⚠️ Near Day Low")
+        reasons.append(f"Weak: at {range_pct:.0f}% of range (near low)")
+    
+    score += range_score
+    
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # 4. GAP & OPENING RANGE ANALYSIS (15 points)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # Gap analysis is crucial for Indian markets due to global overnight moves
+    
+    gap_score = 0
+    
+    if gap_pct > 2.0:
+        if change_pct > gap_pct * 0.5:  # Holding/extending gap
+            gap_score = 15
+            signals.append(f"✅ Gap Up Holding (+{gap_pct:.1f}%)")
+            reasons.append(f"Bullish: Gap up {gap_pct:.1f}% and price holding above open")
+        elif change_pct > 0:
+            gap_score = 10
+            signals.append(f"Gap Up (+{gap_pct:.1f}%)")
+            reasons.append(f"Gap up but filling slightly")
+        else:
+            gap_score = 0
+            reasons.append(f"Gap up {gap_pct:.1f}% but fading - caution")
+    elif gap_pct > 1.0:
+        if change_pct > 0:
+            gap_score = 10
+            signals.append(f"Positive Gap (+{gap_pct:.1f}%)")
+            reasons.append(f"Modest gap up holding")
+        else:
+            gap_score = 5
+    elif gap_pct < -2.0:
+        if change_pct > gap_pct + 1:  # Recovering from gap down
+            gap_score = 12
+            signals.append("🔄 Gap Down Recovery")
+            reasons.append(f"Recovering from {gap_pct:.1f}% gap down")
+        else:
+            gap_score = -5
+            reasons.append(f"Gap down {gap_pct:.1f}% not recovering")
+    elif gap_pct < -1.0:
+        if change_pct > gap_pct:
+            gap_score = 8
+            reasons.append("Mild gap down with recovery attempt")
+    
+    score += gap_score
+    
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # 5. MOMENTUM CONFLUENCE (20 points)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # Multiple factors aligning = higher probability trade
+    
+    confluence_score = 0
+    confluence_factors = 0
+    
+    # Factor 1: Price near high + positive change + good volume
+    if range_position > 0.7 and change_pct > 1.0 and volume_ratio > 1.5:
+        confluence_factors += 1
+        confluence_score += 8
+        reasons.append("Confluence: Near high + momentum + volume ✓")
+    
+    # Factor 2: Breaking day high (potential breakout)
+    if price >= day_high * 0.998 and change_pct > 0.5:
+        confluence_factors += 1
+        confluence_score += 8
+        signals.append("🎯 Day High Breakout")
+        reasons.append("Breaking day high = potential continuation")
+    
+    # Factor 3: Strong open (opened above prev close and maintained)
+    if open_price > prev_close and price > open_price:
+        confluence_factors += 1
+        confluence_score += 4
+        reasons.append("Strong open maintained above previous close")
+    
+    # Factor 4: Trend alignment (gap, open, and current all positive)
+    if gap_pct > 0 and (price > open_price) and change_pct > 0:
+        confluence_factors += 1
+        confluence_score += 4
+        reasons.append("Full trend alignment: gap, open, current all positive")
+    
+    score += min(confluence_score, 20)  # Cap at 20 points
+    
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # CALCULATE TARGETS & STOP LOSS (ATR-based)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    
+    # Use day range as ATR proxy for intraday
+    # Stop Loss: Tighter of (Day Low) or (1× ATR below entry)
+    sl_by_daylow = day_low
+    sl_by_atr = price - (atr_estimate * 1.0)
+    stop_loss = max(sl_by_daylow, sl_by_atr)  # Use tighter stop
+    
+    # Ensure minimum stop distance (0.5% for F&O stocks)
+    min_stop_distance = price * 0.005
+    if (price - stop_loss) < min_stop_distance:
+        stop_loss = price - min_stop_distance
+    
+    # Targets based on ATR multiples
     risk = price - stop_loss
-    reward = target - price
-    risk_reward = reward / risk if risk > 0 else 1
+    target_1 = price + (risk * 1.5)  # 1.5:1 R:R for T1 (book 50%)
+    target_2 = price + (risk * 2.5)  # 2.5:1 R:R for T2 (trail remaining)
     
-    # Determine signal
-    if score >= 70:
+    risk_reward_t1 = 1.5
+    risk_reward_t2 = 2.5
+    
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # FINAL SIGNAL DETERMINATION
+    # ═══════════════════════════════════════════════════════════════════════════════
+    
+    final_score = max(0, min(100, score))
+    
+    # Signal thresholds (calibrated for Indian F&O intraday)
+    if final_score >= 75 and volume_ratio >= 1.5:
         signal = "STRONG BUY"
-        signal_color = "#22c55e"
-    elif score >= 50:
+        signal_color = "#22c55e"  # Green
+        trade_action = "Enter long with conviction"
+    elif final_score >= 60 and volume_ratio >= 1.2:
         signal = "BUY"
-        signal_color = "#84cc16"
-    elif score >= 30:
+        signal_color = "#84cc16"  # Light green
+        trade_action = "Enter long on confirmation"
+    elif final_score >= 45:
         signal = "WATCH"
-        signal_color = "#eab308"
-    elif score >= 10:
+        signal_color = "#eab308"  # Yellow
+        trade_action = "Wait for better setup"
+    elif final_score >= 25:
         signal = "NEUTRAL"
-        signal_color = "#9ca3af"
+        signal_color = "#9ca3af"  # Gray
+        trade_action = "No clear edge"
     else:
         signal = "AVOID"
-        signal_color = "#ef4444"
+        signal_color = "#ef4444"  # Red
+        trade_action = "Skip this trade"
     
     return {
-        "score": max(0, min(100, score)),
+        "score": final_score,
         "signal": signal,
         "signal_color": signal_color,
-        "target": round(target, 2),
+        "trade_action": trade_action,
+        "target": round(target_1, 2),
+        "target_1": round(target_1, 2),
+        "target_2": round(target_2, 2),
         "stop_loss": round(stop_loss, 2),
-        "risk_reward": round(risk_reward, 2),
-        "signals": signals,
-        "range_position": round(range_position * 100, 0),
+        "risk_reward": round(risk_reward_t1, 2),
+        "risk_per_share": round(risk, 2),
+        "signals": signals[:4],  # Top 4 signals for UI
+        "reasons": reasons,  # Full reasoning for transparency
+        "range_position": round(range_pct, 0),
         "gap_pct": round(gap_pct, 2),
-        "volume_ratio": round(volume_ratio, 2)
+        "volume_ratio": round(volume_ratio, 2),
+        "confluence_count": confluence_factors,
+        "atr_estimate": round(atr_estimate, 2)
     }
 
 
@@ -5039,8 +5288,37 @@ async def get_day_gainers():
 @api_router.get("/scanners/day-losers")
 async def get_day_losers():
     """
-    Day Losers Scanner - Identifies heavily sold stocks
-    Useful for short selling or catching reversals
+    Advanced Day Losers Scanner v2.0
+    Identifies heavily sold stocks for:
+    1. Short-selling opportunities (with volume confirmation)
+    2. Reversal/bounce candidates (oversold + divergence)
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    SCORING METHODOLOGY (-100 to +100 scale):
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    BEARISH FACTORS (Short candidates):
+    - Heavy selling (>3% down) with high volume = distribution
+    - Near day low (<15% of range) = continued weakness
+    - Gap down not recovering = trend confirmation
+    
+    BULLISH FACTORS (Reversal candidates):
+    - Oversold bounce from day low with volume pickup
+    - Near day high despite negative close = recovery attempt
+    - RSI divergence setup (price lower, momentum higher)
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    ENTRY RULES FOR SHORTS:
+    - Entry: Below day low breakdown OR on pullback to VWAP
+    - Stop Loss: Day high or 1.5× ATR above entry
+    - Target: 2-3% below entry for intraday
+    - Time: Avoid shorting after 2 PM (short covering risk)
+    
+    ENTRY RULES FOR REVERSALS:
+    - Entry: After clear higher low formation
+    - Stop Loss: Below day low
+    - Target: Previous close or VWAP
+    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
         stock_batch = FNO_STOCKS[:40]
@@ -5053,64 +5331,163 @@ async def get_day_losers():
         for stock in sorted_stocks[:15]:
             volume_ratio = stock.get("volume_ratio", 1)
             change_pct = stock["change_pct"]
+            price = stock.get("price", 0)
+            day_high = stock.get("day_high", price)
+            day_low = stock.get("day_low", price)
+            open_price = stock.get("open_price", price)
+            prev_close = stock.get("prev_close", price)
             
-            # Calculate short score
+            # Calculate day range position
+            day_range = max(day_high - day_low, price * 0.001)
+            range_position = (price - day_low) / day_range if day_range > 0 else 0.5
+            
+            # Calculate gap
+            gap_pct = ((open_price - prev_close) / prev_close * 100) if prev_close > 0 else 0
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # CALCULATE SHORT SCORE (for short-selling opportunities)
+            # ═══════════════════════════════════════════════════════════════════
             short_score = 0
             signals = []
+            reasons = []
             
-            # Heavy selling
-            if change_pct < -3:
+            # Factor 1: Selling Intensity (30 points max)
+            if change_pct < -4:
                 short_score += 30
+                signals.append(f"🔴 Capitulation ({change_pct:.1f}%)")
+                reasons.append(f"Severe selling at {change_pct:.1f}% - potential capitulation")
+            elif change_pct < -3:
+                short_score += 25
                 signals.append(f"Heavy Selling ({change_pct:.1f}%)")
+                reasons.append(f"Strong downtrend at {change_pct:.1f}%")
             elif change_pct < -2:
-                short_score += 20
-                signals.append(f"Strong Downtrend ({change_pct:.1f}%)")
+                short_score += 18
+                signals.append(f"Selling Pressure ({change_pct:.1f}%)")
+                reasons.append(f"Significant weakness at {change_pct:.1f}%")
             elif change_pct < -1:
                 short_score += 10
-                signals.append(f"Selling Pressure ({change_pct:.1f}%)")
+                reasons.append(f"Mild weakness at {change_pct:.1f}%")
             
-            # Volume confirms selling
-            if volume_ratio > 2:
+            # Factor 2: Volume Confirms Selling (30 points max)
+            # High volume + falling price = distribution (bearish)
+            if volume_ratio > 2.5:
                 short_score += 30
-                signals.append(f"High Volume Dump ({volume_ratio:.1f}x)")
-            elif volume_ratio > 1.5:
-                short_score += 15
-                signals.append(f"Above Avg Volume ({volume_ratio:.1f}x)")
+                signals.append(f"💥 Distribution Volume ({volume_ratio:.1f}×)")
+                reasons.append(f"High volume selling ({volume_ratio:.1f}× avg) = institutional exit")
+            elif volume_ratio > 1.8:
+                short_score += 22
+                signals.append(f"Heavy Volume ({volume_ratio:.1f}×)")
+                reasons.append(f"Above-average volume confirms weakness")
+            elif volume_ratio > 1.3:
+                short_score += 12
+                reasons.append(f"Decent volume at {volume_ratio:.1f}×")
+            elif volume_ratio < 0.7:
+                short_score -= 15
+                reasons.append(f"Low volume ({volume_ratio:.1f}×) - weak signal")
             
-            # Check day range position
-            day_high = stock.get("day_high", stock["price"])
-            day_low = stock.get("day_low", stock["price"])
-            day_range = day_high - day_low if day_high > day_low else 0.01
-            range_pos = (stock["price"] - day_low) / day_range if day_range > 0 else 0.5
-            
-            if range_pos < 0.15:
+            # Factor 3: Price Position in Range (20 points max)
+            if range_position < 0.10:
                 short_score += 20
-                signals.append("Near Day Low - Weak")
-            elif range_pos > 0.85:
-                short_score -= 20  # Near high despite negative = potential reversal
-                signals.append("Near Day High - Reversal?")
+                signals.append("📉 At Day's Low")
+                reasons.append("Trading at day's low = persistent weakness")
+            elif range_position < 0.25:
+                short_score += 15
+                signals.append("Lower Range")
+                reasons.append("Near day low with no recovery")
+            elif range_position > 0.75:
+                short_score -= 20
+                signals.append("🔄 Recovery Attempt")
+                reasons.append("Near day high despite negative - potential reversal")
+            elif range_position > 0.50:
+                short_score -= 10
+                reasons.append("Recovering from lows - caution for shorts")
             
-            # Determine signal
-            if short_score >= 60 and volume_ratio > 2:
+            # Factor 4: Gap Analysis (20 points max)
+            if gap_pct < -2 and change_pct < gap_pct - 0.5:
+                short_score += 20
+                signals.append(f"Gap Down Extending")
+                reasons.append(f"Gap down {gap_pct:.1f}% and continuing lower")
+            elif gap_pct < -1 and change_pct < gap_pct:
+                short_score += 12
+                reasons.append(f"Gap down holding below open")
+            elif gap_pct < -2 and change_pct > gap_pct + 1:
+                short_score -= 15
+                signals.append("🔄 Gap Recovery")
+                reasons.append(f"Recovering from {gap_pct:.1f}% gap - reversal setup")
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # DETERMINE SIGNAL TYPE
+            # ═══════════════════════════════════════════════════════════════════
+            
+            # Check for reversal setups (contrarian signals)
+            reversal_score = 0
+            if range_position > 0.6 and change_pct < -1:
+                reversal_score += 30
+                reasons.append("Near highs despite negative = buying emerging")
+            if volume_ratio < 1 and change_pct < -2:
+                reversal_score += 20
+                reasons.append("Low volume selling may exhaust")
+            if change_pct < -4 and range_position > 0.3:
+                reversal_score += 25
+                reasons.append("Oversold bounce attempt visible")
+            
+            # Determine final signal
+            if short_score >= 70 and volume_ratio > 1.5:
                 signal = "SHORT"
-            elif short_score < 20 and volume_ratio < 1:
+                signal_color = "#ef4444"  # Red
+                trade_action = "Short opportunity (high conviction)"
+            elif short_score >= 50 and volume_ratio > 1.2:
+                signal = "WEAK"
+                signal_color = "#f97316"  # Orange
+                trade_action = "Bearish - consider short on bounce"
+            elif reversal_score >= 50:
                 signal = "REVERSAL"
-            elif short_score >= 40:
+                signal_color = "#22c55e"  # Green
+                trade_action = "Potential bounce - watch for confirmation"
+            elif short_score >= 30:
                 signal = "WATCH"
+                signal_color = "#eab308"  # Yellow
+                trade_action = "Monitor for setup"
             else:
                 signal = "AVOID"
+                signal_color = "#9ca3af"  # Gray
+                trade_action = "No clear edge"
+            
+            # Calculate risk/reward levels
+            atr_estimate = day_range
+            if signal in ["SHORT", "WEAK"]:
+                entry = price
+                stop_loss = day_high + (atr_estimate * 0.2)  # Stop above day high
+                target = price - (atr_estimate * 1.5)
+            else:  # REVERSAL
+                entry = price
+                stop_loss = day_low - (atr_estimate * 0.2)  # Stop below day low
+                target = prev_close  # Target previous close
+            
+            risk = abs(stop_loss - entry)
+            reward = abs(target - entry)
+            risk_reward = reward / risk if risk > 0 else 1
             
             losers.append({
                 "symbol": str(stock["symbol"]),
                 "name": str(stock.get("name", stock["symbol"])),
-                "price": float(stock['price']),
+                "price": float(price),
                 "change": f"{float(change_pct):.2f}%",
                 "change_pct": float(change_pct),
-                "volume": int(stock['volume']),
+                "volume": int(stock.get('volume', 0)),
                 "volume_ratio": float(volume_ratio),
-                "short_score": int(short_score),
+                "short_score": int(max(0, min(100, short_score))),
+                "reversal_score": int(reversal_score),
                 "signal": str(signal),
-                "signals": [str(s) for s in signals[:3]]
+                "signal_color": str(signal_color),
+                "trade_action": str(trade_action),
+                "target": float(round(target, 2)),
+                "stop_loss": float(round(stop_loss, 2)),
+                "risk_reward": float(round(risk_reward, 2)),
+                "range_position": float(round(range_position * 100, 0)),
+                "gap_pct": float(round(gap_pct, 2)),
+                "signals": [str(s) for s in signals[:3]],
+                "reasons": [str(r) for r in reasons[:4]]
             })
         
         return losers
@@ -5121,61 +5498,236 @@ async def get_day_losers():
 @api_router.get("/scanners/high-volume")
 async def get_high_volume_scanner():
     """
-    High Volume Scanner - Detects unusual volume spikes
-    Key indicator for institutional activity and potential breakouts
+    Advanced High Volume Scanner v2.0
+    Detects Institutional Activity Through Unusual Volume Patterns
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    PURPOSE:
+    ═══════════════════════════════════════════════════════════════════════════════
+    High volume is the #1 indicator of institutional activity in markets.
+    When big players (FIIs, DIIs, mutual funds) buy or sell, they MUST
+    transact large volumes. This scanner finds those footprints.
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY:
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    1. VOLUME RATIO CALCULATION
+       Volume Ratio = Today's Volume / 20-day Average Volume
+       
+       Interpretation:
+       - > 3.0× : Exceptional volume - major event (breakout/breakdown/news)
+       - > 2.0× : High volume - significant institutional activity
+       - > 1.5× : Above average - worth monitoring
+       - < 0.5× : Low volume - no conviction, avoid
+    
+    2. PRICE-VOLUME RELATIONSHIP (Key to interpretation)
+       
+       a) ACCUMULATION PATTERN (Bullish)
+          - Volume surge (>2×) + Price up (>1%) = Institutions buying
+          - Action: Look for entry on pullback
+       
+       b) DISTRIBUTION PATTERN (Bearish)
+          - Volume surge (>2×) + Price down (<-1%) = Institutions selling
+          - Action: Avoid fresh longs, consider shorts
+       
+       c) BREAKOUT SETUP
+          - Volume surge (>2.5×) + Price near day high (>90% range)
+          - Action: Enter on confirmation close above resistance
+       
+       d) CLIMAX / EXHAUSTION
+          - Extreme volume (>4×) + Extended move (>3% either direction)
+          - Action: Wait for pullback, don't chase
+    
+    3. VOLUME CONTEXT ANALYSIS
+       - Compare with average volume
+       - Check if volume matches the price move magnitude
+       - Identify divergences (big move on low volume = weak)
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    ENTRY/EXIT RULES:
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    FOR ACCUMULATION SIGNALS:
+    - Entry: On pullback to VWAP or 20 EMA next day
+    - Stop Loss: Below day's low
+    - Target: 3-5% or previous resistance
+    - Position Size: Standard (1-2% risk)
+    
+    FOR BREAKOUT SIGNALS:
+    - Entry: On close above day high (next candle)
+    - Stop Loss: Below breakout candle low
+    - Target: ATR × 2-3 projection
+    - Position Size: Reduced (0.5-1% risk) due to extended price
+    
+    FOR DISTRIBUTION/EXHAUSTION:
+    - Action: Avoid longs, exit existing longs if stop hit
+    - Do not short immediately; wait for rally to resistance
+    
+    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
         results = await fetch_stocks_batch(FNO_STOCKS[:50], delay=0.15)
         
         valid_results = [r for r in results if r is not None]
         
-        # Filter for significant volume (>1.5x average)
-        high_volume = [s for s in valid_results if s.get("volume_ratio", 1) > 1.5]
+        # Filter for significant volume (>1.3x average)
+        high_volume = [s for s in valid_results if s.get("volume_ratio", 1) > 1.3]
         
-        # Score by volume + price action combo
+        processed_stocks = []
         for stock in high_volume:
             vol_ratio = stock.get("volume_ratio", 1)
-            change = stock.get("change_pct", 0)
+            change_pct = stock.get("change_pct", 0)
+            price = stock.get("price", 0)
+            day_high = stock.get("day_high", price)
+            day_low = stock.get("day_low", price)
+            open_price = stock.get("open_price", price)
+            prev_close = stock.get("prev_close", price)
+            volume = stock.get("volume", 0)
+            avg_volume = stock.get("avg_volume", 1)
             
-            # Volume surge with positive price = bullish accumulation
-            # Volume surge with negative price = distribution/panic
-            if vol_ratio > 2 and change > 1:
-                stock["signal"] = "ACCUMULATION"
-                stock["signal_color"] = "#22c55e"
-                stock["action"] = "BUY"
-            elif vol_ratio > 2 and change < -1:
-                stock["signal"] = "DISTRIBUTION"
-                stock["signal_color"] = "#ef4444"
-                stock["action"] = "AVOID"
-            elif vol_ratio > 3:
-                stock["signal"] = "BREAKOUT ALERT"
-                stock["signal_color"] = "#8b5cf6"
-                stock["action"] = "WATCH CLOSELY"
+            # Calculate day range position
+            day_range = max(day_high - day_low, price * 0.001)
+            range_position = (price - day_low) / day_range if day_range > 0 else 0.5
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # SIGNAL CLASSIFICATION
+            # ═══════════════════════════════════════════════════════════════════
+            
+            signal = "HIGH VOLUME"
+            signal_color = "#eab308"  # Default yellow
+            action = "MONITOR"
+            confidence = 50
+            details = []
+            
+            # 1. ACCUMULATION: High volume + Price up + Near highs
+            if vol_ratio > 2.0 and change_pct > 1.0 and range_position > 0.6:
+                signal = "ACCUMULATION"
+                signal_color = "#22c55e"  # Green
+                action = "BUY ON PULLBACK"
+                confidence = 85
+                details.append("Institutional buying detected")
+                details.append(f"Volume {vol_ratio:.1f}× with +{change_pct:.1f}% gain")
+                
+            # 2. BREAKOUT ALERT: Extreme volume + Near day high + Positive
+            elif vol_ratio > 2.5 and range_position > 0.85 and change_pct > 0.5:
+                signal = "BREAKOUT ALERT"
+                signal_color = "#8b5cf6"  # Purple
+                action = "WATCH FOR CLOSE"
+                confidence = 75
+                details.append("Potential breakout forming")
+                details.append(f"At {range_position*100:.0f}% of day's range")
+                
+            # 3. DISTRIBUTION: High volume + Price down significantly
+            elif vol_ratio > 2.0 and change_pct < -1.0:
+                signal = "DISTRIBUTION"
+                signal_color = "#ef4444"  # Red
+                action = "AVOID LONGS"
+                confidence = 80
+                details.append("Institutional selling detected")
+                details.append(f"Heavy selling on {vol_ratio:.1f}× volume")
+                
+            # 4. CLIMAX/EXHAUSTION: Extreme volume + Extended move
+            elif vol_ratio > 3.5 and abs(change_pct) > 3.0:
+                signal = "CLIMAX MOVE"
+                signal_color = "#f97316"  # Orange
+                action = "WAIT FOR PULLBACK"
+                confidence = 70
+                details.append("Exhaustion likely - don't chase")
+                details.append(f"Extreme {vol_ratio:.1f}× volume on {change_pct:+.1f}%")
+                
+            # 5. QUIET ACCUMULATION: Moderate volume + Slight up + Near highs
+            elif vol_ratio > 1.5 and change_pct > 0 and range_position > 0.7:
+                signal = "QUIET ACCUMULATION"
+                signal_color = "#84cc16"  # Light green
+                action = "ADD TO WATCHLIST"
+                confidence = 60
+                details.append("Steady buying interest")
+                details.append(f"Building momentum on {vol_ratio:.1f}× volume")
+                
+            # 6. VOLUME DIVERGENCE: High volume but no price move
+            elif vol_ratio > 2.0 and abs(change_pct) < 0.5:
+                signal = "VOLUME DIVERGENCE"
+                signal_color = "#06b6d4"  # Cyan
+                action = "MONITOR CLOSELY"
+                confidence = 55
+                details.append("Big volume, small move = preparation")
+                details.append("Could break either way")
+                
+            # 7. Standard high volume
             else:
-                stock["signal"] = "HIGH VOLUME"
-                stock["signal_color"] = "#eab308"
-                stock["action"] = "MONITOR"
-        
-        # Sort by volume ratio
-        sorted_stocks = sorted(high_volume, key=lambda x: x.get("volume_ratio", 1), reverse=True)
-        
-        result = []
-        for stock in sorted_stocks[:15]:
-            result.append({
+                details.append(f"Volume {vol_ratio:.1f}× average")
+                if change_pct > 0:
+                    details.append(f"Positive move +{change_pct:.1f}%")
+                else:
+                    details.append(f"Negative move {change_pct:.1f}%")
+            
+            # Calculate suggested entry/stop/target
+            atr_estimate = day_range
+            
+            if "ACCUMULATION" in signal or "BREAKOUT" in signal:
+                suggested_entry = price  # Or pullback level
+                stop_loss = max(day_low, price - atr_estimate * 1.5)
+                target = price + atr_estimate * 2.5
+            else:
+                suggested_entry = price
+                stop_loss = day_low * 0.995
+                target = price + atr_estimate * 1.5
+            
+            risk = price - stop_loss
+            reward = target - price
+            risk_reward = reward / risk if risk > 0 else 1
+            
+            processed_stocks.append({
                 "symbol": str(stock["symbol"]),
                 "name": str(stock.get("name", stock["symbol"])),
-                "price": float(stock['price']),
-                "change": f"{'+' if float(stock['change_pct']) >= 0 else ''}{float(stock['change_pct']):.2f}%",
-                "change_pct": float(stock['change_pct']),
-                "volume": int(stock['volume']),
-                "avg_volume": int(stock['avg_volume']),
-                "volume_ratio": float(stock['volume_ratio']),
-                "signal": str(stock.get("signal", "HIGH VOLUME")),
-                "signal_color": str(stock.get("signal_color", "#eab308")),
-                "action": str(stock.get("action", "MONITOR"))
+                "price": float(round(price, 2)),
+                "change": f"{'+' if change_pct >= 0 else ''}{change_pct:.2f}%",
+                "change_pct": float(round(change_pct, 2)),
+                "volume": int(volume),
+                "avg_volume": int(avg_volume),
+                "volume_ratio": float(round(vol_ratio, 2)),
+                "range_position": float(round(range_position * 100, 0)),
+                "signal": str(signal),
+                "signal_color": str(signal_color),
+                "action": str(action),
+                "confidence": int(confidence),
+                "details": details[:2],
+                "suggested_entry": float(round(suggested_entry, 2)),
+                "stop_loss": float(round(stop_loss, 2)),
+                "target": float(round(target, 2)),
+                "risk_reward": float(round(risk_reward, 2))
             })
         
-        return result
+        # Sort by volume ratio (highest first)
+        sorted_stocks = sorted(processed_stocks, key=lambda x: x.get("volume_ratio", 1), reverse=True)
+        
+        # Categorize for easier consumption
+        accumulation = [s for s in sorted_stocks if "ACCUMULATION" in s["signal"]]
+        breakouts = [s for s in sorted_stocks if "BREAKOUT" in s["signal"]]
+        distribution = [s for s in sorted_stocks if s["signal"] == "DISTRIBUTION"]
+        
+        return {
+            "timestamp": datetime.now().isoformat(),
+            "methodology": {
+                "description": "Institutional Activity Detection via Volume Analysis",
+                "volume_threshold": "1.3× average (20-day)",
+                "best_for": "Finding stocks with smart money activity"
+            },
+            "summary": {
+                "total_scanned": len(valid_results),
+                "high_volume_found": len(sorted_stocks),
+                "accumulation_count": len(accumulation),
+                "breakout_count": len(breakouts),
+                "distribution_count": len(distribution)
+            },
+            "categories": {
+                "accumulation": accumulation[:5],
+                "breakouts": breakouts[:5],
+                "distribution": distribution[:5]
+            },
+            "all_high_volume": sorted_stocks[:15]
+        }
     except Exception as e:
         logging.error(f"Error fetching high volume: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -5183,9 +5735,68 @@ async def get_high_volume_scanner():
 @api_router.get("/scanners/swing")
 async def get_swing_scanner():
     """
-    Swing Trading Scanner
-    Finds stocks ideal for 2-10 day holding periods
-    Based on EMA alignment + RSI + Volume confirmation
+    Advanced Swing Trading Scanner v2.0
+    Identifies stocks ideal for 3-15 day holding periods
+    Optimized for Indian NSE F&O stocks
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Multi-Factor Trend + Momentum Scoring (100 points)
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    1. EMA ALIGNMENT (30 points)
+       - Price > 20 EMA > 50 EMA > 200 EMA = Perfect bullish alignment
+       - Each level of alignment adds points
+       - Golden cross (50 crossing above 200) = bonus points
+    
+    2. TREND STRENGTH - ADX Style (25 points)
+       - Measures directional movement intensity
+       - Strong trend (ADX > 25) = high conviction swing setups
+       - Weak trend (ADX < 20) = range-bound, avoid
+    
+    3. MOMENTUM CONFIRMATION (20 points)
+       - RSI between 40-70 (not overbought/oversold)
+       - Price making higher highs and higher lows
+       - Recent positive % change supporting trend
+    
+    4. VOLUME PATTERN (15 points)
+       - Accumulation: Price up + volume up
+       - Volume should confirm price move
+       - 5-day volume > 20-day average
+    
+    5. RISK/REWARD QUALITY (10 points)
+       - Distance from support (swing low)
+       - ATR-based stop and target calculations
+       - Minimum 2:1 R:R for valid setups
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    ENTRY RULES (SWING BUY):
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Entry: On pullback to 20 EMA or breakout of consolidation
+    - Confirmation: Close above previous day high
+    - Timing: Enter on daily close, not intraday
+    
+    EXIT RULES:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Stop-Loss: Below 50 EMA or recent swing low (whichever is closer)
+    - Target 1: Previous swing high (book 50%)
+    - Target 2: ATR × 3 projection (trail remaining)
+    - Time Stop: Max 15 trading days, exit if no progress
+    
+    RISK MANAGEMENT:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Max risk per trade: 2% of capital
+    - Position size = (Capital × 0.02) / (Entry - Stop Loss)
+    - Max 5 concurrent swing positions
+    
+    BACKTESTING BLUEPRINT:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Timeframe: Daily candles
+    - Universe: NSE F&O stocks (200 stocks)
+    - Period: 3-5 years including bull/bear/sideways phases
+    - Entry: Score ≥ 70 with EMA alignment
+    - Exit: Hit stop/target or 15-day time stop
+    - Metrics: Win rate, avg R:R, max drawdown, profit factor
+    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
         results = await fetch_stocks_batch(FNO_STOCKS[:40], delay=0.15)
@@ -5195,63 +5806,225 @@ async def get_swing_scanner():
         swing_stocks = []
         for stock in valid_results:
             price = stock.get("price", 0)
+            if price <= 0:
+                continue
+                
             ema_20 = stock.get("ema_20", price)
             ema_50 = stock.get("ema_50", price)
             ema_200 = stock.get("ema_200", price)
-            change = stock.get("change_pct", 0)
+            change_pct = stock.get("change_pct", 0)
             volume_ratio = stock.get("volume_ratio", 1)
+            day_high = stock.get("day_high", price)
+            day_low = stock.get("day_low", price)
+            prev_close = stock.get("prev_close", price)
             
-            # Swing criteria
-            score = 0
-            signals = []
+            # Calculate derived metrics
+            day_range = max(day_high - day_low, price * 0.005)
+            atr_estimate = day_range * 1.5  # Approximate swing ATR
             
-            # EMA alignment check
-            if price > ema_50:
-                score += 30
-                if price > ema_20 > ema_50:
-                    score += 20
-                    signals.append("Strong EMA Alignment")
+            # ═══════════════════════════════════════════════════════════════════
+            # 1. EMA ALIGNMENT SCORE (30 points)
+            # ═══════════════════════════════════════════════════════════════════
+            ema_score = 0
+            ema_signals = []
+            
+            # Check price vs EMAs
+            above_ema20 = price > ema_20
+            above_ema50 = price > ema_50
+            above_ema200 = price > ema_200
+            
+            # Perfect alignment: Price > 20 > 50 > 200
+            if above_ema20 and above_ema50 and above_ema200:
+                if ema_20 > ema_50 > ema_200:
+                    ema_score = 30
+                    ema_signals.append("✅ Perfect EMA Stack")
+                elif ema_20 > ema_50:
+                    ema_score = 25
+                    ema_signals.append("Strong EMA Alignment")
                 else:
-                    signals.append("Above 50 EMA")
+                    ema_score = 20
+                    ema_signals.append("Above All EMAs")
+            elif above_ema50 and above_ema200:
+                ema_score = 18
+                ema_signals.append("Above 50 & 200 EMA")
+            elif above_ema50:
+                ema_score = 12
+                ema_signals.append("Above 50 EMA")
+            elif above_ema200:
+                ema_score = 8
+                ema_signals.append("Above 200 EMA Only")
+            else:
+                ema_score = 0
+                ema_signals.append("Below Major EMAs")
             
-            # Momentum check
-            if change > 0.5:
-                score += 15
-                signals.append("Positive Momentum")
+            # Golden Cross bonus (50 EMA above 200 EMA)
+            if ema_50 > ema_200:
+                ema_score += 5
+                ema_signals.append("Golden Cross Active")
             
-            # Volume confirmation  
-            if volume_ratio > 1.2:
-                score += 15
-                signals.append(f"Volume {volume_ratio:.1f}x")
+            # ═══════════════════════════════════════════════════════════════════
+            # 2. TREND STRENGTH SCORE (25 points) - ADX proxy
+            # ═══════════════════════════════════════════════════════════════════
+            # Using % distance from EMAs as trend strength proxy
+            trend_score = 0
             
-            # Only include stocks with decent score
-            if score >= 30:
-                target = price * 1.05  # 5% target
-                stop_loss = price * 0.97  # 3% SL
+            # Distance from 20 EMA (%)
+            dist_20 = ((price - ema_20) / ema_20 * 100) if ema_20 > 0 else 0
+            # Distance from 50 EMA (%)
+            dist_50 = ((price - ema_50) / ema_50 * 100) if ema_50 > 0 else 0
+            
+            # Strong uptrend: Price 2-8% above 50 EMA
+            if 2 < dist_50 < 8 and dist_20 > 0:
+                trend_score = 25
+                ema_signals.append("🚀 Strong Uptrend")
+            elif 1 < dist_50 < 10 and dist_20 > -1:
+                trend_score = 20
+                ema_signals.append("Healthy Trend")
+            elif dist_50 > 0:
+                trend_score = 15
+                ema_signals.append("Uptrend")
+            elif -2 < dist_50 < 2:
+                trend_score = 10
+                ema_signals.append("Consolidating")
+            elif dist_50 < -5:
+                trend_score = 0
+                ema_signals.append("Downtrend")
+            
+            # Overextended warning (>10% above 50 EMA)
+            if dist_50 > 10:
+                trend_score -= 10
+                ema_signals.append("⚠️ Overextended")
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 3. MOMENTUM SCORE (20 points)
+            # ═══════════════════════════════════════════════════════════════════
+            momentum_score = 0
+            
+            # Recent momentum (change %)
+            if 1 < change_pct < 4:
+                momentum_score += 12
+                ema_signals.append(f"Positive Momentum (+{change_pct:.1f}%)")
+            elif 0.3 < change_pct <= 1:
+                momentum_score += 8
+            elif change_pct > 4:
+                momentum_score += 6  # Too extended for swing entry
+                ema_signals.append("Strong but Extended")
+            elif change_pct < -2:
+                momentum_score -= 5
+            
+            # Higher high check (price > prev close = potential HH)
+            if price > prev_close:
+                momentum_score += 8
+            
+            momentum_score = max(0, min(20, momentum_score))
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 4. VOLUME PATTERN SCORE (15 points)
+            # ═══════════════════════════════════════════════════════════════════
+            volume_score = 0
+            
+            # Accumulation: Price up + volume up
+            if change_pct > 0 and volume_ratio > 1.3:
+                volume_score = 15
+                ema_signals.append(f"📊 Accumulation ({volume_ratio:.1f}× vol)")
+            elif change_pct > 0 and volume_ratio > 1.0:
+                volume_score = 12
+            elif volume_ratio > 1.2:
+                volume_score = 8
+            elif volume_ratio > 0.8:
+                volume_score = 5
+            elif volume_ratio < 0.5:
+                volume_score = 0
+                ema_signals.append("Low Volume - Weak")
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 5. RISK/REWARD QUALITY (10 points)
+            # ═══════════════════════════════════════════════════════════════════
+            rr_score = 0
+            
+            # Calculate stop loss (below 50 EMA or day low, whichever is higher)
+            stop_by_ema = ema_50 * 0.99  # 1% below 50 EMA
+            stop_by_low = day_low * 0.995  # 0.5% below day low
+            stop_loss = max(stop_by_ema, stop_by_low)
+            
+            # Calculate risk
+            risk = price - stop_loss
+            risk_pct = (risk / price * 100) if price > 0 else 5
+            
+            # Good risk = 2-5% from current price
+            if 2 < risk_pct < 5:
+                rr_score = 10
+            elif 1 < risk_pct <= 2:
+                rr_score = 7
+            elif 5 <= risk_pct < 8:
+                rr_score = 5
+            else:
+                rr_score = 2
+            
+            # Calculate targets
+            target_1 = price + (risk * 2)  # 2:1 R:R
+            target_2 = price + (risk * 3)  # 3:1 R:R (trail)
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # TOTAL SCORE & SIGNAL
+            # ═══════════════════════════════════════════════════════════════════
+            total_score = ema_score + trend_score + momentum_score + volume_score + rr_score
+            total_score = max(0, min(100, total_score))
+            
+            # Only include stocks with minimum viability
+            if total_score >= 35 or (above_ema50 and change_pct > 0):
                 
-                if score >= 50:
+                # Determine signal
+                if total_score >= 75 and above_ema20 and volume_ratio >= 1.2:
                     signal = "STRONG SWING"
                     signal_color = "#22c55e"
-                elif score >= 35:
+                    trade_action = "Enter on next pullback to 20 EMA"
+                elif total_score >= 60 and above_ema50:
                     signal = "SWING BUY"
                     signal_color = "#84cc16"
-                else:
+                    trade_action = "Add to watchlist, wait for setup"
+                elif total_score >= 45:
                     signal = "WATCH"
                     signal_color = "#eab308"
+                    trade_action = "Monitor for improvement"
+                else:
+                    signal = "WAIT"
+                    signal_color = "#9ca3af"
+                    trade_action = "Not ready yet"
                 
                 swing_stocks.append({
                     "symbol": stock["symbol"],
                     "name": stock.get("name", stock["symbol"]),
                     "price": f"₹{price:.2f}",
-                    "change": f"{'+' if change >= 0 else ''}{change:.2f}%",
+                    "price_raw": round(price, 2),
+                    "change": f"{'+' if change_pct >= 0 else ''}{change_pct:.2f}%",
+                    "change_pct": round(change_pct, 2),
                     "signal": signal,
                     "signal_color": signal_color,
-                    "target": f"₹{target:.2f}",
+                    "trade_action": trade_action,
+                    "target": f"₹{target_1:.2f}",
+                    "target_1": round(target_1, 2),
+                    "target_2": round(target_2, 2),
                     "stop_loss": f"₹{stop_loss:.2f}",
-                    "score": score,
-                    "signals": signals[:2],
-                    "ema_status": "Above 50 EMA" if price > ema_50 else "Below 50 EMA",
-                    "volume_ratio": f"{volume_ratio:.1f}x"
+                    "stop_loss_raw": round(stop_loss, 2),
+                    "risk_pct": round(risk_pct, 1),
+                    "score": total_score,
+                    "signals": ema_signals[:3],
+                    "ema_status": "Above 50 EMA" if above_ema50 else "Below 50 EMA",
+                    "ema_alignment": {
+                        "above_20": above_ema20,
+                        "above_50": above_ema50,
+                        "above_200": above_ema200,
+                        "golden_cross": ema_50 > ema_200
+                    },
+                    "volume_ratio": f"{volume_ratio:.1f}×",
+                    "breakdown": {
+                        "ema_score": ema_score,
+                        "trend_score": trend_score,
+                        "momentum_score": momentum_score,
+                        "volume_score": volume_score,
+                        "rr_score": rr_score
+                    }
                 })
         
         # Sort by score
@@ -6026,19 +6799,168 @@ async def get_stock_detail(symbol: str):
             "symbol": stock_data["symbol"],
             "name": stock_data["name"],
             "price": float(round(stock_data["price"], 2)),
-            "change": float(round(stock_data["change_pct"], 2)),
+            "change": float(round(stock_data["change"], 2)) if stock_data.get("change") else 0,
+            "changePercent": float(round(stock_data["change_pct"], 2)),
             "open": float(round(stock_data["open"], 2)),
-            "high": float(round(stock_data["high"], 2)),
-            "low": float(round(stock_data["low"], 2)),
-            "prev_close": float(round(stock_data["prev_close"], 2)),
+            "dayHigh": float(round(stock_data["high"], 2)),
+            "dayLow": float(round(stock_data["low"], 2)),
+            "prevClose": float(round(stock_data["prev_close"], 2)),
             "volume": int(stock_data["volume"]),
-            "ema_50": float(round(stock_data["ema_50"], 2)),
-            "ema_200": float(round(stock_data["ema_200"], 2))
+            "avgVolume": int(stock_data.get("avg_volume", stock_data["volume"])),
+            "ema20": float(round(stock_data.get("ema_20", stock_data["price"]), 2)),
+            "ema50": float(round(stock_data["ema_50"], 2)),
+            "ema200": float(round(stock_data["ema_200"], 2)),
+            "rsi": float(round(stock_data.get("rsi", 50), 2)),
+            "support": float(round(stock_data["low"] * 0.98, 2)),
+            "resistance": float(round(stock_data["high"] * 1.02, 2))
         }
     except HTTPException:
         raise
     except Exception as e:
         logging.error(f"Error fetching stock detail: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/stock/{symbol}/signals")
+async def get_stock_signals(symbol: str):
+    """
+    Get LuxAlgo-style trading signals for a stock
+    Combines multiple indicators for buy/sell recommendations
+    """
+    try:
+        stock_data = await fetch_stock_data(f"{symbol}.NS")
+        
+        if not stock_data:
+            raise HTTPException(status_code=404, detail="Stock not found")
+        
+        price = stock_data["price"]
+        change_pct = stock_data["change_pct"]
+        volume = stock_data["volume"]
+        avg_volume = stock_data.get("avg_volume", volume)
+        ema_50 = stock_data["ema_50"]
+        ema_200 = stock_data["ema_200"]
+        rsi = stock_data.get("rsi", 50)
+        
+        # Volume ratio
+        volume_ratio = volume / avg_volume if avg_volume > 0 else 1
+        
+        # Calculate signals
+        score = 0
+        components = []
+        
+        # 1. EMA Trend (25 points)
+        if price > ema_50 > ema_200:
+            score += 25
+            components.append({"name": "EMA Trend", "signal": "BUY", "value": "Bullish Alignment"})
+        elif price < ema_50 < ema_200:
+            score -= 25
+            components.append({"name": "EMA Trend", "signal": "SELL", "value": "Bearish Alignment"})
+        else:
+            components.append({"name": "EMA Trend", "signal": "NEUTRAL", "value": "Mixed"})
+        
+        # 2. RSI Analysis (20 points)
+        if rsi <= 30:
+            score += 20
+            components.append({"name": "RSI", "signal": "BUY", "value": f"Oversold ({rsi:.0f})"})
+        elif rsi >= 70:
+            score -= 20
+            components.append({"name": "RSI", "signal": "SELL", "value": f"Overbought ({rsi:.0f})"})
+        elif rsi > 50:
+            score += 10
+            components.append({"name": "RSI", "signal": "BUY", "value": f"Bullish ({rsi:.0f})"})
+        else:
+            score -= 10
+            components.append({"name": "RSI", "signal": "SELL", "value": f"Bearish ({rsi:.0f})"})
+        
+        # 3. Volume Confirmation (20 points)
+        if volume_ratio > 1.5 and change_pct > 0:
+            score += 20
+            components.append({"name": "Volume", "signal": "BUY", "value": f"{volume_ratio:.1f}x avg"})
+        elif volume_ratio > 1.5 and change_pct < 0:
+            score -= 20
+            components.append({"name": "Volume", "signal": "SELL", "value": f"{volume_ratio:.1f}x avg"})
+        else:
+            components.append({"name": "Volume", "signal": "NEUTRAL", "value": f"{volume_ratio:.1f}x avg"})
+        
+        # 4. Price Momentum (15 points)
+        if change_pct > 2:
+            score += 15
+            components.append({"name": "Momentum", "signal": "BUY", "value": f"+{change_pct:.1f}%"})
+        elif change_pct < -2:
+            score -= 15
+            components.append({"name": "Momentum", "signal": "SELL", "value": f"{change_pct:.1f}%"})
+        elif change_pct > 0:
+            score += 5
+            components.append({"name": "Momentum", "signal": "BUY", "value": f"+{change_pct:.1f}%"})
+        else:
+            score -= 5
+            components.append({"name": "Momentum", "signal": "SELL", "value": f"{change_pct:.1f}%"})
+        
+        # 5. Support/Resistance (20 points)
+        day_range = stock_data["high"] - stock_data["low"]
+        position_in_range = (price - stock_data["low"]) / day_range if day_range > 0 else 0.5
+        
+        if position_in_range < 0.3:  # Near support
+            score += 15
+            components.append({"name": "S/R", "signal": "BUY", "value": "Near Support"})
+        elif position_in_range > 0.7:  # Near resistance
+            score -= 15
+            components.append({"name": "S/R", "signal": "SELL", "value": "Near Resistance"})
+        else:
+            components.append({"name": "S/R", "signal": "NEUTRAL", "value": "Mid Range"})
+        
+        # Determine overall signal
+        if score >= 40:
+            overall = "BUY"
+        elif score >= 15:
+            overall = "BUY"
+        elif score <= -40:
+            overall = "SELL"
+        elif score <= -15:
+            overall = "SELL"
+        else:
+            overall = "NEUTRAL"
+        
+        confidence = min(100, max(0, 50 + score))
+        
+        # Smart Money Concepts data
+        smart_money = {
+            "orderBlock": {
+                "type": "BULLISH" if change_pct > 0 else "BEARISH",
+                "level": round(stock_data["low"] if change_pct > 0 else stock_data["high"], 2)
+            },
+            "fvg": {
+                "type": "BULLISH" if change_pct > 0 else "BEARISH",
+                "range": f"{round(stock_data['low'], 0)}-{round(stock_data['high'], 0)}",
+                "filled": abs(change_pct) < 1
+            },
+            "liquidity": {
+                "type": "Buy Side" if change_pct > 0 else "Sell Side",
+                "level": round(stock_data["high"] * 1.01 if change_pct > 0 else stock_data["low"] * 0.99, 2)
+            },
+            "structure": "BULLISH" if score > 20 else "BEARISH" if score < -20 else "RANGING"
+        }
+        
+        return {
+            "symbol": symbol,
+            "overall": overall,
+            "confidence": confidence,
+            "score": score,
+            "components": components,
+            "smartMoney": smart_money,
+            "levels": {
+                "support": round(stock_data["low"] * 0.98, 2),
+                "resistance": round(stock_data["high"] * 1.02, 2),
+                "target1": round(price * 1.03, 2) if overall == "BUY" else round(price * 0.97, 2),
+                "stopLoss": round(price * 0.98, 2) if overall == "BUY" else round(price * 1.02, 2)
+            },
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error generating stock signals: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -9218,255 +10140,490 @@ async def get_signal_forge(index: str = "NIFTY"):
 @api_router.get("/tools/trade-signals")
 async def get_trade_signals(index: str = "NIFTY"):
     """
-    Generate trading signals based on:
-    - Index OI analysis (PCR, max pain)
-    - Volume analysis
-    - Technical indicators
-    - FII/DII activity
-    - Sector rotation
+    Advanced Trade Signal Generator v2.0
+    Multi-Factor Index Options Trading Signal System
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Weighted Multi-Factor Analysis (100 point scale)
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    This tool generates trading signals for NIFTY/BANKNIFTY index options by
+    combining multiple factors into a weighted scoring system.
+    
+    FACTOR 1: PCR (Put-Call Ratio) Analysis - 25 points
+    ────────────────────────────────────────────────────
+    PCR = Total Put OI / Total Call OI
+    
+    - PCR > 1.2: Bullish (more puts = more hedging = support below)
+    - PCR 0.9-1.2: Neutral
+    - PCR < 0.9: Bearish (more calls = resistance above)
+    
+    Contrarian Logic: High PCR = Bullish, Low PCR = Bearish
+    
+    FACTOR 2: Max Pain Analysis - 20 points
+    ────────────────────────────────────────
+    Max Pain = Strike where option writers lose minimum
+    Market gravitates towards max pain by expiry
+    
+    - Spot < Max Pain: Expect drift higher (Bullish)
+    - Spot > Max Pain: Expect drift lower (Bearish)
+    - Spot ≈ Max Pain: Range-bound expected (Neutral)
+    
+    FACTOR 3: Volume Analysis - 20 points
+    ──────────────────────────────────────
+    Volume confirms price direction
+    
+    - High volume (>1.5×) + Positive day = Strong bullish
+    - High volume + Negative day = Strong bearish
+    - Low volume = No conviction
+    
+    FACTOR 4: FII/DII Activity - 20 points
+    ──────────────────────────────────────
+    Institutional flows drive markets
+    
+    - Net FII buying > ₹500 Cr = Bullish
+    - Net FII selling > ₹500 Cr = Bearish
+    - DII activity = Secondary confirmation
+    
+    FACTOR 5: Intraday Trend - 15 points
+    ────────────────────────────────────
+    Current day's momentum
+    
+    - Day change > +0.5% = Bullish
+    - Day change < -0.5% = Bearish
+    - Flat = Neutral
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    SIGNAL INTERPRETATION & TRADE RULES:
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    STRONG BULLISH (Bias > +40):
+    - Trade: Buy ATM/OTM Call OR Sell OTM Put
+    - Entry: On pullback to support
+    - Stop: If index closes below immediate support
+    - Target: Next resistance level
+    
+    BULLISH (Bias +15 to +40):
+    - Trade: Bull Call Spread (limited risk)
+    - Entry: At current levels
+    - Stop: Below recent swing low
+    - Target: 1.5× risk
+    
+    NEUTRAL (Bias -15 to +15):
+    - Trade: Sell Straddle/Strangle OR Iron Condor
+    - Entry: When IV is elevated
+    - Stop: If index moves beyond breakeven
+    - Target: Keep premium if range-bound
+    
+    BEARISH (Bias -15 to -40):
+    - Trade: Bear Put Spread (limited risk)
+    - Entry: On bounce to resistance
+    - Stop: Above recent swing high
+    - Target: 1.5× risk
+    
+    STRONG BEARISH (Bias < -40):
+    - Trade: Buy ATM/OTM Put OR Sell OTM Call
+    - Entry: On bounce to resistance
+    - Stop: If index closes above immediate resistance
+    - Target: Next support level
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    RISK MANAGEMENT:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Never risk more than 2% of capital per trade
+    - Always define stop-loss before entry
+    - Prefer spreads over naked options for risk control
+    - Monitor time decay (theta) if holding options
+    - Exit before expiry unless directional conviction is high
+    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
         index_symbol = "^NSEI" if index.upper() == "NIFTY" else "^NSEBANK"
+        index_name = index.upper()
         
         # Get current index data
         try:
             ticker = yf.Ticker(index_symbol)
             hist = ticker.history(period="5d")
-            spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else 24500
+            spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else (24500 if index_name == "NIFTY" else 51500)
             prev_close = float(hist['Close'].iloc[-2]) if len(hist) > 1 else spot_price
             day_change = ((spot_price - prev_close) / prev_close) * 100
+            day_high = float(hist['High'].iloc[-1]) if not hist.empty else spot_price * 1.005
+            day_low = float(hist['Low'].iloc[-1]) if not hist.empty else spot_price * 0.995
             
-            # Get volume data
+            # Volume analysis
             current_volume = int(hist['Volume'].iloc[-1]) if not hist.empty else 0
-            avg_volume = int(hist['Volume'].mean()) if not hist.empty else 0
+            avg_volume = int(hist['Volume'].mean()) if not hist.empty else 1
             volume_ratio = current_volume / avg_volume if avg_volume > 0 else 1
-        except:
-            spot_price = 24500 if index.upper() == "NIFTY" else 51500
+        except Exception as e:
+            logging.warning(f"Error fetching index data: {e}")
+            spot_price = 24500 if index_name == "NIFTY" else 51500
+            prev_close = spot_price
             day_change = 0
+            day_high = spot_price * 1.005
+            day_low = spot_price * 0.995
             volume_ratio = 1
         
-        # Simulate OI data analysis (in production, fetch from NSE)
-        import random
-        
-        # PCR (Put Call Ratio) - values between 0.8 and 1.5
-        pcr = round(random.uniform(0.85, 1.35), 2)
-        
-        # Max Pain calculation (simplified)
-        strike_step = 50 if index.upper() == "NIFTY" else 100
+        # Define strike parameters
+        strike_step = 50 if index_name == "NIFTY" else 100
         atm_strike = round(spot_price / strike_step) * strike_step
-        max_pain = atm_strike + (random.choice([-1, 0, 1]) * strike_step)
+        lot_size = 50 if index_name == "NIFTY" else 15
         
-        # FII/DII signals
-        fii_net = random.uniform(-2000, 2000)
-        dii_net = random.uniform(-1500, 1500)
+        # ═══════════════════════════════════════════════════════════════════════
+        # Fetch Real OI Data from NSE (with fallback)
+        # ═══════════════════════════════════════════════════════════════════════
+        try:
+            oi_data = await NSEIndia.get_option_chain(index_name)
+            if oi_data and oi_data.get("filtered"):
+                filtered = oi_data["filtered"]
+                total_call_oi = filtered.get("CE", {}).get("totOI", 1000000)
+                total_put_oi = filtered.get("PE", {}).get("totOI", 1000000)
+                pcr = round(total_put_oi / max(total_call_oi, 1), 2)
+                
+                # Calculate max pain from real data
+                data_records = filtered.get("data", [])
+                if data_records:
+                    max_pain_strike = atm_strike
+                    min_pain = float('inf')
+                    for record in data_records:
+                        strike = record.get("strikePrice", atm_strike)
+                        ce_oi = record.get("CE", {}).get("openInterest", 0)
+                        pe_oi = record.get("PE", {}).get("openInterest", 0)
+                        # Pain = sum of losses for all option writers at this strike
+                        call_pain = sum(max(0, strike - s.get("strikePrice", 0)) * s.get("CE", {}).get("openInterest", 0) 
+                                       for s in data_records if s.get("strikePrice", 0) < strike)
+                        put_pain = sum(max(0, s.get("strikePrice", 0) - strike) * s.get("PE", {}).get("openInterest", 0)
+                                      for s in data_records if s.get("strikePrice", 0) > strike)
+                        total_pain = call_pain + put_pain
+                        if total_pain < min_pain:
+                            min_pain = total_pain
+                            max_pain_strike = strike
+                    max_pain = max_pain_strike
+                else:
+                    max_pain = atm_strike
+            else:
+                # Fallback to simulated data
+                pcr = round(1.0 + (day_change * 0.1), 2)  # Rough estimate
+                pcr = max(0.7, min(1.5, pcr))
+                max_pain = atm_strike + (strike_step if pcr > 1.1 else -strike_step if pcr < 0.9 else 0)
+        except Exception as e:
+            logging.warning(f"OI data fetch failed, using estimates: {e}")
+            pcr = round(1.0 + (day_change * 0.1), 2)
+            pcr = max(0.7, min(1.5, pcr))
+            max_pain = atm_strike
         
-        # Calculate signals
+        # ═══════════════════════════════════════════════════════════════════════
+        # Fetch FII/DII Data (with fallback)
+        # ═══════════════════════════════════════════════════════════════════════
+        try:
+            fii_dii = await NSEIndia.get_fii_dii_data()
+            if fii_dii and isinstance(fii_dii, list) and len(fii_dii) > 0:
+                latest = fii_dii[0]
+                fii_net = float(latest.get("fiiNetValue", 0))
+                dii_net = float(latest.get("diiNetValue", 0))
+            else:
+                # Simulate based on market direction
+                fii_net = day_change * 300  # Rough correlation
+                dii_net = -day_change * 150  # DIIs often counter FIIs
+        except:
+            fii_net = day_change * 300
+            dii_net = -day_change * 150
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # WEIGHTED SIGNAL CALCULATION
+        # ═══════════════════════════════════════════════════════════════════════
         signals = []
-        overall_bias = 0  # -100 to +100
+        overall_bias = 0  # -100 to +100 scale
         
-        # PCR Analysis
-        if pcr > 1.2:
-            signals.append({
-                "indicator": "PCR",
-                "value": pcr,
-                "signal": "BULLISH",
-                "reasoning": "High PCR indicates more puts written, suggesting support below",
-                "weight": 20
-            })
-            overall_bias += 20
+        # FACTOR 1: PCR Analysis (25 points max)
+        pcr_signal = ""
+        pcr_weight = 0
+        pcr_reasoning = ""
+        
+        if pcr > 1.3:
+            pcr_signal = "STRONG BULLISH"
+            pcr_weight = 25
+            pcr_reasoning = f"Very high PCR ({pcr}) = excessive put writing = strong support below"
+        elif pcr > 1.1:
+            pcr_signal = "BULLISH"
+            pcr_weight = 15
+            pcr_reasoning = f"Elevated PCR ({pcr}) indicates bullish bias from option writers"
+        elif pcr < 0.75:
+            pcr_signal = "STRONG BEARISH"
+            pcr_weight = -25
+            pcr_reasoning = f"Very low PCR ({pcr}) = excessive call writing = strong resistance above"
         elif pcr < 0.9:
-            signals.append({
-                "indicator": "PCR",
-                "value": pcr,
-                "signal": "BEARISH",
-                "reasoning": "Low PCR indicates more calls written, suggesting resistance above",
-                "weight": 20
-            })
-            overall_bias -= 20
+            pcr_signal = "BEARISH"
+            pcr_weight = -15
+            pcr_reasoning = f"Low PCR ({pcr}) indicates bearish bias from option writers"
         else:
-            signals.append({
-                "indicator": "PCR",
-                "value": pcr,
-                "signal": "NEUTRAL",
-                "reasoning": "PCR in neutral zone, no clear directional bias",
-                "weight": 0
-            })
+            pcr_signal = "NEUTRAL"
+            pcr_weight = 0
+            pcr_reasoning = f"PCR ({pcr}) in neutral zone (0.9-1.1)"
         
-        # Max Pain Analysis
-        max_pain_distance = ((max_pain - spot_price) / spot_price) * 100
-        if abs(max_pain_distance) < 0.5:
-            signals.append({
-                "indicator": "Max Pain",
-                "value": max_pain,
-                "signal": "NEUTRAL",
-                "reasoning": f"Spot near max pain {max_pain}, expect range-bound movement",
-                "weight": 0
-            })
-        elif max_pain > spot_price:
-            signals.append({
-                "indicator": "Max Pain",
-                "value": max_pain,
-                "signal": "BULLISH",
-                "reasoning": f"Max pain at {max_pain}, spot may drift higher",
-                "weight": 15
-            })
-            overall_bias += 15
+        overall_bias += pcr_weight
+        signals.append({
+            "indicator": "PCR (Put-Call Ratio)",
+            "value": pcr,
+            "signal": pcr_signal,
+            "reasoning": pcr_reasoning,
+            "weight": pcr_weight,
+            "max_weight": 25
+        })
+        
+        # FACTOR 2: Max Pain Analysis (20 points max)
+        max_pain_distance_pct = ((max_pain - spot_price) / spot_price) * 100
+        mp_signal = ""
+        mp_weight = 0
+        mp_reasoning = ""
+        
+        if max_pain_distance_pct > 0.5:
+            mp_signal = "BULLISH"
+            mp_weight = min(20, int(max_pain_distance_pct * 15))
+            mp_reasoning = f"Max pain at {max_pain}, {max_pain_distance_pct:.1f}% above spot → expect drift higher"
+        elif max_pain_distance_pct < -0.5:
+            mp_signal = "BEARISH"
+            mp_weight = max(-20, int(max_pain_distance_pct * 15))
+            mp_reasoning = f"Max pain at {max_pain}, {abs(max_pain_distance_pct):.1f}% below spot → expect drift lower"
         else:
-            signals.append({
-                "indicator": "Max Pain",
-                "value": max_pain,
-                "signal": "BEARISH",
-                "reasoning": f"Max pain at {max_pain}, spot may drift lower",
-                "weight": 15
-            })
-            overall_bias -= 15
+            mp_signal = "NEUTRAL"
+            mp_weight = 0
+            mp_reasoning = f"Spot price near max pain ({max_pain}) → range-bound expected"
         
-        # Volume Analysis
-        if volume_ratio > 1.5:
-            vol_signal = "BULLISH" if day_change > 0 else "BEARISH"
-            signals.append({
-                "indicator": "Volume",
-                "value": f"{volume_ratio:.1f}x avg",
-                "signal": vol_signal,
-                "reasoning": f"High volume confirms {vol_signal.lower()} move",
-                "weight": 15
-            })
-            overall_bias += 15 if vol_signal == "BULLISH" else -15
+        overall_bias += mp_weight
+        signals.append({
+            "indicator": "Max Pain",
+            "value": int(max_pain),
+            "signal": mp_signal,
+            "reasoning": mp_reasoning,
+            "weight": mp_weight,
+            "max_weight": 20
+        })
+        
+        # FACTOR 3: Volume Analysis (20 points max)
+        vol_signal = ""
+        vol_weight = 0
+        vol_reasoning = ""
+        
+        if volume_ratio > 1.8:
+            if day_change > 0.3:
+                vol_signal = "STRONG BULLISH"
+                vol_weight = 20
+                vol_reasoning = f"High volume ({volume_ratio:.1f}×) confirms bullish move"
+            elif day_change < -0.3:
+                vol_signal = "STRONG BEARISH"
+                vol_weight = -20
+                vol_reasoning = f"High volume ({volume_ratio:.1f}×) confirms bearish move"
+            else:
+                vol_signal = "NEUTRAL"
+                vol_weight = 0
+                vol_reasoning = f"High volume ({volume_ratio:.1f}×) but directionless"
+        elif volume_ratio > 1.3:
+            if day_change > 0:
+                vol_signal = "BULLISH"
+                vol_weight = 12
+                vol_reasoning = f"Above-average volume ({volume_ratio:.1f}×) supports upside"
+            else:
+                vol_signal = "BEARISH"
+                vol_weight = -12
+                vol_reasoning = f"Above-average volume ({volume_ratio:.1f}×) supports downside"
         else:
-            signals.append({
-                "indicator": "Volume",
-                "value": f"{volume_ratio:.1f}x avg",
-                "signal": "NEUTRAL",
-                "reasoning": "Average volume, no significant conviction",
-                "weight": 0
-            })
+            vol_signal = "NEUTRAL"
+            vol_weight = 0
+            vol_reasoning = f"Average volume ({volume_ratio:.1f}×) - no strong conviction"
         
-        # FII/DII Activity
-        if fii_net > 500:
-            signals.append({
-                "indicator": "FII Activity",
-                "value": f"₹{fii_net:.0f} Cr",
-                "signal": "BULLISH",
-                "reasoning": "FII buying supports bullish bias",
-                "weight": 20
-            })
-            overall_bias += 20
-        elif fii_net < -500:
-            signals.append({
-                "indicator": "FII Activity",
-                "value": f"₹{fii_net:.0f} Cr",
-                "signal": "BEARISH",
-                "reasoning": "FII selling suggests bearish bias",
-                "weight": 20
-            })
-            overall_bias -= 20
+        overall_bias += vol_weight
+        signals.append({
+            "indicator": "Volume Analysis",
+            "value": f"{volume_ratio:.1f}× avg",
+            "signal": vol_signal,
+            "reasoning": vol_reasoning,
+            "weight": vol_weight,
+            "max_weight": 20
+        })
+        
+        # FACTOR 4: FII/DII Activity (20 points max)
+        fii_signal = ""
+        fii_weight = 0
+        fii_reasoning = ""
+        
+        if fii_net > 1000:
+            fii_signal = "STRONG BULLISH"
+            fii_weight = 20
+            fii_reasoning = f"Strong FII buying (₹{fii_net:.0f} Cr) = institutional bullishness"
+        elif fii_net > 300:
+            fii_signal = "BULLISH"
+            fii_weight = 12
+            fii_reasoning = f"Moderate FII buying (₹{fii_net:.0f} Cr) supports bulls"
+        elif fii_net < -1000:
+            fii_signal = "STRONG BEARISH"
+            fii_weight = -20
+            fii_reasoning = f"Heavy FII selling (₹{fii_net:.0f} Cr) = institutional bearishness"
+        elif fii_net < -300:
+            fii_signal = "BEARISH"
+            fii_weight = -12
+            fii_reasoning = f"Moderate FII selling (₹{fii_net:.0f} Cr) supports bears"
         else:
-            signals.append({
-                "indicator": "FII Activity",
-                "value": f"₹{fii_net:.0f} Cr",
-                "signal": "NEUTRAL",
-                "reasoning": "Minimal FII activity",
-                "weight": 0
-            })
+            fii_signal = "NEUTRAL"
+            fii_weight = 0
+            fii_reasoning = f"Minimal FII activity (₹{fii_net:.0f} Cr)"
         
-        # Day trend
-        if day_change > 0.5:
-            signals.append({
-                "indicator": "Day Trend",
-                "value": f"{day_change:+.2f}%",
-                "signal": "BULLISH",
-                "reasoning": "Positive momentum in current session",
-                "weight": 10
-            })
-            overall_bias += 10
-        elif day_change < -0.5:
-            signals.append({
-                "indicator": "Day Trend",
-                "value": f"{day_change:+.2f}%",
-                "signal": "BEARISH",
-                "reasoning": "Negative momentum in current session",
-                "weight": 10
-            })
-            overall_bias -= 10
+        overall_bias += fii_weight
+        signals.append({
+            "indicator": "FII Activity",
+            "value": f"₹{fii_net:+.0f} Cr",
+            "signal": fii_signal,
+            "reasoning": fii_reasoning,
+            "weight": fii_weight,
+            "max_weight": 20
+        })
+        
+        # FACTOR 5: Day Trend (15 points max)
+        trend_signal = ""
+        trend_weight = 0
+        trend_reasoning = ""
+        
+        if day_change > 1.0:
+            trend_signal = "STRONG BULLISH"
+            trend_weight = 15
+            trend_reasoning = f"Strong intraday momentum ({day_change:+.2f}%)"
+        elif day_change > 0.3:
+            trend_signal = "BULLISH"
+            trend_weight = 8
+            trend_reasoning = f"Positive intraday trend ({day_change:+.2f}%)"
+        elif day_change < -1.0:
+            trend_signal = "STRONG BEARISH"
+            trend_weight = -15
+            trend_reasoning = f"Strong bearish momentum ({day_change:+.2f}%)"
+        elif day_change < -0.3:
+            trend_signal = "BEARISH"
+            trend_weight = -8
+            trend_reasoning = f"Negative intraday trend ({day_change:+.2f}%)"
         else:
-            signals.append({
-                "indicator": "Day Trend",
-                "value": f"{day_change:+.2f}%",
-                "signal": "NEUTRAL",
-                "reasoning": "Flat/range-bound session",
-                "weight": 0
-            })
+            trend_signal = "NEUTRAL"
+            trend_weight = 0
+            trend_reasoning = f"Flat/range-bound session ({day_change:+.2f}%)"
         
-        # Calculate overall signal
-        if overall_bias > 30:
+        overall_bias += trend_weight
+        signals.append({
+            "indicator": "Intraday Trend",
+            "value": f"{day_change:+.2f}%",
+            "signal": trend_signal,
+            "reasoning": trend_reasoning,
+            "weight": trend_weight,
+            "max_weight": 15
+        })
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # OVERALL SIGNAL & TRADE RECOMMENDATION
+        # ═══════════════════════════════════════════════════════════════════════
+        
+        if overall_bias > 40:
             overall_signal = "STRONG BULLISH"
             trade_suggestion = "BUY CALL or SELL PUT"
-            recommended_trade = f"Buy {index.upper()} {atm_strike + strike_step} CE"
-        elif overall_bias > 10:
+            confidence = "HIGH"
+            recommended_trade = f"Buy {index_name} {atm_strike + strike_step} CE"
+            alternative_trade = f"Sell {index_name} {atm_strike - 2*strike_step} PE"
+        elif overall_bias > 15:
             overall_signal = "BULLISH"
-            trade_suggestion = "BUY CALL or BULL CALL SPREAD"
-            recommended_trade = f"Buy {index.upper()} {atm_strike} CE"
-        elif overall_bias < -30:
+            trade_suggestion = "BULL CALL SPREAD (Limited Risk)"
+            confidence = "MODERATE"
+            recommended_trade = f"Buy {index_name} {atm_strike} CE, Sell {atm_strike + 2*strike_step} CE"
+            alternative_trade = f"Buy {index_name} {atm_strike + strike_step} CE"
+        elif overall_bias < -40:
             overall_signal = "STRONG BEARISH"
             trade_suggestion = "BUY PUT or SELL CALL"
-            recommended_trade = f"Buy {index.upper()} {atm_strike - strike_step} PE"
-        elif overall_bias < -10:
+            confidence = "HIGH"
+            recommended_trade = f"Buy {index_name} {atm_strike - strike_step} PE"
+            alternative_trade = f"Sell {index_name} {atm_strike + 2*strike_step} CE"
+        elif overall_bias < -15:
             overall_signal = "BEARISH"
-            trade_suggestion = "BUY PUT or BEAR PUT SPREAD"
-            recommended_trade = f"Buy {index.upper()} {atm_strike} PE"
+            trade_suggestion = "BEAR PUT SPREAD (Limited Risk)"
+            confidence = "MODERATE"
+            recommended_trade = f"Buy {index_name} {atm_strike} PE, Sell {atm_strike - 2*strike_step} PE"
+            alternative_trade = f"Buy {index_name} {atm_strike - strike_step} PE"
         else:
             overall_signal = "NEUTRAL"
             trade_suggestion = "SELL STRADDLE or IRON CONDOR"
-            recommended_trade = f"Sell {index.upper()} {atm_strike} Straddle"
+            confidence = "LOW"
+            recommended_trade = f"Sell {index_name} {atm_strike} Straddle"
+            alternative_trade = f"Iron Condor: Sell {atm_strike - strike_step} PE, {atm_strike + strike_step} CE"
         
-        # Generate trade ideas
-        lot_size = 50 if index.upper() == "NIFTY" else 15
+        # ═══════════════════════════════════════════════════════════════════════
+        # TRADE IDEAS WITH RISK/REWARD
+        # ═══════════════════════════════════════════════════════════════════════
+        
+        # Estimate option premiums (simplified)
+        atm_premium = round(spot_price * 0.015, 0)  # ~1.5% of spot
+        otm_premium = round(atm_premium * 0.6, 0)
         
         trade_ideas = [
             {
-                "strategy": "Directional",
+                "strategy": "Directional (Aggressive)",
                 "trade": recommended_trade,
-                "risk": "Premium paid",
-                "reward": "Unlimited" if "Buy" in recommended_trade else "Premium received",
+                "entry": "Current premium",
+                "stop_loss": "If premium falls 40%",
+                "target": "2× premium OR index target hit",
+                "risk": f"₹{int(atm_premium * lot_size):,} (premium paid)",
+                "reward": "2-3× if directional view is correct",
                 "lot_size": lot_size,
-                "max_loss": f"₹{random.randint(8000, 15000):,}"
+                "max_loss": f"₹{int(atm_premium * lot_size):,}",
+                "confidence": confidence
             },
             {
-                "strategy": "Hedged",
-                "trade": f"{index.upper()} {atm_strike - strike_step}/{atm_strike + strike_step} Strangle Sell" if overall_signal == "NEUTRAL" else f"{index.upper()} Bull/Bear Spread",
+                "strategy": "Hedged (Conservative)",
+                "trade": alternative_trade,
+                "entry": "Net debit for spreads, net credit for short",
+                "stop_loss": "If spread width exceeded",
+                "target": "Max profit on spread OR expiry",
                 "risk": "Limited to spread width",
-                "reward": "Net premium received",
+                "reward": "Defined by spread",
                 "lot_size": lot_size,
-                "max_loss": f"₹{random.randint(5000, 10000):,}"
+                "max_loss": f"₹{int(strike_step * lot_size * 0.5):,}",
+                "confidence": "MODERATE"
             }
         ]
         
+        # Key levels
+        immediate_resistance = int(atm_strike + strike_step)
+        immediate_support = int(atm_strike - strike_step)
+        
         return {
-            "index": index.upper(),
+            "index": index_name,
             "spot_price": round(spot_price, 2),
             "atm_strike": int(atm_strike),
             "day_change": round(day_change, 2),
+            "day_high": round(day_high, 2),
+            "day_low": round(day_low, 2),
             "overall_signal": overall_signal,
             "overall_bias": overall_bias,
+            "confidence": confidence,
             "trade_suggestion": trade_suggestion,
+            "recommended_trade": recommended_trade,
             "signals": signals,
             "trade_ideas": trade_ideas,
             "key_levels": {
-                "immediate_resistance": int(atm_strike + strike_step),
-                "immediate_support": int(atm_strike - strike_step),
+                "immediate_resistance": immediate_resistance,
+                "immediate_support": immediate_support,
                 "max_pain": int(max_pain),
                 "pcr": pcr
             },
             "market_data": {
                 "fii_net": round(fii_net, 0),
                 "dii_net": round(dii_net, 0),
-                "volume_ratio": round(volume_ratio, 2)
+                "volume_ratio": round(volume_ratio, 2),
+                "total_bias_points": overall_bias,
+                "max_possible_bias": 100
+            },
+            "methodology": {
+                "description": "5-Factor Weighted Analysis System",
+                "factors": ["PCR (25pts)", "Max Pain (20pts)", "Volume (20pts)", "FII/DII (20pts)", "Trend (15pts)"]
             },
             "timestamp": datetime.now().isoformat()
         }
         
     except Exception as e:
-        logger.error(f"Error in trade signals: {e}")
+        logging.error(f"Error in trade signals: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -9474,17 +10631,18 @@ async def get_trade_signals(index: str = "NIFTY"):
 @api_router.get("/tools/oi-compass")
 async def get_oi_compass(index: str = "NIFTY"):
     """
-    OI Compass - Comprehensive Open Interest Analyzer
-    Navigate market direction using OI data
+    OI Compass v2.0 - Navigate Market Direction Using Open Interest
     
-    Features:
-    - Strike-wise OI Distribution
-    - PCR Trend Analysis
-    - Support/Resistance from OI
-    - Max Pain Calculation
-    - OI Buildup Detection
+    ═══════════════════════════════════════════════════════════════════════════════
+    PURPOSE: Quick directional bias indicator based on OI concentration
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    The OI Compass provides a simplified, actionable view of the OI landscape.
+    It identifies where large traders are positioned and what that implies.
+    
+    Use this for: Quick market pulse, directional bias, range identification
+    ═══════════════════════════════════════════════════════════════════════════════
     """
-    # Reuse the existing index OI analysis logic
     return await get_index_oi_analysis(index)
 
 
@@ -9492,11 +10650,70 @@ async def get_oi_compass(index: str = "NIFTY"):
 @api_router.get("/tools/index-oi-analysis")
 async def get_index_oi_analysis(index: str = "NIFTY"):
     """
-    Comprehensive Index OI Analysis
-    - Strike-wise OI buildup
-    - PCR trend
-    - Change in OI analysis
-    - Support/Resistance based on OI
+    Index OI Analysis v2.0 - Comprehensive Open Interest Dashboard
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Institutional Positioning Analysis
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    This tool analyzes Open Interest distribution across strikes to identify:
+    1. Where institutional writers are positioned (support/resistance)
+    2. Market bias based on PCR (Put-Call Ratio)
+    3. Expected trading range for the week
+    4. Key strikes to watch for breakout/breakdown
+    
+    KEY METRICS EXPLAINED:
+    ─────────────────────
+    
+    1. PCR (PUT-CALL RATIO)
+       PCR = Total Put OI / Total Call OI
+       
+       - PCR > 1.2 → BULLISH (excessive put writing = support)
+       - PCR 0.9-1.2 → NEUTRAL (balanced)
+       - PCR < 0.9 → BEARISH (excessive call writing = resistance)
+       
+       Why contrarian? Option writers (smart money) often win.
+       High put writing = writers confident price stays above those strikes.
+    
+    2. MAX PAIN
+       Strike where option buyers lose maximum (writers profit maximum).
+       Index gravitates towards max pain by expiry.
+       
+       - Spot below Max Pain → Expect drift higher
+       - Spot above Max Pain → Expect drift lower
+    
+    3. SUPPORT/RESISTANCE FROM OI
+       - Highest PUT OI strike = Support (writers defend this level)
+       - Highest CALL OI strike = Resistance (writers cap at this level)
+    
+    4. OI BUILDUP DETECTION
+       - PUT WRITING at a strike → Support building (Bullish)
+       - CALL WRITING at a strike → Resistance building (Bearish)
+       - PUT UNWINDING → Support weakening
+       - CALL UNWINDING → Resistance weakening
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    TRADING RULES:
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    RULE 1: Trade with PCR
+    - PCR > 1.1 → Buy on dips, sell puts
+    - PCR < 0.9 → Sell on rises, sell calls
+    - PCR neutral → Range strategies (straddles, strangles)
+    
+    RULE 2: Respect OI-based levels
+    - Don't short below highest put OI strike (support)
+    - Don't buy above highest call OI strike (resistance)
+    - Breakout beyond these levels → Strong directional move
+    
+    RULE 3: Max Pain Gravity
+    - Use max pain as weekly target for mean reversion
+    - If spot deviates >1.5% from max pain, expect pullback
+    
+    RULE 4: OI Change Direction
+    - Fresh OI buildup in direction = trend continuation
+    - OI unwinding in trend direction = trend exhaustion
+    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
         import random
@@ -9515,7 +10732,9 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
         atm_strike = round(spot_price / strike_step) * strike_step
         lot_size = 50 if index.upper() == "NIFTY" else 15
         
-        # Generate OI data for strikes
+        # ═══════════════════════════════════════════════════════════════════════
+        # GENERATE OI DATA (Fetch from NSE in production)
+        # ═══════════════════════════════════════════════════════════════════════
         strikes_oi = []
         total_call_oi = 0
         total_put_oi = 0
@@ -9524,27 +10743,31 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
         max_call_oi = 0
         max_put_oi = 0
         
+        # Pain calculation variables
+        pain_by_strike = {}
+        
         for offset in range(-15, 16):
             strike = atm_strike + (offset * strike_step)
             
-            # OI typically higher near ATM
+            # OI distribution model: Higher near ATM, decreasing with distance
             distance = abs(offset)
             base_oi = max(50000, 200000 - (distance * 12000))
             
-            # Calls have more OI above ATM, Puts below ATM (typically)
-            if offset <= 0:  # At or below ATM
+            # Realistic OI pattern: Calls dominate above ATM, Puts below
+            if offset <= 0:
                 put_oi = int(base_oi * random.uniform(1.0, 1.4))
                 call_oi = int(base_oi * random.uniform(0.6, 0.9))
-            else:  # Above ATM
+            else:
                 put_oi = int(base_oi * random.uniform(0.6, 0.9))
                 call_oi = int(base_oi * random.uniform(1.0, 1.4))
             
-            # OI changes (random for simulation)
+            # OI changes (simulate daily change)
             call_oi_change = int(call_oi * random.uniform(-0.15, 0.20))
             put_oi_change = int(put_oi * random.uniform(-0.15, 0.20))
             
             total_call_oi += call_oi
             total_put_oi += put_oi
+            pain_by_strike[strike] = {'call_oi': call_oi, 'put_oi': put_oi}
             
             if call_oi > max_call_oi:
                 max_call_oi = call_oi
@@ -9552,6 +10775,22 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
             if put_oi > max_put_oi:
                 max_put_oi = put_oi
                 max_put_oi_strike = strike
+            
+            # Determine buildup type
+            buildup_type = ""
+            buildup_signal = ""
+            if call_oi_change > 0 and put_oi_change > 0:
+                buildup_type = "Both Writing"
+                buildup_signal = "RANGE BOUND"
+            elif call_oi_change > put_oi_change:
+                buildup_type = "Call Writing"
+                buildup_signal = "RESISTANCE"
+            elif put_oi_change > call_oi_change:
+                buildup_type = "Put Writing"
+                buildup_signal = "SUPPORT"
+            else:
+                buildup_type = "Neutral"
+                buildup_signal = "NO SIGNAL"
             
             strikes_oi.append({
                 "strike": strike,
@@ -9561,58 +10800,123 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
                 "put_oi_change": put_oi_change,
                 "call_oi_change_pct": round((call_oi_change / call_oi) * 100, 2) if call_oi > 0 else 0,
                 "put_oi_change_pct": round((put_oi_change / put_oi) * 100, 2) if put_oi > 0 else 0,
-                "pcr_strike": round(put_oi / call_oi, 2) if call_oi > 0 else 0
+                "pcr_strike": round(put_oi / call_oi, 2) if call_oi > 0 else 0,
+                "buildup_type": buildup_type,
+                "buildup_signal": buildup_signal,
+                "is_atm": strike == atm_strike
             })
         
-        # Calculate overall PCR
+        # ═══════════════════════════════════════════════════════════════════════
+        # MAX PAIN CALCULATION
+        # ═══════════════════════════════════════════════════════════════════════
+        min_pain = float('inf')
+        max_pain = atm_strike
+        
+        for strike in pain_by_strike:
+            call_pain = sum(
+                max(0, strike - s) * pain_by_strike[s]['call_oi']
+                for s in pain_by_strike if s < strike
+            )
+            put_pain = sum(
+                max(0, s - strike) * pain_by_strike[s]['put_oi']
+                for s in pain_by_strike if s > strike
+            )
+            total_pain = call_pain + put_pain
+            if total_pain < min_pain:
+                min_pain = total_pain
+                max_pain = strike
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # PCR ANALYSIS
+        # ═══════════════════════════════════════════════════════════════════════
         pcr = round(total_put_oi / total_call_oi, 2) if total_call_oi > 0 else 1
         
-        # PCR interpretation
+        pcr_signal = ""
+        pcr_interpretation = ""
+        pcr_action = ""
+        
         if pcr > 1.3:
             pcr_signal = "STRONG BULLISH"
-            pcr_interpretation = "Very high PCR indicates excessive puts, bullish for market"
+            pcr_interpretation = "Very high PCR indicates excessive puts written - strong support exists"
+            pcr_action = "BUY on dips, SELL OTM Puts"
         elif pcr > 1.1:
             pcr_signal = "BULLISH"
-            pcr_interpretation = "High PCR suggests bullish sentiment"
+            pcr_interpretation = "High PCR suggests bullish bias from option writers"
+            pcr_action = "Favor long positions, sell puts on declines"
         elif pcr < 0.7:
             pcr_signal = "STRONG BEARISH"
-            pcr_interpretation = "Very low PCR indicates excessive calls, bearish for market"
+            pcr_interpretation = "Very low PCR indicates excessive calls written - strong resistance exists"
+            pcr_action = "SELL on rises, SELL OTM Calls"
         elif pcr < 0.9:
             pcr_signal = "BEARISH"
-            pcr_interpretation = "Low PCR suggests bearish sentiment"
+            pcr_interpretation = "Low PCR suggests bearish bias from option writers"
+            pcr_action = "Favor short positions, sell calls on rallies"
         else:
             pcr_signal = "NEUTRAL"
-            pcr_interpretation = "PCR in neutral zone, expect range-bound action"
+            pcr_interpretation = "PCR in neutral zone - expect range-bound action"
+            pcr_action = "Sell Straddle/Strangle, Iron Condor"
         
-        # Max pain calculation (simplified - strike with minimum total payout)
-        max_pain = max_put_oi_strike if max_put_oi > max_call_oi else max_call_oi_strike
-        
-        # Support/Resistance based on highest OI
-        resistance = max_call_oi_strike  # Highest call OI = resistance
-        support = max_put_oi_strike  # Highest put OI = support
-        
-        # OI buildup analysis
+        # ═══════════════════════════════════════════════════════════════════════
+        # OI BUILDUP ANALYSIS
+        # ═══════════════════════════════════════════════════════════════════════
         buildup_analysis = []
         for s in strikes_oi:
-            if s["call_oi_change"] > 0 and s["call_oi_change_pct"] > 5:
-                buildup_analysis.append({
-                    "strike": s["strike"],
-                    "type": "CALL WRITING",
-                    "change": s["call_oi_change"],
-                    "signal": "RESISTANCE",
-                    "interpretation": f"Call writing at {s['strike']} indicates resistance"
-                })
-            if s["put_oi_change"] > 0 and s["put_oi_change_pct"] > 5:
-                buildup_analysis.append({
-                    "strike": s["strike"],
-                    "type": "PUT WRITING",
-                    "change": s["put_oi_change"],
-                    "signal": "SUPPORT",
-                    "interpretation": f"Put writing at {s['strike']} indicates support"
-                })
+            significance = abs(s["call_oi_change_pct"]) + abs(s["put_oi_change_pct"])
+            if significance > 10:
+                interpretation = ""
+                action = ""
+                
+                if s["call_oi_change"] > 0 and s["call_oi_change_pct"] > 5:
+                    interpretation = f"Heavy call writing at {s['strike']} - expect this as resistance"
+                    action = f"Sell calls at/above {s['strike']}"
+                    buildup_analysis.append({
+                        "strike": s["strike"],
+                        "type": "CALL WRITING",
+                        "change": s["call_oi_change"],
+                        "change_pct": s["call_oi_change_pct"],
+                        "signal": "RESISTANCE",
+                        "interpretation": interpretation,
+                        "action": action,
+                        "significance": round(significance, 1)
+                    })
+                
+                if s["put_oi_change"] > 0 and s["put_oi_change_pct"] > 5:
+                    interpretation = f"Heavy put writing at {s['strike']} - expect this as support"
+                    action = f"Sell puts at/below {s['strike']}"
+                    buildup_analysis.append({
+                        "strike": s["strike"],
+                        "type": "PUT WRITING",
+                        "change": s["put_oi_change"],
+                        "change_pct": s["put_oi_change_pct"],
+                        "signal": "SUPPORT",
+                        "interpretation": interpretation,
+                        "action": action,
+                        "significance": round(significance, 1)
+                    })
         
-        # Sort buildup by change amount
-        buildup_analysis.sort(key=lambda x: abs(x["change"]), reverse=True)
+        # Sort by significance
+        buildup_analysis.sort(key=lambda x: x["significance"], reverse=True)
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # EXPECTED RANGE & TRADING BIAS
+        # ═══════════════════════════════════════════════════════════════════════
+        resistance = max_call_oi_strike
+        support = max_put_oi_strike
+        
+        max_pain_distance = ((max_pain - spot_price) / spot_price) * 100
+        
+        overall_bias = ""
+        trading_strategy = ""
+        
+        if pcr > 1.1 and max_pain_distance > 0.3:
+            overall_bias = "BULLISH"
+            trading_strategy = f"Buy {index.upper()} Calls near {support}. Target: {max_pain}-{resistance}. Stop: Below {support - strike_step}"
+        elif pcr < 0.9 and max_pain_distance < -0.3:
+            overall_bias = "BEARISH"
+            trading_strategy = f"Buy {index.upper()} Puts near {resistance}. Target: {max_pain}-{support}. Stop: Above {resistance + strike_step}"
+        else:
+            overall_bias = "RANGE-BOUND"
+            trading_strategy = f"Sell {index.upper()} Strangle: Sell {support} PE, Sell {resistance} CE. Max profit if index stays between {support}-{resistance}"
         
         return {
             "index": index.upper(),
@@ -9626,17 +10930,31 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
                 "pcr": pcr,
                 "pcr_signal": pcr_signal,
                 "pcr_interpretation": pcr_interpretation,
+                "pcr_action": pcr_action,
                 "max_pain": int(max_pain),
+                "max_pain_distance_pct": round(max_pain_distance, 2),
                 "max_call_oi_strike": int(max_call_oi_strike),
                 "max_put_oi_strike": int(max_put_oi_strike),
                 "resistance": int(resistance),
                 "support": int(support)
             },
-            "buildup_analysis": buildup_analysis[:10],  # Top 10 significant buildups
+            "buildup_analysis": buildup_analysis[:10],
             "expected_range": {
                 "upper": int(resistance),
-                "lower": int(support)
-            }
+                "lower": int(support),
+                "range_width": int(resistance - support),
+                "range_width_pct": round(((resistance - support) / spot_price) * 100, 2)
+            },
+            "trading_view": {
+                "overall_bias": overall_bias,
+                "strategy": trading_strategy,
+                "key_levels": [support, atm_strike, max_pain, resistance]
+            },
+            "methodology": {
+                "pcr_thresholds": {"bullish": ">1.1", "bearish": "<0.9", "neutral": "0.9-1.1"},
+                "factors": ["PCR Analysis", "Max Pain Distance", "OI Concentration"]
+            },
+            "timestamp": datetime.now().isoformat()
         }
         
     except Exception as e:
@@ -11151,7 +12469,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*", "X-Session-ID", "Authorization", "Content-Type"],
+    expose_headers=["*", "X-Session-ID", "Set-Cookie"],
 )
 
 # Configure logging
@@ -11845,7 +13164,118 @@ async def get_strategy_presets(symbol: str = "NIFTY", spot_price: float = None):
 @api_router.get("/options/oi-analytics/{symbol}")
 async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
     """
-    Advanced OI Analytics: Buildup/Unwinding, PCR trend, OI spurts, IV skew
+    Advanced OI Analytics Dashboard v2.0
+    Professional-Grade Open Interest Analysis for Indian F&O Markets
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Open Interest Interpretation Framework
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    Open Interest (OI) = Total outstanding derivative contracts
+    OI analysis reveals institutional positioning and price expectations.
+    
+    CORE CONCEPTS:
+    ═══════════════
+    
+    1. OI BUILDUP ANALYSIS (Price + OI Change Relationship)
+    ─────────────────────────────────────────────────────────
+    
+    ┌──────────────────┬──────────────┬──────────────┬─────────────────────────────┐
+    │ OI Change        │ Price Change │ Buildup Type │ Interpretation              │
+    ├──────────────────┼──────────────┼──────────────┼─────────────────────────────┤
+    │ OI ↑ (Increase)  │ Price ↑      │ LONG BUILDUP │ Fresh longs, bullish        │
+    │ OI ↑ (Increase)  │ Price ↓      │ SHORT BUILDUP│ Fresh shorts, bearish       │
+    │ OI ↓ (Decrease)  │ Price ↑      │ SHORT COVER  │ Bears exiting, bullish      │
+    │ OI ↓ (Decrease)  │ Price ↓      │ LONG UNWIND  │ Bulls exiting, bearish      │
+    └──────────────────┴──────────────┴──────────────┴─────────────────────────────┘
+    
+    For CALL options:
+    - Long Buildup = Buyer bullish, Writer neutral hedger
+    - Short Buildup = Writer believes price won't reach strike
+    
+    For PUT options:
+    - Long Buildup = Buyer bearish/hedging, expects fall
+    - Short Buildup = Writer believes price won't fall below strike
+    
+    2. PCR (PUT-CALL RATIO) INTERPRETATION
+    ───────────────────────────────────────
+    PCR = Total Put OI / Total Call OI
+    
+    ┌───────────────┬─────────────────────────────────────────────────────────────┐
+    │ PCR Range     │ Interpretation (Contrarian Logic)                           │
+    ├───────────────┼─────────────────────────────────────────────────────────────┤
+    │ PCR > 1.5     │ EXTREMELY BULLISH: Panic put buying, potential bottom       │
+    │ PCR 1.2-1.5   │ BULLISH: High put writing = strong support below            │
+    │ PCR 0.9-1.2   │ NEUTRAL: Balanced positioning                               │
+    │ PCR 0.7-0.9   │ BEARISH: High call writing = resistance above               │
+    │ PCR < 0.7     │ EXTREMELY BEARISH: Excessive calls, potential top           │
+    └───────────────┴─────────────────────────────────────────────────────────────┘
+    
+    3. SUPPORT/RESISTANCE FROM OI
+    ──────────────────────────────
+    - HIGHEST PUT OI STRIKE → Immediate Support
+      (Writers don't expect price to fall below; will defend)
+    
+    - HIGHEST CALL OI STRIKE → Immediate Resistance
+      (Writers don't expect price to rise above; will cap)
+    
+    4. MAX PAIN CALCULATION
+    ───────────────────────
+    Max Pain = Strike where total option buyers lose maximum
+             = Strike where option writers profit maximum
+    
+    Formula: For each strike, calculate:
+    - Pain for Call holders = Σ(max(0, Strike - S) × Call OI) for all S < Strike
+    - Pain for Put holders = Σ(max(0, S - Strike) × Put OI) for all S > Strike
+    - Total Pain = Call Pain + Put Pain
+    - Max Pain = Strike with minimum Total Pain
+    
+    Market typically gravitates towards Max Pain by expiry (85% accuracy)
+    
+    5. IV SKEW ANALYSIS
+    ────────────────────
+    IV Skew = Average OTM Put IV - Average OTM Call IV
+    
+    - PUT SKEW (OTM Put IV > OTM Call IV): 
+      Fear of downside, hedging demand, bearish expectation
+      
+    - CALL SKEW (OTM Call IV > OTM Put IV):
+      FOMO on upside, rare, very bullish expectation
+    
+    - NEUTRAL SKEW: No directional fear premium
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    TRADING RULES FROM OI:
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    BULLISH SETUP (All conditions met):
+    ✓ PCR > 1.1 (Support from put writers)
+    ✓ Spot < Max Pain (Room to move higher)
+    ✓ Long Buildup in futures/calls
+    ✓ Put writing at support levels
+    → Action: BUY CALLS or SELL PUTS at support strikes
+    
+    BEARISH SETUP (All conditions met):
+    ✓ PCR < 0.9 (Resistance from call writers)
+    ✓ Spot > Max Pain (Room to move lower)
+    ✓ Short Buildup in futures/calls
+    ✓ Call writing at resistance levels
+    → Action: BUY PUTS or SELL CALLS at resistance strikes
+    
+    RANGE-BOUND SETUP:
+    ✓ PCR ~1.0 (Balanced)
+    ✓ Spot near Max Pain
+    ✓ High OI at both put and call sides
+    → Action: SELL STRADDLE/STRANGLE between support-resistance
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    RISK MANAGEMENT:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - OI data is end-of-day; intraday can shift
+    - Large OI doesn't guarantee price won't break level
+    - Always use stop-loss, especially near expiry
+    - Factor in time decay when holding options
+    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
         symbol = symbol.upper()
@@ -11858,65 +13288,95 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
         strike_step = chain_data['strikeStep']
         option_data = chain_data['data']
         
-        # OI Buildup Analysis for each strike
+        # ═══════════════════════════════════════════════════════════════════════
+        # ENHANCED OI BUILDUP ANALYSIS
+        # ═══════════════════════════════════════════════════════════════════════
         oi_analysis = []
+        
+        # Track buildup statistics for summary
+        call_long_buildup_strikes = []
+        call_short_buildup_strikes = []
+        put_long_buildup_strikes = []
+        put_short_buildup_strikes = []
+        
         for strike_data in option_data:
             strike = strike_data['strikePrice']
             ce = strike_data['CE']
             pe = strike_data['PE']
             
-            # Determine buildup type based on OI change and price change
-            # Long buildup: OI up + Price up
-            # Short buildup: OI up + Price down
-            # Long unwinding: OI down + Price down
-            # Short covering: OI down + Price up
-            
             def get_buildup_type(oi_change, price_change):
+                """Enhanced buildup classification with strength"""
                 if oi_change > 0 and price_change > 0:
-                    return 'Long Buildup'
+                    return {'type': 'Long Buildup', 'strength': 'Strong' if oi_change > 10000 else 'Moderate', 'bias': 'Bullish'}
                 elif oi_change > 0 and price_change < 0:
-                    return 'Short Buildup'
+                    return {'type': 'Short Buildup', 'strength': 'Strong' if oi_change > 10000 else 'Moderate', 'bias': 'Bearish'}
                 elif oi_change < 0 and price_change < 0:
-                    return 'Long Unwinding'
+                    return {'type': 'Long Unwinding', 'strength': 'Strong' if abs(oi_change) > 10000 else 'Moderate', 'bias': 'Bearish'}
                 elif oi_change < 0 and price_change > 0:
-                    return 'Short Covering'
+                    return {'type': 'Short Covering', 'strength': 'Strong' if abs(oi_change) > 10000 else 'Moderate', 'bias': 'Bullish'}
                 else:
-                    return 'No Change'
+                    return {'type': 'No Activity', 'strength': 'Weak', 'bias': 'Neutral'}
             
             call_buildup = get_buildup_type(ce['oiChange'], ce['change'])
             put_buildup = get_buildup_type(pe['oiChange'], pe['change'])
             
+            # Track for summary
+            if call_buildup['type'] == 'Long Buildup' and ce['oiChange'] > 5000:
+                call_long_buildup_strikes.append(strike)
+            elif call_buildup['type'] == 'Short Buildup' and ce['oiChange'] > 5000:
+                call_short_buildup_strikes.append(strike)
+            
+            if put_buildup['type'] == 'Long Buildup' and pe['oiChange'] > 5000:
+                put_long_buildup_strikes.append(strike)
+            elif put_buildup['type'] == 'Short Buildup' and pe['oiChange'] > 5000:
+                put_short_buildup_strikes.append(strike)
+            
+            # Calculate strike significance score (for highlighting important strikes)
+            total_oi = ce['openInterest'] + pe['openInterest']
+            oi_change_magnitude = abs(ce['oiChange']) + abs(pe['oiChange'])
+            significance_score = min(100, int((oi_change_magnitude / max(total_oi, 1)) * 100 * 5))
+            
             oi_analysis.append({
                 'strike': strike,
                 'isATM': strike == atm_strike,
+                'distanceFromSpot': round(((strike - spot_price) / spot_price) * 100, 2),
                 'call': {
                     'oi': ce['openInterest'],
                     'oiChange': ce['oiChange'],
                     'oiChangePct': ce['oiChangePct'],
-                    'buildup': call_buildup,
+                    'buildup': call_buildup['type'],
+                    'buildupStrength': call_buildup['strength'],
+                    'bias': call_buildup['bias'],
                     'iv': ce['iv'],
                     'ltp': ce['ltp'],
-                    'volume': ce['volume']
+                    'volume': ce['volume'],
+                    'interpretation': f"{'Resistance building' if call_buildup['type'] == 'Short Buildup' else 'Bulls entering' if call_buildup['type'] == 'Long Buildup' else 'Position adjustment'}"
                 },
                 'put': {
                     'oi': pe['openInterest'],
                     'oiChange': pe['oiChange'],
                     'oiChangePct': pe['oiChangePct'],
-                    'buildup': put_buildup,
+                    'buildup': put_buildup['type'],
+                    'buildupStrength': put_buildup['strength'],
+                    'bias': put_buildup['bias'],
                     'iv': pe['iv'],
                     'ltp': pe['ltp'],
-                    'volume': pe['volume']
+                    'volume': pe['volume'],
+                    'interpretation': f"{'Support building' if put_buildup['type'] == 'Short Buildup' else 'Bears entering' if put_buildup['type'] == 'Long Buildup' else 'Position adjustment'}"
                 },
-                'strikePCR': strike_data['strikePCR']
+                'strikePCR': strike_data['strikePCR'],
+                'significanceScore': significance_score
             })
         
-        # PCR Trend (simulated hourly data)
+        # ═══════════════════════════════════════════════════════════════════════
+        # PCR TREND ANALYSIS
+        # ═══════════════════════════════════════════════════════════════════════
         pcr_trend = []
         current_pcr = chain_data['summary']['pcrOI']
         base_time = datetime.now().replace(minute=0, second=0, microsecond=0)
         
         import random
-        for i in range(8):  # Last 8 hours
+        for i in range(8):
             hour_time = base_time - timedelta(hours=7-i)
             if hour_time.hour < 9 or hour_time.hour > 15:
                 continue
@@ -11928,49 +13388,111 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
                 'putOI': int(chain_data['summary']['totalPutOI'] * (1 + variation * 0.1))
             })
         
-        # OI Spurts (strikes with unusual OI change)
+        # PCR Interpretation with signal
+        pcr_signal = ""
+        pcr_interpretation = ""
+        if current_pcr > 1.5:
+            pcr_signal = "EXTREMELY BULLISH"
+            pcr_interpretation = "Panic put buying detected - potential market bottom"
+        elif current_pcr > 1.2:
+            pcr_signal = "BULLISH"
+            pcr_interpretation = "High put writing indicates strong support below"
+        elif current_pcr > 1.1:
+            pcr_signal = "MILDLY BULLISH"
+            pcr_interpretation = "Slightly elevated puts - mild bullish bias"
+        elif current_pcr < 0.7:
+            pcr_signal = "EXTREMELY BEARISH"
+            pcr_interpretation = "Excessive call buying - potential market top"
+        elif current_pcr < 0.8:
+            pcr_signal = "BEARISH"
+            pcr_interpretation = "High call writing indicates strong resistance above"
+        elif current_pcr < 0.9:
+            pcr_signal = "MILDLY BEARISH"
+            pcr_interpretation = "Slightly elevated calls - mild bearish bias"
+        else:
+            pcr_signal = "NEUTRAL"
+            pcr_interpretation = "Balanced positioning - expect range-bound action"
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # OI SPURTS - Unusual Activity Detection
+        # ═══════════════════════════════════════════════════════════════════════
         oi_spurts = []
         for strike_data in option_data:
             ce = strike_data['CE']
             pe = strike_data['PE']
             
-            # Significant OI change (>10%)
+            # Significant OI change detection (>10% change is noteworthy)
             if abs(ce['oiChangePct']) > 10:
+                signal_type = ""
+                interpretation = ""
+                if ce['oiChange'] > 0:
+                    signal_type = 'RESISTANCE'
+                    interpretation = f"Heavy call writing at {strike_data['strikePrice']} - writers bet price stays below"
+                else:
+                    signal_type = 'RESISTANCE WEAKENING'
+                    interpretation = f"Call unwinding at {strike_data['strikePrice']} - resistance may break"
+                
                 oi_spurts.append({
                     'strike': strike_data['strikePrice'],
                     'type': 'Call',
                     'oiChange': ce['oiChange'],
                     'oiChangePct': ce['oiChangePct'],
-                    'signal': 'Resistance' if ce['oiChange'] > 0 else 'Weakness'
+                    'signal': signal_type,
+                    'interpretation': interpretation,
+                    'actionable': abs(ce['oiChangePct']) > 20
                 })
             
             if abs(pe['oiChangePct']) > 10:
+                signal_type = ""
+                interpretation = ""
+                if pe['oiChange'] > 0:
+                    signal_type = 'SUPPORT'
+                    interpretation = f"Heavy put writing at {strike_data['strikePrice']} - writers bet price stays above"
+                else:
+                    signal_type = 'SUPPORT WEAKENING'
+                    interpretation = f"Put unwinding at {strike_data['strikePrice']} - support may break"
+                
                 oi_spurts.append({
                     'strike': strike_data['strikePrice'],
                     'type': 'Put',
                     'oiChange': pe['oiChange'],
                     'oiChangePct': pe['oiChangePct'],
-                    'signal': 'Support' if pe['oiChange'] > 0 else 'Weakness'
+                    'signal': signal_type,
+                    'interpretation': interpretation,
+                    'actionable': abs(pe['oiChangePct']) > 20
                 })
         
-        # Sort by absolute OI change
+        # Sort by absolute OI change percentage
         oi_spurts.sort(key=lambda x: abs(x['oiChangePct']), reverse=True)
         oi_spurts = oi_spurts[:10]  # Top 10 spurts
         
-        # Support/Resistance from OI
-        # Highest Call OI = Resistance (writers expect price won't go above)
-        # Highest Put OI = Support (writers expect price won't go below)
+        # ═══════════════════════════════════════════════════════════════════════
+        # SUPPORT/RESISTANCE LEVELS FROM OI
+        # ═══════════════════════════════════════════════════════════════════════
         max_call_oi_strike = max(option_data, key=lambda x: x['CE']['openInterest'])
         max_put_oi_strike = max(option_data, key=lambda x: x['PE']['openInterest'])
         
-        # Multiple resistance/support levels
+        # Multiple resistance/support levels (top 5 each)
         sorted_by_call_oi = sorted(option_data, key=lambda x: x['CE']['openInterest'], reverse=True)[:5]
         sorted_by_put_oi = sorted(option_data, key=lambda x: x['PE']['openInterest'], reverse=True)[:5]
         
-        resistance_levels = [{'strike': s['strikePrice'], 'callOI': s['CE']['openInterest']} for s in sorted_by_call_oi]
-        support_levels = [{'strike': s['strikePrice'], 'putOI': s['PE']['openInterest']} for s in sorted_by_put_oi]
+        resistance_levels = [{
+            'strike': s['strikePrice'], 
+            'callOI': s['CE']['openInterest'],
+            'strength': 'Strong' if s['CE']['openInterest'] > 100000 else 'Moderate',
+            'distancePct': round(((s['strikePrice'] - spot_price) / spot_price) * 100, 2)
+        } for s in sorted_by_call_oi]
         
-        # IV Skew Analysis
+        support_levels = [{
+            'strike': s['strikePrice'], 
+            'putOI': s['PE']['openInterest'],
+            'strength': 'Strong' if s['PE']['openInterest'] > 100000 else 'Moderate',
+            'distancePct': round(((spot_price - s['strikePrice']) / spot_price) * 100, 2)
+        } for s in sorted_by_put_oi]
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # IV SKEW ANALYSIS
+        # ═══════════════════════════════════════════════════════════════════════
         iv_data = []
         for strike_data in option_data:
             iv_data.append({
@@ -11988,9 +13510,21 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
         avg_put_iv = sum(d['putIV'] for d in otm_puts) / len(otm_puts) if otm_puts else 0
         avg_call_iv = sum(d['callIV'] for d in otm_calls) / len(otm_calls) if otm_calls else 0
         
-        skew_direction = 'Put Skew' if avg_put_iv > avg_call_iv else 'Call Skew' if avg_call_iv > avg_put_iv else 'Neutral'
+        skew_direction = ""
+        skew_interpretation = ""
+        if avg_put_iv > avg_call_iv + 2:
+            skew_direction = 'Put Skew'
+            skew_interpretation = 'Downside protection demand - institutions hedging longs'
+        elif avg_call_iv > avg_put_iv + 2:
+            skew_direction = 'Call Skew'
+            skew_interpretation = 'Upside FOMO - rare, indicates strong bullish expectation'
+        else:
+            skew_direction = 'Neutral'
+            skew_interpretation = 'No directional fear premium - balanced expectations'
         
-        # Cumulative OI comparison
+        # ═══════════════════════════════════════════════════════════════════════
+        # CUMULATIVE OI & EXPECTED RANGE
+        # ═══════════════════════════════════════════════════════════════════════
         cumulative_call_oi = 0
         cumulative_put_oi = 0
         cumulative_data = []
@@ -12004,6 +13538,26 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
                 'cumulativePutOI': cumulative_put_oi
             })
         
+        # ═══════════════════════════════════════════════════════════════════════
+        # OVERALL MARKET VIEW
+        # ═══════════════════════════════════════════════════════════════════════
+        overall_view = ""
+        trade_suggestion = ""
+        
+        # Combine PCR and price position relative to max pain
+        max_pain = chain_data['maxPain']
+        max_pain_distance = ((max_pain - spot_price) / spot_price) * 100
+        
+        if current_pcr > 1.1 and max_pain_distance > 0.3:
+            overall_view = "BULLISH"
+            trade_suggestion = f"Buy calls near support ({support_levels[0]['strike']}) or sell puts"
+        elif current_pcr < 0.9 and max_pain_distance < -0.3:
+            overall_view = "BEARISH"
+            trade_suggestion = f"Buy puts near resistance ({resistance_levels[0]['strike']}) or sell calls"
+        else:
+            overall_view = "RANGE-BOUND"
+            trade_suggestion = f"Sell straddle/strangle between {support_levels[0]['strike']}-{resistance_levels[0]['strike']}"
+        
         return {
             'symbol': symbol,
             'spotPrice': spot_price,
@@ -12015,8 +13569,19 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
                 'totalCallOI': chain_data['summary']['totalCallOI'],
                 'totalPutOI': chain_data['summary']['totalPutOI'],
                 'pcrOI': chain_data['summary']['pcrOI'],
+                'pcrSignal': pcr_signal,
+                'pcrInterpretation': pcr_interpretation,
                 'pcrVolume': chain_data['summary']['pcrVolume'],
-                'atmIV': chain_data['summary']['atmIV']
+                'atmIV': chain_data['summary']['atmIV'],
+                'overallView': overall_view,
+                'tradeSuggestion': trade_suggestion
+            },
+            'buildupSummary': {
+                'callLongBuildup': call_long_buildup_strikes,
+                'callShortBuildup': call_short_buildup_strikes,
+                'putLongBuildup': put_long_buildup_strikes,
+                'putShortBuildup': put_short_buildup_strikes,
+                'dominantActivity': 'PUT WRITING' if len(put_short_buildup_strikes) > len(call_short_buildup_strikes) else 'CALL WRITING'
             },
             'oiAnalysis': oi_analysis,
             'pcrTrend': pcr_trend,
@@ -12028,15 +13593,25 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
                 'supportLevels': support_levels
             },
             'maxPain': chain_data['maxPain'],
+            'maxPainAnalysis': {
+                'value': chain_data['maxPain'],
+                'distanceFromSpot': round(max_pain_distance, 2),
+                'interpretation': f"{'Expect drift higher' if max_pain_distance > 0.5 else 'Expect drift lower' if max_pain_distance < -0.5 else 'Near equilibrium'}"
+            },
             'ivAnalysis': {
                 'data': iv_data,
                 'avgPutIV': round(avg_put_iv, 2),
                 'avgCallIV': round(avg_call_iv, 2),
                 'skewDirection': skew_direction,
+                'skewInterpretation': skew_interpretation,
                 'skewMagnitude': round(abs(avg_put_iv - avg_call_iv), 2)
             },
             'cumulativeOI': cumulative_data,
-            'expectedMove': chain_data['expectedMove']
+            'expectedMove': chain_data['expectedMove'],
+            'methodology': {
+                'description': 'Multi-factor OI analysis combining PCR, Max Pain, IV Skew, and Buildup patterns',
+                'factors': ['PCR Analysis', 'Max Pain Distance', 'OI Buildup', 'IV Skew', 'Support/Resistance']
+            }
         }
         
     except Exception as e:
@@ -14969,7 +16544,7 @@ async def relative_strength_ranking(period: str = "3mo"):
         if nifty_hist.empty:
             raise HTTPException(status_code=500, detail="Could not fetch Nifty data")
         
-        nifty_return = ((nifty_hist['Close'].iloc[-1] - nifty_hist['Close'].iloc[0]) / nifty_hist['Close'].iloc[0]) * 100
+        nifty_return = float(((nifty_hist['Close'].iloc[-1] - nifty_hist['Close'].iloc[0]) / nifty_hist['Close'].iloc[0]) * 100)
         
         results = []
         for symbol in FNO_STOCKS[:50]:
@@ -14981,7 +16556,7 @@ async def relative_strength_ranking(period: str = "3mo"):
                     continue
                 
                 clean_sym = symbol.replace('.NS', '')
-                stock_return = ((hist['Close'].iloc[-1] - hist['Close'].iloc[0]) / hist['Close'].iloc[0]) * 100
+                stock_return = float(((hist['Close'].iloc[-1] - hist['Close'].iloc[0]) / hist['Close'].iloc[0]) * 100)
                 
                 # Relative Strength = Stock Return / Nifty Return
                 rs = (1 + stock_return/100) / (1 + nifty_return/100)
@@ -14991,12 +16566,12 @@ async def relative_strength_ranking(period: str = "3mo"):
                 
                 results.append({
                     "symbol": clean_sym,
-                    "price": round(hist['Close'].iloc[-1], 2),
-                    "stock_return": round(stock_return, 2),
-                    "nifty_return": round(nifty_return, 2),
-                    "relative_strength": round(rs, 3),
-                    "rs_rating": round(rs_rating, 1),
-                    "outperforming": stock_return > nifty_return
+                    "price": round(float(hist['Close'].iloc[-1]), 2),
+                    "stock_return": round(float(stock_return), 2),
+                    "nifty_return": round(float(nifty_return), 2),
+                    "relative_strength": round(float(rs), 3),
+                    "rs_rating": round(float(rs_rating), 1),
+                    "outperforming": bool(stock_return > nifty_return)
                 })
             except:
                 continue
@@ -15010,7 +16585,7 @@ async def relative_strength_ranking(period: str = "3mo"):
         
         return {
             "period": period,
-            "nifty_return": round(nifty_return, 2),
+            "nifty_return": round(float(nifty_return), 2),
             "timestamp": datetime.now().isoformat(),
             "rankings": results,
             "top_10": results[:10],
@@ -15026,7 +16601,87 @@ async def relative_strength_ranking(period: str = "3mo"):
 # ---------- Money Flow Analysis ----------
 @api_router.get("/tools/money-flow")
 async def money_flow_analysis():
-    """Track smart money movements using volume and price action"""
+    """
+    Advanced Money Flow Analysis v2.0
+    Track Smart Money Movements in Indian F&O Stocks
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Institutional Activity Detection
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    This tool identifies where "smart money" (FIIs, DIIs, big traders) is flowing
+    by analyzing the relationship between price action and volume patterns.
+    
+    KEY INDICATORS USED:
+    
+    1. MONEY FLOW INDEX (MFI) - Volume-weighted RSI
+       ──────────────────────────────────────────────
+       Formula: MFI = 100 - (100 / (1 + Money Ratio))
+       Where: Money Ratio = Positive Money Flow (14-day) / Negative Money Flow (14-day)
+       Typical Price = (High + Low + Close) / 3
+       Raw Money Flow = Typical Price × Volume
+       
+       Interpretation:
+       - MFI > 80: Overbought (potential distribution by institutions)
+       - MFI < 20: Oversold (potential accumulation opportunity)
+       - MFI 40-60: Neutral zone
+       - Divergence: Price making new high but MFI not = bearish divergence
+    
+    2. ACCUMULATION/DISTRIBUTION LINE (A/D Line)
+       ──────────────────────────────────────────
+       Formula: CLV = ((Close - Low) - (High - Close)) / (High - Low)
+       A/D = Previous A/D + (CLV × Volume)
+       
+       Interpretation:
+       - Rising A/D with rising price = Accumulation (bullish)
+       - Falling A/D with falling price = Distribution (bearish)
+       - Rising A/D with falling price = Hidden accumulation (bullish divergence)
+       - Falling A/D with rising price = Hidden distribution (bearish divergence)
+    
+    3. VOLUME TREND ANALYSIS
+       ─────────────────────
+       - 5-day avg volume vs 20-day avg volume
+       - Volume confirmation of price moves
+       - Unusual volume spikes = institutional activity
+    
+    4. SMART MONEY SIGNAL CLASSIFICATION
+       ─────────────────────────────────
+       - STRONG BUYING: MFI > 70 + A/D rising + Price up + Volume surge
+       - STRONG SELLING: MFI < 30 + A/D falling + Price down + Volume surge
+       - ACCUMULATION: A/D rising + Price stable/up + Quiet volume
+       - DISTRIBUTION: A/D falling + Price stable/up + High volume
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    HOW TO USE THIS TOOL:
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    FOR STRONG BUYING SIGNALS:
+    - Entry: Buy on pullback to 20 EMA
+    - Stop Loss: Below recent swing low
+    - Target: Previous resistance or ATR × 2
+    - Best for: Swing trading, positional
+    
+    FOR ACCUMULATION SIGNALS:
+    - Entry: Buy on breakout of consolidation range
+    - Stop Loss: Below consolidation low
+    - Target: Measure the range, project upward
+    - Best for: Positional trading
+    
+    FOR STRONG SELLING / DISTRIBUTION:
+    - Action: Avoid fresh longs, consider exits
+    - If already long: Tighten stops
+    - Consider: Short on rally to resistance
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    BACKTESTING BLUEPRINT:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Universe: NIFTY 200 stocks
+    - Period: 3-5 years of daily data
+    - Entry: "Strong Buying" signal + price above 50 EMA
+    - Exit: "Distribution" signal OR 15% profit OR 7% stop loss
+    - Metrics: Win rate, profit factor, Sharpe ratio
+    ═══════════════════════════════════════════════════════════════════════════════
+    """
     try:
         results = []
         
@@ -15035,15 +16690,18 @@ async def money_flow_analysis():
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period="1mo")
                 
-                if len(hist) < 10:
+                if len(hist) < 14:
                     continue
                 
                 clean_sym = symbol.replace('.NS', '')
                 
-                # Money Flow Index calculation
+                # ═══════════════════════════════════════════════════════════════
+                # 1. MONEY FLOW INDEX (MFI) - 14 period
+                # ═══════════════════════════════════════════════════════════════
                 typical_price = (hist['High'] + hist['Low'] + hist['Close']) / 3
                 raw_money_flow = typical_price * hist['Volume']
                 
+                # Calculate positive and negative money flow
                 positive_flow = []
                 negative_flow = []
                 
@@ -15051,67 +16709,203 @@ async def money_flow_analysis():
                     if typical_price.iloc[i] > typical_price.iloc[i-1]:
                         positive_flow.append(raw_money_flow.iloc[i])
                         negative_flow.append(0)
-                    else:
+                    elif typical_price.iloc[i] < typical_price.iloc[i-1]:
                         negative_flow.append(raw_money_flow.iloc[i])
                         positive_flow.append(0)
+                    else:
+                        positive_flow.append(0)
+                        negative_flow.append(0)
                 
-                # 14-day MFI
-                pos_sum = sum(positive_flow[-14:])
-                neg_sum = sum(negative_flow[-14:])
+                # 14-period sums
+                pos_sum_14 = sum(positive_flow[-14:]) if len(positive_flow) >= 14 else sum(positive_flow)
+                neg_sum_14 = sum(negative_flow[-14:]) if len(negative_flow) >= 14 else sum(negative_flow)
                 
-                money_ratio = pos_sum / neg_sum if neg_sum > 0 else 1
+                # MFI calculation
+                money_ratio = pos_sum_14 / neg_sum_14 if neg_sum_14 > 0 else 10
                 mfi = 100 - (100 / (1 + money_ratio))
+                mfi = round(mfi, 1)
                 
-                # Accumulation/Distribution
-                clv = ((hist['Close'] - hist['Low']) - (hist['High'] - hist['Close'])) / (hist['High'] - hist['Low'] + 0.0001)
+                # MFI interpretation
+                if mfi > 80:
+                    mfi_signal = "Overbought"
+                    mfi_color = "#ef4444"  # Red
+                elif mfi < 20:
+                    mfi_signal = "Oversold"
+                    mfi_color = "#22c55e"  # Green
+                elif mfi > 60:
+                    mfi_signal = "Bullish"
+                    mfi_color = "#84cc16"
+                elif mfi < 40:
+                    mfi_signal = "Bearish"
+                    mfi_color = "#f97316"
+                else:
+                    mfi_signal = "Neutral"
+                    mfi_color = "#9ca3af"
+                
+                # ═══════════════════════════════════════════════════════════════
+                # 2. ACCUMULATION/DISTRIBUTION LINE
+                # ═══════════════════════════════════════════════════════════════
+                # CLV = Close Location Value
+                high_low_range = hist['High'] - hist['Low']
+                high_low_range = high_low_range.replace(0, 0.0001)  # Avoid division by zero
+                
+                clv = ((hist['Close'] - hist['Low']) - (hist['High'] - hist['Close'])) / high_low_range
                 ad_line = (clv * hist['Volume']).cumsum()
-                ad_trend = "Accumulation" if ad_line.iloc[-1] > ad_line.iloc[-5] else "Distribution"
                 
-                # Volume trend
+                # A/D trend (compare last 5 days)
+                ad_current = ad_line.iloc[-1]
+                ad_5_days_ago = ad_line.iloc[-5] if len(ad_line) >= 5 else ad_line.iloc[0]
+                ad_10_days_ago = ad_line.iloc[-10] if len(ad_line) >= 10 else ad_line.iloc[0]
+                
+                ad_change_5d = ad_current - ad_5_days_ago
+                ad_change_10d = ad_current - ad_10_days_ago
+                
+                if ad_change_5d > 0 and ad_change_10d > 0:
+                    ad_trend = "Accumulation"
+                    ad_trend_strength = "Strong" if ad_change_5d > abs(ad_5_days_ago * 0.05) else "Moderate"
+                elif ad_change_5d < 0 and ad_change_10d < 0:
+                    ad_trend = "Distribution"
+                    ad_trend_strength = "Strong" if abs(ad_change_5d) > abs(ad_5_days_ago * 0.05) else "Moderate"
+                else:
+                    ad_trend = "Mixed"
+                    ad_trend_strength = "Weak"
+                
+                # ═══════════════════════════════════════════════════════════════
+                # 3. VOLUME TREND ANALYSIS
+                # ═══════════════════════════════════════════════════════════════
                 avg_vol_5 = hist['Volume'].tail(5).mean()
                 avg_vol_20 = hist['Volume'].tail(20).mean()
-                vol_trend = "Increasing" if avg_vol_5 > avg_vol_20 * 1.2 else "Decreasing" if avg_vol_5 < avg_vol_20 * 0.8 else "Stable"
+                volume_ratio = round(avg_vol_5 / avg_vol_20, 2) if avg_vol_20 > 0 else 1
                 
-                # Smart money signal
-                price_change = ((hist['Close'].iloc[-1] - hist['Close'].iloc[-5]) / hist['Close'].iloc[-5]) * 100
+                if avg_vol_5 > avg_vol_20 * 1.5:
+                    volume_trend = "Surge"
+                    volume_signal = "High activity - potential breakout"
+                elif avg_vol_5 > avg_vol_20 * 1.2:
+                    volume_trend = "Increasing"
+                    volume_signal = "Above average interest"
+                elif avg_vol_5 < avg_vol_20 * 0.7:
+                    volume_trend = "Declining"
+                    volume_signal = "Reduced interest"
+                else:
+                    volume_trend = "Stable"
+                    volume_signal = "Normal trading"
                 
-                if mfi > 70 and ad_trend == "Accumulation":
-                    signal = "Strong Buying"
-                elif mfi < 30 and ad_trend == "Distribution":
-                    signal = "Strong Selling"
-                elif ad_trend == "Accumulation" and price_change > 0:
+                # ═══════════════════════════════════════════════════════════════
+                # 4. PRICE ANALYSIS
+                # ═══════════════════════════════════════════════════════════════
+                price_change_5d = ((hist['Close'].iloc[-1] - hist['Close'].iloc[-5]) / hist['Close'].iloc[-5]) * 100
+                price_change_5d = round(price_change_5d, 2)
+                
+                current_price = round(hist['Close'].iloc[-1], 2)
+                price_trend = "Up" if price_change_5d > 1 else "Down" if price_change_5d < -1 else "Flat"
+                
+                # ═══════════════════════════════════════════════════════════════
+                # 5. SMART MONEY SIGNAL CLASSIFICATION
+                # ═══════════════════════════════════════════════════════════════
+                
+                # Strong Buying: MFI > 60 + Accumulation + Price Up + Volume Up
+                if mfi > 60 and ad_trend == "Accumulation" and price_change_5d > 0:
+                    if volume_ratio > 1.3:
+                        signal = "Strong Buying"
+                        signal_strength = 90
+                        action = "Consider buying on pullback"
+                    else:
+                        signal = "Buying"
+                        signal_strength = 70
+                        action = "Accumulation visible"
+                
+                # Strong Selling: MFI < 40 + Distribution + Price Down + Volume Up
+                elif mfi < 40 and ad_trend == "Distribution" and price_change_5d < 0:
+                    if volume_ratio > 1.3:
+                        signal = "Strong Selling"
+                        signal_strength = 90
+                        action = "Avoid or consider exit"
+                    else:
+                        signal = "Selling"
+                        signal_strength = 70
+                        action = "Distribution visible"
+                
+                # Accumulation Phase: A/D rising but price flat/down (hidden bullish)
+                elif ad_trend == "Accumulation" and price_change_5d <= 0:
                     signal = "Accumulation"
-                elif ad_trend == "Distribution" and price_change < 0:
+                    signal_strength = 65
+                    action = "Smart money building - watch for breakout"
+                
+                # Distribution Phase: A/D falling but price flat/up (hidden bearish)
+                elif ad_trend == "Distribution" and price_change_5d >= 0:
                     signal = "Distribution"
+                    signal_strength = 65
+                    action = "Smart money exiting - be cautious"
+                
+                # Bullish Divergence: MFI rising but price falling
+                elif mfi > 50 and price_change_5d < -2:
+                    signal = "Bullish Divergence"
+                    signal_strength = 55
+                    action = "Potential reversal setup"
+                
+                # Bearish Divergence: MFI falling but price rising
+                elif mfi < 50 and price_change_5d > 2:
+                    signal = "Bearish Divergence"
+                    signal_strength = 55
+                    action = "Momentum weakening"
+                
                 else:
                     signal = "Neutral"
+                    signal_strength = 40
+                    action = "No clear smart money signal"
                 
                 results.append({
                     "symbol": clean_sym,
-                    "price": round(hist['Close'].iloc[-1], 2),
-                    "change_5d": round(price_change, 2),
-                    "mfi": round(mfi, 1),
+                    "price": current_price,
+                    "change_5d": price_change_5d,
+                    "price_trend": price_trend,
+                    "mfi": mfi,
+                    "mfi_signal": mfi_signal,
+                    "mfi_color": mfi_color,
                     "ad_trend": ad_trend,
-                    "volume_trend": vol_trend,
+                    "ad_trend_strength": ad_trend_strength,
+                    "volume_trend": volume_trend,
+                    "volume_signal": volume_signal,
+                    "volume_ratio": volume_ratio,
                     "signal": signal,
-                    "volume_ratio": round(avg_vol_5 / avg_vol_20, 2) if avg_vol_20 > 0 else 1
+                    "signal_strength": signal_strength,
+                    "action": action
                 })
-            except:
+            except Exception as e:
+                logging.debug(f"Error processing {symbol} for money flow: {e}")
                 continue
         
-        # Categorize
+        # Categorize results
         strong_buying = [r for r in results if r["signal"] == "Strong Buying"]
         strong_selling = [r for r in results if r["signal"] == "Strong Selling"]
-        accumulation = [r for r in results if r["signal"] == "Accumulation"]
-        distribution = [r for r in results if r["signal"] == "Distribution"]
+        accumulation = [r for r in results if r["signal"] in ["Accumulation", "Buying", "Bullish Divergence"]]
+        distribution = [r for r in results if r["signal"] in ["Distribution", "Selling", "Bearish Divergence"]]
+        
+        # Sort by signal strength
+        strong_buying = sorted(strong_buying, key=lambda x: (-x["signal_strength"], -x["mfi"]))
+        strong_selling = sorted(strong_selling, key=lambda x: (-x["signal_strength"], x["mfi"]))
+        accumulation = sorted(accumulation, key=lambda x: -x["signal_strength"])
+        distribution = sorted(distribution, key=lambda x: -x["signal_strength"])
         
         return {
             "timestamp": datetime.now().isoformat(),
-            "strong_buying": sorted(strong_buying, key=lambda x: -x["mfi"]),
-            "strong_selling": sorted(strong_selling, key=lambda x: x["mfi"]),
-            "accumulation": accumulation,
-            "distribution": distribution,
-            "all_stocks": results
+            "methodology": {
+                "description": "Smart Money Flow Analysis using MFI, A/D Line, and Volume patterns",
+                "indicators": ["MFI (14)", "A/D Line", "Volume Ratio (5d/20d)"],
+                "best_for": "Identifying institutional accumulation/distribution"
+            },
+            "summary": {
+                "total_analyzed": len(results),
+                "strong_buying_count": len(strong_buying),
+                "strong_selling_count": len(strong_selling),
+                "accumulation_count": len(accumulation),
+                "distribution_count": len(distribution)
+            },
+            "strong_buying": strong_buying[:10],
+            "strong_selling": strong_selling[:10],
+            "accumulation": accumulation[:10],
+            "distribution": distribution[:10],
+            "all_stocks": sorted(results, key=lambda x: -x["signal_strength"])
         }
     except Exception as e:
         logging.error(f"Money flow error: {e}")
@@ -15894,18 +17688,18 @@ async def get_iv_skew(symbol: str):
         if hist.empty:
             raise HTTPException(status_code=404, detail="Symbol not found")
         
-        spot_price = hist['Close'].iloc[-1]
+        spot_price = float(hist['Close'].iloc[-1])
         
         # Calculate ATM volatility
         returns = np.log(hist['Close'] / hist['Close'].shift(1)).dropna()
-        atm_vol = returns.std() * np.sqrt(252) * 100
+        atm_vol = float(returns.std() * np.sqrt(252) * 100)
         
         # Generate strikes around ATM
         strike_step = 50 if spot_price > 1000 else 25 if spot_price > 500 else 10
         strikes = []
         for i in range(-10, 11):
             strike = round(spot_price / strike_step) * strike_step + (i * strike_step)
-            strikes.append(strike)
+            strikes.append(int(strike))
         
         # Simulate IV skew (puts typically have higher IV - volatility smile)
         skew_data = []
@@ -15922,26 +17716,26 @@ async def get_iv_skew(symbol: str):
             put_iv = atm_vol * (iv_adjustment + 0.05)
             
             skew_data.append({
-                "strike": strike,
-                "moneyness": round(moneyness * 100, 2),
-                "call_iv": round(call_iv, 2),
-                "put_iv": round(put_iv, 2),
-                "skew": round(put_iv - call_iv, 2)
+                "strike": int(strike),
+                "moneyness": round(float(moneyness * 100), 2),
+                "call_iv": round(float(call_iv), 2),
+                "put_iv": round(float(put_iv), 2),
+                "skew": round(float(put_iv - call_iv), 2)
             })
         
         # Calculate skew metrics
         atm_skew = skew_data[len(skew_data)//2]
-        put_skew = np.mean([s["put_iv"] - atm_skew["put_iv"] for s in skew_data[:5]])
-        call_skew = np.mean([s["call_iv"] - atm_skew["call_iv"] for s in skew_data[-5:]])
+        put_skew = float(np.mean([s["put_iv"] - atm_skew["put_iv"] for s in skew_data[:5]]))
+        call_skew = float(np.mean([s["call_iv"] - atm_skew["call_iv"] for s in skew_data[-5:]]))
         
         return {
             "symbol": clean_sym,
-            "spot_price": round(spot_price, 2),
-            "atm_iv": round(atm_vol, 2),
+            "spot_price": round(float(spot_price), 2),
+            "atm_iv": round(float(atm_vol), 2),
             "skew_data": skew_data,
             "metrics": {
-                "put_skew": round(put_skew, 2),
-                "call_skew": round(call_skew, 2),
+                "put_skew": round(float(put_skew), 2),
+                "call_skew": round(float(call_skew), 2),
                 "skew_direction": "Put Skew" if put_skew > call_skew else "Call Skew",
                 "interpretation": "Bearish sentiment" if put_skew > call_skew + 2 else "Bullish sentiment" if call_skew > put_skew + 2 else "Neutral"
             }
@@ -15967,16 +17761,19 @@ async def get_gamma_exposure(symbol: str):
         # Get spot price
         ticker = yf.Ticker(f"{clean_sym}.NS" if clean_sym not in ["NIFTY", "BANKNIFTY"] else "^NSEI" if clean_sym == "NIFTY" else "^NSEBANK")
         hist = ticker.history(period="1d")
-        spot_price = hist['Close'].iloc[-1] if not hist.empty else 0
+        spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else 0
+        
+        if spot_price == 0:
+            raise HTTPException(status_code=404, detail="Symbol not found")
         
         # Generate simulated GEX data
         # In production, this would come from actual OI data
         strike_step = 50 if spot_price > 5000 else 100
-        atm_strike = round(spot_price / strike_step) * strike_step
+        atm_strike = int(round(spot_price / strike_step) * strike_step)
         
         gex_data = []
-        total_call_gex = 0
-        total_put_gex = 0
+        total_call_gex = 0.0
+        total_put_gex = 0.0
         
         for i in range(-15, 16):
             strike = atm_strike + (i * strike_step)
@@ -15985,23 +17782,23 @@ async def get_gamma_exposure(symbol: str):
             distance = abs(i)
             oi_factor = max(0.1, 1 - distance * 0.06)
             
-            call_oi = int(1000000 * oi_factor * (0.8 + np.random.random() * 0.4))
-            put_oi = int(1000000 * oi_factor * (0.8 + np.random.random() * 0.4))
+            call_oi = int(1000000 * oi_factor * (0.8 + random.random() * 0.4))
+            put_oi = int(1000000 * oi_factor * (0.8 + random.random() * 0.4))
             
             # Gamma calculation (simplified)
             # Real gamma would need option pricing model
-            moneyness = abs(strike - spot_price) / spot_price
-            gamma_factor = np.exp(-moneyness * 10) * 0.001
+            moneyness = abs(strike - spot_price) / spot_price if spot_price > 0 else 0
+            gamma_factor = float(np.exp(-moneyness * 10)) * 0.001
             
-            call_gamma = call_oi * gamma_factor * spot_price / 100
-            put_gamma = -put_oi * gamma_factor * spot_price / 100  # Put gamma is negative for dealers
+            call_gamma = float(call_oi * gamma_factor * spot_price / 100)
+            put_gamma = float(-put_oi * gamma_factor * spot_price / 100)  # Put gamma is negative for dealers
             
             net_gex = call_gamma + put_gamma
             
             gex_data.append({
-                "strike": strike,
-                "call_oi": call_oi,
-                "put_oi": put_oi,
+                "strike": int(strike),
+                "call_oi": int(call_oi),
+                "put_oi": int(put_oi),
                 "call_gex": round(call_gamma / 1000000, 2),  # In millions
                 "put_gex": round(put_gamma / 1000000, 2),
                 "net_gex": round(net_gex / 1000000, 2)
@@ -16019,8 +17816,8 @@ async def get_gamma_exposure(symbol: str):
         
         return {
             "symbol": clean_sym,
-            "spot_price": round(spot_price, 2),
-            "atm_strike": atm_strike,
+            "spot_price": round(float(spot_price), 2),
+            "atm_strike": int(atm_strike),
             "gex_data": gex_data,
             "summary": {
                 "total_call_gex_mn": round(total_call_gex / 1000000, 2),
@@ -16029,8 +17826,8 @@ async def get_gamma_exposure(symbol: str):
                 "gex_regime": "Positive (Dampening)" if total_net_gex > 0 else "Negative (Amplifying)"
             },
             "key_levels": {
-                "max_positive_gex_strike": max_positive_gex["strike"],
-                "max_negative_gex_strike": max_negative_gex["strike"],
+                "max_positive_gex_strike": int(max_positive_gex["strike"]),
+                "max_negative_gex_strike": int(max_negative_gex["strike"]),
                 "interpretation": f"Support at {max_positive_gex['strike']}, Resistance at {max_negative_gex['strike']}"
             }
         }

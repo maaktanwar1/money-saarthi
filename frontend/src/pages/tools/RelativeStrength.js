@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -14,6 +15,7 @@ function RelativeStrength() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [period, setPeriod] = useState('3mo');
+  const [selectedStock, setSelectedStock] = useState(null);
 
   const periods = [
     { value: '1mo', label: '1 Month' },
@@ -212,7 +214,11 @@ function RelativeStrength() {
                   </thead>
                   <tbody>
                     {data.rankings?.map((stock, i) => (
-                      <tr key={i} className="border-b hover:bg-muted/50">
+                      <tr 
+                        key={i} 
+                        className="border-b hover:bg-muted/50 cursor-pointer"
+                        onClick={() => setSelectedStock(stock.symbol)}
+                      >
                         <td className="p-3">{stock.rank}</td>
                         <td className="p-3 font-semibold">{stock.symbol}</td>
                         <td className="p-3 text-right">₹{stock.price}</td>
@@ -273,6 +279,14 @@ function RelativeStrength() {
           </CardContent>
         </Card>
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

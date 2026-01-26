@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { TrendingUp, TrendingDown, RefreshCw, Target, Layers, BarChart2, Info, ArrowUp, ArrowDown } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -56,6 +57,7 @@ export default function OHLCScanner() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [patternInfo, setPatternInfo] = useState(null);
+  const [selectedStock, setSelectedStock] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -164,7 +166,11 @@ export default function OHLCScanner() {
                 </thead>
                 <tbody>
                   {data.map((stock, idx) => (
-                    <tr key={stock.symbol || idx} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                    <tr 
+                      key={stock.symbol || idx} 
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors cursor-pointer"
+                      onClick={() => setSelectedStock(stock.symbol)}
+                    >
                       <td className="p-4 font-bold">{stock.symbol}</td>
                       <td className="p-4 text-center">
                         <span className="px-2 py-1 rounded bg-white/10 text-xs">{stock.pattern}</span>
@@ -206,6 +212,14 @@ export default function OHLCScanner() {
           </div>
         )}
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

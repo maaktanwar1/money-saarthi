@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Star, RefreshCw, Plus, X, Trash2, Wifi, WifiOff } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
-import StockChartModal from '../components/StockChartModal';
+import AdvancedStockChart from '../components/AdvancedStockChart';
 import { useLivePrices, useWebSocketContext } from '../context/WebSocketContext';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -291,9 +291,10 @@ export default function Watchlist() {
       )}
 
       {selectedStock && (
-        <StockChartModal 
+        <AdvancedStockChart 
           symbol={selectedStock} 
-          onClose={() => setSelectedStock(null)} 
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
         />
       )}
     </PageLayout>

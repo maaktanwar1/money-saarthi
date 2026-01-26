@@ -2,13 +2,14 @@ import React from 'react';
 
 const MoneySaarthiLogo = ({ size = 'md', showText = true }) => {
   const sizes = {
+    xs: { box: 'w-8 h-8', text: 'text-sm' },
     sm: { box: 'w-12 h-12', text: 'text-lg' },
     md: { box: 'w-16 h-16', text: 'text-2xl' },
     lg: { box: 'w-20 h-20', text: 'text-3xl' },
     xl: { box: 'w-28 h-28', text: 'text-4xl' }
   };
 
-  const currentSize = sizes[size];
+  const currentSize = sizes[size] || sizes.md;
 
   return (
     <div className="flex items-center gap-3">
@@ -26,11 +27,8 @@ const MoneySaarthiLogo = ({ size = 'md', showText = true }) => {
         <div>
           <h1 className={`${currentSize.text} font-black leading-tight`}>
             <span 
-              className="inline-block"
+              className="inline-block bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent"
               style={{
-                background: 'linear-gradient(180deg, #FFE082 0%, #FFCA28 30%, #FF9800 55%, #E65100 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
                 filter: 'drop-shadow(2px 2px 3px rgba(0,0,0,0.3))'
               }}
             >
@@ -39,7 +37,7 @@ const MoneySaarthiLogo = ({ size = 'md', showText = true }) => {
           </h1>
           {size === 'xl' && (
             <p className="text-sm text-gray-400 font-medium tracking-wide">
-              Your Wealth Guide • <span className="text-amber-500">धन सारथी</span>
+              Your Wealth Guide • <span className="text-violet-400">धन सारथी</span>
             </p>
           )}
         </div>

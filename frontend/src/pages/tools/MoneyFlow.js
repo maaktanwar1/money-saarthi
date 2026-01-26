@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -12,6 +13,7 @@ function MoneyFlow() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [selectedStock, setSelectedStock] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -34,12 +36,15 @@ function MoneyFlow() {
   }, []);
 
   const StockCard = ({ stock }) => (
-    <Card className={`hover:shadow-md transition-shadow ${
+    <Card 
+      className={`hover:shadow-md transition-shadow cursor-pointer ${
       stock.signal === 'Strong Buying' ? 'border-green-500/30' :
       stock.signal === 'Strong Selling' ? 'border-red-500/30' :
       stock.signal === 'Accumulation' ? 'border-emerald-500/30' :
       stock.signal === 'Distribution' ? 'border-orange-500/30' : ''
-    }`}>
+    }`}
+      onClick={() => setSelectedStock(stock.symbol)}
+    >
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div>
@@ -278,6 +283,14 @@ function MoneyFlow() {
           </CardContent>
         </Card>
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

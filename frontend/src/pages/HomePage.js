@@ -1,454 +1,307 @@
+import { useState, useEffect, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
 import { 
   TrendingUp, TrendingDown, Zap, Target, BarChart3, 
-  Calculator, PieChart, List, Bitcoin, Newspaper, Calendar,
-  Star, BookOpen, FileText, Activity, Compass, Scale, 
-  Shield, LineChart, DollarSign, Layers, Layout, Grid3X3,
-  BarChart2, Rocket, Filter, ArrowUpRight, ArrowDownRight, CandlestickChart,
-  Search, Command, Settings, Grid, Sparkles, Lock
+  Calculator, PieChart, Newspaper, Calendar, Star, BookOpen, 
+  Lock, ChevronRight, Layers, ScanLine, Brain, Activity, Waves,
+  Users, DollarSign, Bell, CandlestickChart, ArrowUpRight, 
+  Sparkles, Rocket, Eye, Shield, Crown
 } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
-import MoneySaarthiLogo from '../components/MoneySaarthiLogo';
-import DashboardCustomizer from '../components/dashboard/DashboardCustomizer';
-import CommandPalette, { useCommandPalette, useGlobalShortcuts } from '../components/dashboard/CommandPalette';
-import QuickSearch, { useQuickSearch } from '../components/dashboard/QuickSearch';
-import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { SubscriptionBanner, useUser, isSubscriptionActive } from '../components/ProtectedRoute';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const API = process.env.REACT_APP_BACKEND_URL + '/api';
 
-// All tabs with icons organized by category
-const allTabs = [
-  // Scanners (includes Charts)
-  { path: '/chart', label: 'Advanced Charts', icon: CandlestickChart, color: '#8B5CF6', category: 'Scanners' },
-  { path: '/scanners/gainers', label: 'Day Gainers', icon: TrendingUp, color: '#30D158', category: 'Scanners' },
-  { path: '/scanners/losers', label: 'Day Losers', icon: TrendingDown, color: '#FF453A', category: 'Scanners' },
-  { path: '/scanners/high-volume', label: 'High Volume', icon: Zap, color: '#FFD60A', category: 'Scanners' },
-  { path: '/scanners/swing', label: 'Swing Scanner', icon: Target, color: '#BF5AF2', category: 'Scanners' },
-  { path: '/tools/swing-spectrum', label: 'Swing Spectrum', icon: Activity, color: '#FF375F', category: 'Scanners' },
-  { path: '/scanners/sector-rotation', label: 'Sector Rotation', icon: Compass, color: '#FF9F0A', category: 'Scanners' },
-  { path: '/scanners/market-pulse', label: 'Market Pulse', icon: Activity, color: '#FF2D55', category: 'Scanners' },
-  { path: '/scanners/index-mover', label: 'Index Mover', icon: BarChart3, color: '#64D2FF', category: 'Scanners' },
-  { path: '/scanners/price-screener', label: 'Price Screener', icon: Filter, color: '#0A84FF', category: 'Scanners' },
-  
-  // F&O Tools
-  { path: '/tools/strategy-builder', label: 'Strategy Builder', icon: Calculator, color: '#8B5CF6', category: 'F&O' },
-  { path: '/tools/option-chain', label: 'Option Chain', icon: Layers, color: '#5E5CE6', category: 'F&O' },
-  { path: '/tools/option-oi-chart', label: 'OI Chart', icon: BarChart2, color: '#30D158', category: 'F&O' },
-  { path: '/tools/fno-heatmap', label: 'F&O Heatmap', icon: Grid3X3, color: '#FF9F0A', category: 'F&O' },
-  { path: '/tools/option-calculator', label: 'Options Calc', icon: LineChart, color: '#BF5AF2', category: 'F&O' },
-  { path: '/fno-stocks', label: 'F&O Stocks', icon: List, color: '#AC8E68', category: 'F&O' },
-  { path: '/tools/momentum-matrix', label: 'Momentum Matrix', icon: Target, color: '#FF6B6B', category: 'F&O' },
-  { path: '/tools/premium-pulse', label: 'Premium Pulse', icon: Calculator, color: '#4ECDC4', category: 'F&O' },
-  { path: '/tools/signal-forge', label: 'Signal Forge', icon: Zap, color: '#A855F7', category: 'F&O' },
-  { path: '/tools/oi-compass', label: 'OI Compass', icon: Compass, color: '#FFD60A', category: 'F&O' },
-  
-  // Tools
-  { path: '/tools/position-calculator', label: 'Position Size', icon: Scale, color: '#FF9F0A', category: 'Tools' },
-  { path: '/tools/pnl-calculator', label: 'P&L Calculator', icon: Calculator, color: '#30D158', category: 'Tools' },
-  { path: '/tools/risk-reward', label: 'Risk-Reward', icon: Shield, color: '#5AC8FA', category: 'Tools' },
-  { path: '/tools/margin-calculator', label: 'Margin Calc', icon: DollarSign, color: '#FFD60A', category: 'Tools' },
-  { path: '/tools/sector-insights', label: 'Sectors', icon: PieChart, color: '#64D2FF', category: 'Tools' },
-  
-  // Market Data
-  { path: '/fii-dii', label: 'FII-DII Data', icon: Layout, color: '#0A84FF', category: 'Market' },
-  { path: '/ipo', label: 'IPO', icon: Rocket, color: '#FF375F', category: 'Market' },
-  { path: '/trading-journal', label: 'Journal', icon: FileText, color: '#30D158', category: 'Market' },
-  { path: '/watchlist', label: 'Watchlist', icon: Star, color: '#FFD60A', category: 'Market' },
-  { path: '/alerts', label: 'Price Alerts', icon: Activity, color: '#FF453A', category: 'Market' },
-  
-  // Others
-  { path: '/crypto', label: 'Crypto', icon: Bitcoin, color: '#F7931A', category: 'More' },
-  { path: '/news', label: 'News', icon: Newspaper, color: '#0A84FF', category: 'More' },
-  { path: '/calendar', label: 'Calendar', icon: Calendar, color: '#FF453A', category: 'More' },
-  { path: '/courses', label: 'Courses', icon: BookOpen, color: '#5E5CE6', category: 'More' },
-  { path: '/strategies', label: 'Strategies', icon: FileText, color: '#BF5AF2', category: 'More' },
-];
-
-// Group tabs by category
-const groupedTabs = allTabs.reduce((acc, tab) => {
-  if (!acc[tab.category]) acc[tab.category] = [];
-  acc[tab.category].push(tab);
-  return acc;
-}, {});
-
-// 3D Icon Component
-const Icon3D = ({ IconComponent, color }) => (
-  <div 
-    className="relative w-20 h-20 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110"
-    style={{ 
-      background: `linear-gradient(145deg, ${color}50, ${color}20)`,
-      boxShadow: `
-        0 8px 24px ${color}35,
-        0 4px 12px ${color}25,
-        inset 0 2px 4px rgba(255,255,255,0.15),
-        inset 0 -2px 4px rgba(0,0,0,0.1)
-      `,
-      border: `1px solid ${color}40`,
-    }}
-  >
-    <div 
-      className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-      style={{ 
-        background: `radial-gradient(circle at center, ${color}40 0%, transparent 70%)`,
-        filter: 'blur(8px)',
-      }}
-    />
-    <IconComponent 
-      className="w-10 h-10 relative z-10" 
-      style={{ 
-        color: color,
-        filter: `drop-shadow(0 2px 4px ${color}50)`,
-      }} 
-    />
-  </div>
-);
-
-// Tool Card with 3D icon
-const ToolCard = ({ tab, isPremiumUser }) => {
-  const IconComponent = tab.icon;
-  const showLock = !isPremiumUser && tab.category !== 'Featured'; // Show lock for premium features
-  
-  return (
-    <Link
-      to={tab.path}
-      className="group flex flex-col items-center p-5 rounded-2xl transition-all duration-300 hover:scale-105 relative"
-      style={{ 
-        backgroundColor: 'var(--theme-surface)',
-        border: '1px solid var(--theme-border)'
-      }}
-    >
-      {showLock && (
-        <div className="absolute top-2 right-2">
-          <Lock className="w-4 h-4 text-amber-500" />
-        </div>
-      )}
-      <Icon3D IconComponent={IconComponent} color={tab.color} />
-      <span 
-        className="mt-4 text-base font-semibold text-center"
-        style={{ color: 'var(--theme-text)' }}
-      >
-        {tab.label}
-      </span>
-    </Link>
-  );
+// Check subscription status
+const hasAccess = (user) => {
+  if (!user) return false;
+  if (user.is_admin || user.has_free_access) return true;
+  return user.is_paid && new Date(user.subscription_end) > new Date();
 };
 
-// Stock Row Component
-const StockRow = ({ stock, isGainer }) => (
-  <div 
-    className="flex items-center justify-between py-3 px-4 rounded-xl mb-2 transition-all hover:scale-[1.02]"
-    style={{ backgroundColor: 'var(--theme-surface-secondary)' }}
-  >
-    <div className="flex items-center gap-3">
-      <div 
-        className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold"
-        style={{ 
-          backgroundColor: isGainer ? 'rgba(48, 209, 88, 0.15)' : 'rgba(255, 69, 58, 0.15)',
-          color: isGainer ? '#30D158' : '#FF453A'
-        }}
-      >
-        {stock.symbol?.substring(0, 2)}
-      </div>
-      <div>
-        <div className="font-semibold text-sm" style={{ color: 'var(--theme-text)' }}>
-          {stock.symbol?.replace('.NS', '')}
+// Main feature cards
+const features = [
+  { 
+    title: 'Option Chain', 
+    desc: 'Real-time Greeks, OI analysis, strike-wise data',
+    icon: Layers, 
+    path: '/option-chain', 
+    color: 'violet',
+    premium: true 
+  },
+  { 
+    title: 'AI Trade Signals', 
+    desc: 'Smart buy/sell signals with ML predictions',
+    icon: Brain, 
+    path: '/tools/trade-signals', 
+    color: 'fuchsia',
+    premium: true 
+  },
+  { 
+    title: 'FII / DII Data', 
+    desc: 'Track institutional investor activity',
+    icon: Users, 
+    path: '/fii-dii', 
+    color: 'cyan',
+    premium: true 
+  },
+  { 
+    title: 'Market Scanners', 
+    desc: 'Find trading opportunities in real-time',
+    icon: ScanLine, 
+    path: '/scanners/gainers', 
+    color: 'emerald',
+    premium: true 
+  },
+  { 
+    title: 'Trading Journal', 
+    desc: 'Track trades, learn from mistakes',
+    icon: BookOpen, 
+    path: '/journal', 
+    color: 'amber',
+    premium: true 
+  },
+  { 
+    title: 'OI Analytics', 
+    desc: 'Open Interest buildup & unwinding',
+    icon: BarChart3, 
+    path: '/oi-analytics', 
+    color: 'rose',
+    premium: true 
+  },
+];
+
+// Quick access tools
+const quickTools = [
+  { title: 'Top Gainers', icon: TrendingUp, path: '/scanners/gainers', color: 'emerald' },
+  { title: 'Top Losers', icon: TrendingDown, path: '/scanners/losers', color: 'red' },
+  { title: 'Watchlist', icon: Star, path: '/watchlist', color: 'amber' },
+  { title: 'Price Alerts', icon: Bell, path: '/alerts', color: 'violet' },
+  { title: 'Charts', icon: CandlestickChart, path: '/chart', color: 'cyan' },
+  { title: 'News', icon: Newspaper, path: '/news', color: 'fuchsia' },
+  { title: 'Calendar', icon: Calendar, path: '/calendar', color: 'blue' },
+  { title: 'Calculators', icon: Calculator, path: '/tools/option-calculator', color: 'emerald' },
+];
+
+// Color mappings
+const colors = {
+  violet: { bg: 'bg-violet-500/10', border: 'border-violet-500/30', text: 'text-violet-400', gradient: 'from-violet-600 to-purple-700' },
+  fuchsia: { bg: 'bg-fuchsia-500/10', border: 'border-fuchsia-500/30', text: 'text-fuchsia-400', gradient: 'from-fuchsia-600 to-pink-700' },
+  cyan: { bg: 'bg-cyan-500/10', border: 'border-cyan-500/30', text: 'text-cyan-400', gradient: 'from-cyan-600 to-blue-700' },
+  emerald: { bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', text: 'text-emerald-400', gradient: 'from-emerald-600 to-green-700' },
+  amber: { bg: 'bg-amber-500/10', border: 'border-amber-500/30', text: 'text-amber-400', gradient: 'from-amber-600 to-orange-700' },
+  rose: { bg: 'bg-rose-500/10', border: 'border-rose-500/30', text: 'text-rose-400', gradient: 'from-rose-600 to-red-700' },
+  red: { bg: 'bg-red-500/10', border: 'border-red-500/30', text: 'text-red-400', gradient: 'from-red-600 to-rose-700' },
+  blue: { bg: 'bg-blue-500/10', border: 'border-blue-500/30', text: 'text-blue-400', gradient: 'from-blue-600 to-indigo-700' },
+};
+
+// Feature Card Component
+const FeatureCard = memo(({ feature, isPremium, onClick }) => {
+  const c = colors[feature.color];
+  const Icon = feature.icon;
+  const locked = feature.premium && !isPremium;
+
+  return (
+    <div 
+      onClick={() => onClick(locked ? '/pricing' : feature.path)}
+      className={`group relative p-5 rounded-2xl border ${c.border} ${c.bg} cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-${feature.color}-500/10`}
+    >
+      {/* Gradient Background */}
+      <div className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${c.gradient} opacity-0 group-hover:opacity-10 transition-opacity`} />
+      
+      {/* Lock Badge */}
+      {locked && (
+        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40">
+          <Lock className="w-3 h-3 text-amber-400" />
+          <span className="text-[10px] text-amber-400 font-bold">PRO</span>
         </div>
-        <div className="text-xs" style={{ color: 'var(--theme-text-secondary)' }}>
-          ₹{stock.price?.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-        </div>
-      </div>
-    </div>
-    <div className="text-right flex items-center gap-2">
-      {isGainer ? (
-        <ArrowUpRight className="w-4 h-4" style={{ color: '#30D158' }} />
-      ) : (
-        <ArrowDownRight className="w-4 h-4" style={{ color: '#FF453A' }} />
       )}
-      <span 
-        className="font-bold text-sm"
-        style={{ color: isGainer ? '#30D158' : '#FF453A' }}
-      >
-        {isGainer ? '+' : ''}{stock.change_pct?.toFixed(2)}%
-      </span>
+
+      {/* Icon */}
+      <div className={`w-12 h-12 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center mb-4`}>
+        <Icon className={`w-6 h-6 ${c.text}`} />
+      </div>
+
+      {/* Content */}
+      <h3 className="text-lg font-semibold text-white mb-1 group-hover:text-violet-300 transition-colors">
+        {feature.title}
+      </h3>
+      <p className="text-sm text-gray-400 leading-relaxed">
+        {feature.desc}
+      </p>
+
+      {/* Arrow */}
+      <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+        <ChevronRight className={`w-5 h-5 ${c.text}`} />
+      </div>
     </div>
+  );
+});
+
+// Quick Tool Button
+const QuickTool = memo(({ tool, onClick }) => {
+  const c = colors[tool.color];
+  const Icon = tool.icon;
+
+  return (
+    <button
+      onClick={() => onClick(tool.path)}
+      className={`flex flex-col items-center gap-2 p-3 rounded-xl border border-white/5 hover:border-white/20 hover:bg-white/5 transition-all group`}
+    >
+      <div className={`w-10 h-10 rounded-lg ${c.bg} flex items-center justify-center group-hover:scale-110 transition-transform`}>
+        <Icon className={`w-5 h-5 ${c.text}`} />
+      </div>
+      <span className="text-xs text-gray-400 group-hover:text-white transition-colors">{tool.title}</span>
+    </button>
+  );
+});
+
+// Market Stats Card
+const StatCard = memo(({ label, value, change, positive }) => (
+  <div className="p-4 rounded-xl bg-white/5 border border-white/10">
+    <p className="text-xs text-gray-500 mb-1">{label}</p>
+    <p className="text-xl font-bold text-white">{value}</p>
+    {change && (
+      <p className={`text-sm font-medium ${positive ? 'text-emerald-400' : 'text-red-400'}`}>
+        {positive ? '+' : ''}{change}
+      </p>
+    )}
   </div>
-);
+));
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const user = useUser();
-  const isPremiumUser = isSubscriptionActive(user);
-  const [gainers, setGainers] = useState([]);
-  const [losers, setLosers] = useState([]);
+  const [user, setUser] = useState(null);
+  const [marketData, setMarketData] = useState({
+    nifty: { value: '23,250.10', change: '+125.45', percent: '+0.54%', positive: true },
+    bankNifty: { value: '48,890.50', change: '-85.20', percent: '-0.17%', positive: false },
+    sensex: { value: '76,540.30', change: '+320.15', percent: '+0.42%', positive: true },
+  });
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('classic'); // 'classic' or 'customizable'
-  
-  // Command palette and quick search hooks
-  const { isOpen: isCommandPaletteOpen, setIsOpen: setCommandPaletteOpen } = useCommandPalette();
-  const { isOpen: isQuickSearchOpen, setIsOpen: setQuickSearchOpen } = useQuickSearch();
-  
-  // Global keyboard shortcuts
-  useGlobalShortcuts(navigate);
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchUser = async () => {
       try {
-        const [gainersRes, losersRes] = await Promise.all([
-          fetch(`${API}/scanners/gainers`),
-          fetch(`${API}/scanners/losers`)
-        ]);
-        const gainersData = await gainersRes.json();
-        const losersData = await losersRes.json();
-        setGainers(gainersData.slice(0, 5));
-        setLosers(losersData.slice(0, 5));
-      } catch (error) {
-        console.error('Error fetching data:', error);
+        const token = localStorage.getItem('auth_token');
+        if (token) {
+          const res = await fetch(`${API}/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (res.ok) setUser(await res.json());
+        }
+      } catch (e) {
+        console.error('Error fetching user:', e);
       } finally {
         setLoading(false);
       }
     };
-    fetchData();
-    
-    // Load user's view preference
-    const savedView = localStorage.getItem('homeViewMode');
-    if (savedView) setViewMode(savedView);
+    fetchUser();
   }, []);
 
-  // Toggle view mode
-  const toggleViewMode = (mode) => {
-    setViewMode(mode);
-    localStorage.setItem('homeViewMode', mode);
-  };
+  const isPremium = hasAccess(user);
+  const goTo = (path) => navigate(path);
+
+  if (loading) {
+    return (
+      <PageLayout>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="w-10 h-10 border-4 border-violet-500/30 border-t-violet-500 rounded-full animate-spin" />
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout>
-      {/* Command Palette */}
-      <CommandPalette 
-        isOpen={isCommandPaletteOpen} 
-        onClose={() => setCommandPaletteOpen(false)} 
-      />
-      
-      {/* Quick Search */}
-      <QuickSearch 
-        isOpen={isQuickSearchOpen} 
-        onClose={() => setQuickSearchOpen(false)}
-        triggerButton={false}
-      />
-      
-      <div className="max-w-7xl mx-auto">
-        
-        {/* Subscription Banner for non-subscribed users */}
-        <SubscriptionBanner />
-        
-        {/* Top Bar with Quick Access */}
-        <div 
-          className="flex items-center justify-between p-4 rounded-2xl mb-6"
-          style={{ backgroundColor: '#1C1C1E', border: '1px solid rgba(255,255,255,0.1)' }}
-        >
-          <div className="flex items-center gap-3">
-            <MoneySaarthiLogo size="sm" showText={false} />
-            <div>
-              <h1 className="text-lg font-bold" style={{ color: '#FFFFFF' }}>Dashboard</h1>
-              <p className="text-xs" style={{ color: '#8E8E93' }}>Your trading command center</p>
+      <div className="min-h-screen p-4 md:p-6 lg:p-8">
+        {/* Hero Section */}
+        <section className="mb-8">
+          <div className="relative overflow-hidden rounded-3xl p-6 md:p-8 lg:p-10" style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.1) 50%, rgba(15, 15, 30, 0.95) 100%)' }}>
+            {/* Background Effects */}
+            <div className="absolute top-0 right-0 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl" />
+            <div className="absolute bottom-0 left-0 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl" />
+            
+            <div className="relative z-10">
+              {/* Greeting */}
+              <div className="flex items-center gap-2 mb-2">
+                <Sparkles className="w-5 h-5 text-violet-400" />
+                <span className="text-violet-300 text-sm font-medium">
+                  {user ? `Welcome back, ${user.name?.split(' ')[0]}!` : 'Welcome to Money Saarthi'}
+                </span>
+              </div>
+
+              <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3">
+                Your Trading 
+                <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent"> Command Center</span>
+              </h1>
+
+              <p className="text-gray-400 text-lg max-w-2xl mb-6">
+                Powerful tools for options trading, market analysis, and smart investment decisions.
+              </p>
+
+              {/* Market Stats */}
+              <div className="grid grid-cols-3 gap-3 max-w-lg">
+                <StatCard label="NIFTY 50" value={marketData.nifty.value} change={marketData.nifty.percent} positive={marketData.nifty.positive} />
+                <StatCard label="BANK NIFTY" value={marketData.bankNifty.value} change={marketData.bankNifty.percent} positive={marketData.bankNifty.positive} />
+                <StatCard label="SENSEX" value={marketData.sensex.value} change={marketData.sensex.percent} positive={marketData.sensex.positive} />
+              </div>
             </div>
           </div>
-          
-          <div className="flex items-center gap-3">
-            {/* Quick Search Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2 hidden sm:flex"
-              onClick={() => setQuickSearchOpen(true)}
-              style={{ 
-                backgroundColor: '#2C2C2E',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: '#8E8E93'
-              }}
-            >
-              <Search className="h-4 w-4" />
-              <span>Search stocks...</span>
-              <Badge variant="outline" className="ml-2 text-xs">⌘P</Badge>
-            </Button>
-            
-            {/* Command Palette Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={() => setCommandPaletteOpen(true)}
-              style={{ 
-                backgroundColor: '#2C2C2E',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: '#8E8E93'
-              }}
-            >
-              <Command className="h-4 w-4" />
-              <span className="hidden sm:inline">Commands</span>
-              <Badge variant="outline" className="text-xs">⌘K</Badge>
-            </Button>
-            
-            {/* View Mode Toggle */}
-            <div 
-              className="flex items-center p-1 rounded-lg"
-              style={{ backgroundColor: '#2C2C2E' }}
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                className={`gap-1 ${viewMode === 'classic' ? 'bg-[#5E5CE6]' : ''}`}
-                onClick={() => toggleViewMode('classic')}
-              >
-                <Grid className="h-4 w-4" />
-                <span className="hidden sm:inline">Classic</span>
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={`gap-1 ${viewMode === 'customizable' ? 'bg-[#5E5CE6]' : ''}`}
-                onClick={() => toggleViewMode('customizable')}
-              >
-                <Sparkles className="h-4 w-4" />
-                <span className="hidden sm:inline">Custom</span>
-              </Button>
-            </div>
+        </section>
+
+        {/* Quick Access */}
+        <section className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-white">Quick Access</h2>
+            <Link to="/tools" className="text-sm text-violet-400 hover:text-violet-300 flex items-center gap-1">
+              All Tools <ChevronRight className="w-4 h-4" />
+            </Link>
           </div>
-        </div>
-
-        {/* Customizable Dashboard View */}
-        {viewMode === 'customizable' ? (
-          <DashboardCustomizer />
-        ) : (
-          /* Classic View */
-          <>
-            {/* Hero Card */}
-            <div 
-              className="rounded-3xl p-6 mb-6 relative overflow-hidden"
-              style={{ 
-                background: 'linear-gradient(135deg, rgba(255, 152, 0, 0.15) 0%, rgba(255, 202, 40, 0.1) 50%, rgba(230, 81, 0, 0.15) 100%)',
-                border: '1px solid rgba(255, 152, 0, 0.3)'
-              }}
-            >
-              <div className="relative z-10">
-                <MoneySaarthiLogo size="lg" showText={true} />
-                <p className="text-sm mt-2 ml-1" style={{ color: 'var(--theme-text-secondary)' }}>
-                  Your complete F&O trading companion
-                </p>
-              </div>
-              <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full" style={{ background: 'rgba(255, 152, 0, 0.1)' }} />
-              <div className="absolute -right-5 -bottom-10 w-32 h-32 rounded-full" style={{ background: 'rgba(255, 202, 40, 0.1)' }} />
-            </div>
-
-            {/* Live Gainers & Losers */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-              {/* Top Gainers */}
-              <div 
-                className="rounded-2xl p-5"
-                style={{ 
-                  backgroundColor: 'var(--theme-surface)',
-                  border: '1px solid var(--theme-border)'
-                }}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5" style={{ color: '#30D158' }} />
-                    <h2 className="font-bold" style={{ color: 'var(--theme-text)' }}>Top Gainers</h2>
-                  </div>
-                  <Link 
-                    to="/scanners/gainers" 
-                    className="text-xs font-medium px-3 py-1 rounded-full"
-                    style={{ backgroundColor: 'rgba(48, 209, 88, 0.15)', color: '#30D158' }}
-                  >
-                    View All
-                  </Link>
-                </div>
-                {loading ? (
-                  <div className="space-y-3">
-                    {[1,2,3,4,5].map(i => (
-                      <div key={i} className="h-16 rounded-xl animate-pulse" style={{ backgroundColor: 'var(--theme-surface-secondary)' }} />
-                    ))}
-                  </div>
-                ) : (
-                  gainers.map((stock, idx) => (
-                    <StockRow key={idx} stock={stock} isGainer={true} />
-                  ))
-                )}
-              </div>
-
-              {/* Top Losers */}
-              <div 
-                className="rounded-2xl p-5"
-                style={{ 
-                  backgroundColor: 'var(--theme-surface)',
-                  border: '1px solid var(--theme-border)'
-                }}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <TrendingDown className="w-5 h-5" style={{ color: '#FF453A' }} />
-                    <h2 className="font-bold" style={{ color: 'var(--theme-text)' }}>Top Losers</h2>
-                  </div>
-                  <Link 
-                    to="/scanners/losers" 
-                    className="text-xs font-medium px-3 py-1 rounded-full"
-                    style={{ backgroundColor: 'rgba(255, 69, 58, 0.15)', color: '#FF453A' }}
-                  >
-                    View All
-                  </Link>
-                </div>
-                {loading ? (
-                  <div className="space-y-3">
-                    {[1,2,3,4,5].map(i => (
-                      <div key={i} className="h-16 rounded-xl animate-pulse" style={{ backgroundColor: 'var(--theme-surface-secondary)' }} />
-                    ))}
-                  </div>
-                ) : (
-                  losers.map((stock, idx) => (
-                    <StockRow key={idx} stock={stock} isGainer={false} />
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Tool Categories with 3D Icons */}
-            {Object.entries(groupedTabs).map(([category, tabs]) => (
-              <div key={category} className="mb-8">
-                <div className="flex items-center gap-3 mb-4">
-                  <div 
-                    className="w-2 h-6 rounded-full"
-                    style={{ background: 'linear-gradient(180deg, #0A84FF, #BF5AF2)' }}
-                  />
-                  <h2 
-                    className="text-lg font-bold"
-                    style={{ color: 'var(--theme-text)' }}
-                  >
-                    {category}
-                  </h2>
-                  <span 
-                    className="text-xs px-2 py-0.5 rounded-full"
-                    style={{ 
-                      backgroundColor: 'var(--theme-surface-secondary)',
-                      color: 'var(--theme-text-secondary)'
-                    }}
-                  >
-                    {tabs.length}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                  {tabs.map((tab) => (
-                    <ToolCard key={tab.path} tab={tab} isPremiumUser={isPremiumUser} />
-                  ))}
-                </div>
-              </div>
+          <div className="grid grid-cols-4 md:grid-cols-8 gap-2">
+            {quickTools.map(tool => (
+              <QuickTool key={tool.title} tool={tool} onClick={goTo} />
             ))}
-          </>
-        )}
+          </div>
+        </section>
 
+        {/* Main Features */}
+        <section className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-white">Powerful Tools</h2>
+            {!isPremium && (
+              <Link to="/pricing" className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-semibold hover:shadow-lg hover:shadow-violet-500/25 transition-all">
+                <Crown className="w-3.5 h-3.5" />
+                Upgrade to Pro
+              </Link>
+            )}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {features.map(feature => (
+              <FeatureCard key={feature.title} feature={feature} isPremium={isPremium} onClick={goTo} />
+            ))}
+          </div>
+        </section>
+
+        {/* Bottom CTA */}
+        {!isPremium && (
+          <section className="mt-8">
+            <div className="relative overflow-hidden rounded-2xl p-6 md:p-8 border border-violet-500/30" style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(168, 85, 247, 0.1) 100%)' }}>
+              <div className="absolute top-0 right-0 w-64 h-64 bg-violet-500/20 rounded-full blur-3xl" />
+              <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-bold text-white mb-2">Unlock Full Potential</h3>
+                  <p className="text-gray-400">Get access to all premium tools, scanners, and real-time data.</p>
+                </div>
+                <button 
+                  onClick={() => navigate('/pricing')}
+                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold hover:shadow-xl hover:shadow-violet-500/30 hover:scale-105 transition-all"
+                >
+                  <Rocket className="w-5 h-5" />
+                  Start Pro Trial
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </PageLayout>
   );

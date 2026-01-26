@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Target, TrendingUp, TrendingDown, Minus, RefreshCw, Zap, Activity, ArrowUpRight, ArrowDownRight, AlertTriangle } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -19,6 +20,7 @@ export default function MomentumMatrix() {
   const [scanType, setScanType] = useState('open_equal_low');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selectedStock, setSelectedStock] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -135,7 +137,11 @@ export default function MomentumMatrix() {
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {data?.stocks?.map((stock, idx) => (
-                      <tr key={idx} className="hover:bg-white/5 transition-colors">
+                      <tr 
+                        key={idx} 
+                        className="hover:bg-white/5 transition-colors cursor-pointer"
+                        onClick={() => setSelectedStock(stock.symbol)}
+                      >
                         <td className="p-4">
                           <span className="font-bold">{stock.symbol}</span>
                         </td>
@@ -189,6 +195,14 @@ export default function MomentumMatrix() {
           </>
         )}
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

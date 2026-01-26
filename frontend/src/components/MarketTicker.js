@@ -50,7 +50,7 @@ export default function MarketTicker() {
 
   return (
     <div 
-      className="overflow-hidden backdrop-blur-xl transition-colors duration-300"
+      className="overflow-hidden backdrop-blur-xl transition-colors duration-300 relative z-10"
       style={{ 
         backgroundColor: 'var(--theme-surface)',
         borderBottom: '1px solid var(--theme-border)'

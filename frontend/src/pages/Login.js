@@ -1,243 +1,297 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { LogIn, TrendingUp, Zap, Target, BarChart3, BookOpen, Moon, Sun } from 'lucide-react';
-import { useTheme } from '../components/ThemeProvider';
+import { useNavigate } from 'react-router-dom';
+import { 
+  LogIn, Eye, EyeOff, TrendingUp, Shield, Zap, BarChart3, 
+  Layers, Brain, Users, Gift, ChevronRight, Sparkles
+} from 'lucide-react';
 import MoneySaarthiLogo from '../components/MoneySaarthiLogo';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '517321998192-gu0hj5qc1chlau76fvkqrndslfvrh9ja.apps.googleusercontent.com';
 
-function Login() {
+// Features showcase
+const features = [
+  { icon: Layers, title: 'Option Chain', desc: 'Real-time Greeks & OI', color: 'violet' },
+  { icon: Brain, title: 'AI Signals', desc: 'Smart trade signals', color: 'fuchsia' },
+  { icon: Users, title: 'FII/DII Data', desc: 'Institutional tracking', color: 'cyan' },
+  { icon: BarChart3, title: 'Scanners', desc: 'Find opportunities', color: 'emerald' },
+];
+
+export default function Login() {
   const navigate = useNavigate();
-  const { theme, toggleMode, isDark } = useTheme();
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [isRegister, setIsRegister] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
 
   useEffect(() => {
-    // Load Google Sign-In script
+    const user = localStorage.getItem('user');
+    if (user) navigate('/');
+  }, [navigate]);
+
+  // Initialize Google Sign In
+  useEffect(() => {
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.onload = initializeGoogleSignIn;
-    document.body.appendChild(script);
-
-    return () => {
-      // Cleanup
-      const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-      if (existingScript) {
-        existingScript.remove();
+    script.onload = () => {
+      if (window.google && GOOGLE_CLIENT_ID) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleGoogleResponse,
+          auto_select: false,
+        });
+        const btn = document.getElementById('google-signin-button');
+        if (btn) {
+          window.google.accounts.id.renderButton(btn, {
+            theme: 'filled_black',
+            size: 'large',
+            width: 320,
+            text: 'continue_with',
+            shape: 'pill',
+          });
+        }
       }
     };
+    document.body.appendChild(script);
+    return () => script.remove();
   }, []);
-
-  const initializeGoogleSignIn = () => {
-    if (window.google) {
-      window.google.accounts.id.initialize({
-        client_id: process.env.REACT_APP_GOOGLE_CLIENT_ID,
-        callback: handleGoogleResponse,
-        auto_select: false,
-        cancel_on_tap_outside: true,
-      });
-
-      window.google.accounts.id.renderButton(
-        document.getElementById('google-signin-button'),
-        {
-          theme: isDark ? 'filled_black' : 'outline',
-          size: 'large',
-          width: 300,
-          text: 'continue_with',
-          shape: 'pill',
-        }
-      );
-    }
-  };
 
   const handleGoogleResponse = async (response) => {
     setIsLoading(true);
+    setError('');
     try {
       const result = await fetch(`${BACKEND_URL}/api/auth/google`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ credential: response.credential }),
       });
-
       const data = await result.json();
-      
+      if (!result.ok) throw new Error(data.detail || 'Google login failed');
       if (data.user) {
         localStorage.setItem('user', JSON.stringify(data.user));
-        navigate('/dashboard', { state: { user: data.user } });
+        if (data.session_id) localStorage.setItem('session_id', data.session_id);
+        window.location.href = '/';
       }
-    } catch (error) {
-      console.error('Login failed:', error);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Re-render Google button when theme changes
-  useEffect(() => {
-    if (window.google) {
-      initializeGoogleSignIn();
-    }
-  }, [isDark]);
+  const handleEmailAuth = async (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
+    try {
+      const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
+      const body = isRegister 
+        ? { name: formData.name, email: formData.email, password: formData.password }
+        : { email: formData.email, password: formData.password };
 
-  const features = [
-    { icon: Target, title: 'Options Chain', desc: 'Real-time options data with OI analysis' },
-    { icon: BarChart3, title: 'Technical Charts', desc: 'Advanced TradingView integration' },
-    { icon: Zap, title: 'Smart Scanners', desc: 'Pre-built & custom market scanners' },
-    { icon: BookOpen, title: 'Trading Journal', desc: 'Track and analyze your trades' },
-  ];
+      const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Authentication failed');
+      if (data.user) {
+        localStorage.setItem('user', JSON.stringify(data.user));
+        if (data.session_id) localStorage.setItem('session_id', data.session_id);
+        window.location.href = '/';
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <div 
-      className="min-h-screen transition-colors duration-300"
-      style={{ backgroundColor: 'var(--theme-background)' }}
-    >
-      {/* Theme Toggle Button */}
-      <div className="absolute top-6 right-6">
-        <button
-          onClick={toggleMode}
-          className="p-3 rounded-2xl transition-all duration-300 hover:scale-105"
-          style={{ 
-            backgroundColor: 'var(--theme-surface)',
-            border: '1px solid var(--theme-border)'
-          }}
-        >
-          {isDark ? (
-            <Sun className="w-5 h-5" style={{ color: '#FFD60A' }} />
-          ) : (
-            <Moon className="w-5 h-5" style={{ color: '#5E5CE6' }} />
-          )}
-        </button>
-      </div>
-
-      {/* Hero Section */}
-      <div className="container mx-auto px-4 py-12">
-        <div className="text-center mb-8">
+    <div className="min-h-screen flex" style={{ backgroundColor: '#0a0a14' }}>
+      {/* Left Panel - Features (Hidden on Mobile) */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+        {/* Gradient Background */}
+        <div className="absolute inset-0" style={{ 
+          background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.1) 50%, rgba(15, 15, 30, 0.95) 100%)' 
+        }} />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl" />
+        
+        <div className="relative z-10 flex flex-col justify-center px-12 py-16">
           {/* Logo */}
-          <div className="flex justify-center mb-6">
-            <MoneySaarthiLogo size="xl" showText={false} />
+          <div className="mb-8">
+            <MoneySaarthiLogo size="lg" showText={true} />
           </div>
-          
-          <h1 
-            className="text-5xl font-black mb-4"
-            style={{ 
-              background: 'linear-gradient(180deg, #FFE082 0%, #FFCA28 30%, #FF9800 55%, #E65100 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
-            }}
-          >
-            Money Saarthi
+
+          <h1 className="text-4xl font-bold text-white mb-4">
+            Your Trading
+            <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent"> Command Center</span>
           </h1>
-          <p 
-            className="text-xl mb-8"
-            style={{ color: 'var(--theme-text-secondary)' }}
-          >
-            Your Smart Financial Companion for F&O Trading
+          
+          <p className="text-gray-400 text-lg mb-8 max-w-md">
+            Professional tools for options trading, market analysis, and smart investment decisions.
           </p>
-          
-          {/* Google Sign-In Card */}
-          <div 
-            className="max-w-md mx-auto p-8 rounded-3xl"
-            style={{ 
-              backgroundColor: 'var(--theme-surface)',
-              border: '1px solid var(--theme-border)',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
-            }}
-          >
-            <div className="flex items-center justify-center gap-3 mb-6">
-              <LogIn style={{ color: 'var(--theme-primary)' }} className="w-6 h-6" />
-              <span 
-                className="text-xl font-semibold"
-                style={{ color: 'var(--theme-text)' }}
-              >
-                Get Started
-              </span>
-            </div>
-            
-            {/* Google Sign-In Button Container */}
-            <div className="flex justify-center mb-4">
-              <div id="google-signin-button"></div>
-            </div>
 
-            {isLoading && (
-              <div className="flex items-center justify-center mt-4">
-                <div 
-                  className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-                  style={{ borderColor: 'var(--theme-primary)', borderTopColor: 'transparent' }}
-                ></div>
-                <span 
-                  className="ml-2"
-                  style={{ color: 'var(--theme-text-secondary)' }}
-                >
-                  Signing in...
-                </span>
-              </div>
-            )}
-            
-            <p 
-              className="text-sm mt-6"
-              style={{ color: 'var(--theme-text-tertiary)' }}
-            >
-              By signing in, you agree to our{' '}
-              <Link to="/terms" style={{ color: 'var(--theme-primary)' }}>Terms of Service</Link>
-              {' '}and{' '}
-              <Link to="/privacy" style={{ color: 'var(--theme-primary)' }}>Privacy Policy</Link>
-            </p>
+          {/* Free Tools Badge */}
+          <div className="flex items-center gap-2 mb-8 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 max-w-fit">
+            <Gift className="w-5 h-5 text-emerald-400" />
+            <span className="text-emerald-400 font-semibold">Free Tools Included</span>
+            <span className="text-emerald-300 text-sm">• News, Crypto, Watchlist & more</span>
           </div>
-        </div>
 
-        {/* Features Grid */}
-        <div className="max-w-4xl mx-auto mt-16">
-          <h2 
-            className="text-2xl font-bold text-center mb-8"
-            style={{ color: 'var(--theme-text)' }}
-          >
-            Everything you need for smarter trading
-          </h2>
-          
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {features.map((feature, index) => (
-              <div 
-                key={index}
-                className="p-6 rounded-2xl text-center transition-all duration-300 hover:scale-105"
-                style={{ 
-                  backgroundColor: 'var(--theme-surface)',
-                  border: '1px solid var(--theme-border)'
-                }}
-              >
-                <feature.icon 
-                  className="w-10 h-10 mx-auto mb-4" 
-                  style={{ color: 'var(--theme-primary)' }}
-                />
-                <h3 
-                  className="font-semibold mb-2"
-                  style={{ color: 'var(--theme-text)' }}
-                >
-                  {feature.title}
-                </h3>
-                <p 
-                  className="text-sm"
-                  style={{ color: 'var(--theme-text-secondary)' }}
-                >
-                  {feature.desc}
-                </p>
+          {/* Features Grid */}
+          <div className="grid grid-cols-2 gap-4">
+            {features.map((f, i) => (
+              <div key={i} className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-violet-500/30 transition-all">
+                <div className={`w-10 h-10 rounded-lg bg-${f.color}-500/10 flex items-center justify-center mb-3`}>
+                  <f.icon className={`w-5 h-5 text-${f.color}-400`} />
+                </div>
+                <h3 className="text-white font-semibold mb-1">{f.title}</h3>
+                <p className="text-gray-500 text-sm">{f.desc}</p>
               </div>
             ))}
           </div>
         </div>
+      </div>
 
-        {/* Footer */}
-        <div className="text-center mt-16">
-          <p style={{ color: 'var(--theme-text-tertiary)' }}>
-            © 2025 Money Saarthi. Made with ❤️ for Indian Traders
+      {/* Right Panel - Auth Form */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          {/* Mobile Logo */}
+          <div className="lg:hidden text-center mb-8">
+            <MoneySaarthiLogo size="lg" showText={true} />
+            <div className="flex items-center justify-center gap-2 mt-4 p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30">
+              <Gift className="w-4 h-4 text-emerald-400" />
+              <span className="text-emerald-400 text-sm font-medium">Free Tools Included</span>
+            </div>
+          </div>
+
+          {/* Auth Card */}
+          <div className="p-8 rounded-3xl border border-white/10" style={{ backgroundColor: 'rgba(20, 20, 35, 0.9)' }}>
+            {/* Header */}
+            <div className="text-center mb-6">
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center">
+                <LogIn className="w-7 h-7 text-white" />
+              </div>
+              <h2 className="text-2xl font-bold text-white">
+                {isRegister ? 'Create Account' : 'Welcome Back'}
+              </h2>
+              <p className="text-gray-500 mt-1">
+                {isRegister ? 'Start your free 4-day trial' : 'Sign in to continue trading'}
+              </p>
+            </div>
+
+            {/* Error */}
+            {error && (
+              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                {error}
+              </div>
+            )}
+
+            {/* Google Button */}
+            <div id="google-signin-button" className="flex justify-center mb-6"></div>
+
+            {/* Divider */}
+            <div className="flex items-center gap-3 mb-6">
+              <div className="flex-1 h-px bg-white/10"></div>
+              <span className="text-gray-500 text-sm">or continue with email</span>
+              <div className="flex-1 h-px bg-white/10"></div>
+            </div>
+
+            {/* Email Form */}
+            <form onSubmit={handleEmailAuth} className="space-y-4">
+              {isRegister && (
+                <div>
+                  <label className="text-sm text-gray-400 mb-1 block">Full Name</label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:border-violet-500/50 focus:outline-none transition-all"
+                    placeholder="John Doe"
+                    required
+                  />
+                </div>
+              )}
+              
+              <div>
+                <label className="text-sm text-gray-400 mb-1 block">Email</label>
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:border-violet-500/50 focus:outline-none transition-all"
+                  placeholder="you@example.com"
+                  required
+                />
+              </div>
+              
+              <div>
+                <label className="text-sm text-gray-400 mb-1 block">Password</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:border-violet-500/50 focus:outline-none transition-all pr-12"
+                    placeholder="••••••••"
+                    required
+                    minLength={6}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold hover:shadow-xl hover:shadow-violet-500/25 hover:scale-[1.02] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    {isRegister ? 'Create Account' : 'Sign In'}
+                    <ChevronRight className="w-5 h-5" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* Toggle */}
+            <div className="mt-6 text-center">
+              <button
+                onClick={() => { setIsRegister(!isRegister); setError(''); }}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                {isRegister ? 'Already have an account? ' : "Don't have an account? "}
+                <span className="text-violet-400 font-medium">
+                  {isRegister ? 'Sign In' : 'Sign Up Free'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <p className="text-center text-gray-600 text-xs mt-6">
+            By continuing, you agree to our Terms of Service and Privacy Policy
           </p>
         </div>
       </div>
     </div>
   );
 }
-
-export default Login;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -13,6 +14,7 @@ function AIScreener() {
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [selectedStock, setSelectedStock] = useState(null);
 
   const exampleQueries = [
     "IT stocks with RSI below 30",
@@ -161,7 +163,11 @@ function AIScreener() {
                     </thead>
                     <tbody>
                       {results.results.map((stock, i) => (
-                        <tr key={i} className="border-b hover:bg-muted/50">
+                        <tr 
+                          key={i} 
+                          className="border-b hover:bg-muted/50 cursor-pointer"
+                          onClick={() => setSelectedStock(stock.symbol)}
+                        >
                           <td className="p-3 font-semibold">{stock.symbol}</td>
                           <td className="p-3 text-right">₹{stock.price?.toLocaleString()}</td>
                           <td className={`p-3 text-right ${stock.change_pct >= 0 ? 'text-green-500' : 'text-red-500'}`}>
@@ -238,6 +244,14 @@ function AIScreener() {
           </CardContent>
         </Card>
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

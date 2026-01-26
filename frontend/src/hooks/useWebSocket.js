@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-const WS_URL = process.env.REACT_APP_WS_URL || 'ws://localhost:8001/ws/prices';
+const BASE_WS_URL = process.env.REACT_APP_WS_URL || 'ws://localhost:8001';
+const WS_URL = `${BASE_WS_URL}/ws/prices`;
 
 export const ConnectionStatus = {
   CONNECTING: 'connecting',

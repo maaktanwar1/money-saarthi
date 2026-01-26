@@ -147,10 +147,17 @@ function Pricing() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const generateUPILink = (amount) => {
+  const generateUPILink = (amount, planId = null) => {
     const upiId = upiSettings.upi_id;
     const name = encodeURIComponent(upiSettings.merchant_name);
-    return `upi://pay?pa=${upiId}&pn=${name}&am=${amount}&cu=INR&tn=MoneySaarthi_${selectedPlan?.id}`;
+    const plan = planId || selectedPlan?.id || 'subscription';
+    return `upi://pay?pa=${upiId}&pn=${name}&am=${amount}&cu=INR&tn=MoneySaarthi_${plan}`;
+  };
+
+  // Generate QR code URL for a plan
+  const generateQRCodeURL = (amount, planId) => {
+    const upiLink = generateUPILink(amount, planId);
+    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiLink)}`;
   };
 
   const handleSubmitPayment = async () => {
@@ -434,15 +441,32 @@ function Pricing() {
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center text-sm font-bold">1</div>
-                <h3 className="font-semibold">Pay via UPI</h3>
+                <h3 className="font-semibold">Pay via UPI - Scan QR or Copy ID</h3>
               </div>
               
-              {/* QR Code placeholder */}
-              {upiSettings.qr_code_url && (
-                <div className="bg-white p-4 rounded-lg mb-4 flex justify-center">
-                  <img src={upiSettings.qr_code_url} alt="Payment QR Code" className="w-48 h-48" />
+              {/* QR Code - Always show with dynamic generation */}
+              <div className="bg-white p-4 rounded-xl mb-4 flex flex-col items-center">
+                <img 
+                  src={upiSettings.qr_code_url || generateQRCodeURL(selectedPlan.price, selectedPlan.id)}
+                  alt="Scan to Pay via UPI" 
+                  className="w-48 h-48 rounded-lg"
+                  onError={(e) => {
+                    e.target.onerror = null;
+                    e.target.src = `https://quickchart.io/qr?text=${encodeURIComponent(generateUPILink(selectedPlan.price, selectedPlan.id))}&size=200`;
+                  }}
+                />
+                <p className="text-gray-700 text-sm font-medium mt-2">Scan with any UPI app</p>
+                <div className="flex items-center gap-2 mt-2">
+                  <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/UPI-Logo-vector.svg/1200px-UPI-Logo-vector.svg.png" alt="UPI" className="h-6" onError={(e) => e.target.style.display='none'} />
+                  <span className="text-xs text-gray-500">GPay • PhonePe • Paytm • BHIM</span>
                 </div>
-              )}
+              </div>
+
+              <div className="flex items-center gap-3 my-4">
+                <div className="flex-1 h-px bg-white/20"></div>
+                <span className="text-gray-400 text-sm">OR</span>
+                <div className="flex-1 h-px bg-white/20"></div>
+              </div>
 
               {/* UPI ID */}
               <div className="bg-white/10 p-4 rounded-lg mb-4">
@@ -459,9 +483,10 @@ function Pricing() {
               </div>
 
               {/* Amount */}
-              <div className="bg-white/10 p-4 rounded-lg mb-4">
+              <div className="bg-gradient-to-r from-emerald-500/20 to-teal-500/20 p-4 rounded-lg mb-4 border border-emerald-500/30">
                 <p className="text-sm text-gray-400 mb-1">Amount to Pay:</p>
-                <p className="text-2xl font-bold text-emerald-400">₹{selectedPlan.price}</p>
+                <p className="text-3xl font-black text-emerald-400">₹{selectedPlan.price}</p>
+                <p className="text-xs text-gray-400 mt-1">Pay exact amount for quick verification</p>
               </div>
 
               {/* Pay Button - Opens UPI App */}

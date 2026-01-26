@@ -9,6 +9,36 @@ import {
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
+// Helper to get auth headers
+const getAuthHeaders = () => {
+  const sessionId = localStorage.getItem('session_id');
+  return sessionId ? { 'X-Session-ID': sessionId } : {};
+};
+
+// Create axios instance with auth
+const authAxios = {
+  get: (url, config = {}) => axios.get(url, { 
+    ...config, 
+    withCredentials: true, 
+    headers: { ...getAuthHeaders(), ...config.headers } 
+  }),
+  post: (url, data, config = {}) => axios.post(url, data, { 
+    ...config, 
+    withCredentials: true, 
+    headers: { ...getAuthHeaders(), ...config.headers } 
+  }),
+  put: (url, data, config = {}) => axios.put(url, data, { 
+    ...config, 
+    withCredentials: true, 
+    headers: { ...getAuthHeaders(), ...config.headers } 
+  }),
+  delete: (url, config = {}) => axios.delete(url, { 
+    ...config, 
+    withCredentials: true, 
+    headers: { ...getAuthHeaders(), ...config.headers } 
+  }),
+};
+
 export default function AdminSettings({ onThemeChange }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,7 +107,7 @@ export default function AdminSettings({ onThemeChange }) {
 
   const fetchSettings = async () => {
     try {
-      const response = await axios.get(`${API}/admin/settings`, { withCredentials: true });
+      const response = await authAxios.get(`${API}/admin/settings`);
       setSettings(response.data);
       if (response.data.theme && Object.keys(response.data.theme).length > 0) {
         setTheme(prev => ({ ...prev, ...response.data.theme }));
@@ -92,7 +122,7 @@ export default function AdminSettings({ onThemeChange }) {
 
   const fetchPresets = async () => {
     try {
-      const response = await axios.get(`${API}/admin/settings/theme/presets`, { withCredentials: true });
+      const response = await authAxios.get(`${API}/admin/settings/theme/presets`);
       setPresets(response.data.presets || []);
     } catch (err) {
       console.error('Error fetching presets:', err);
@@ -101,7 +131,7 @@ export default function AdminSettings({ onThemeChange }) {
 
   const fetchPaymentSettings = async () => {
     try {
-      const response = await axios.get(`${API}/admin/settings/payment`, { withCredentials: true });
+      const response = await authAxios.get(`${API}/admin/settings/payment`);
       setPaymentSettings(response.data);
     } catch (err) {
       console.error('Error fetching payment settings:', err);
@@ -110,7 +140,7 @@ export default function AdminSettings({ onThemeChange }) {
 
   const fetchCourses = async () => {
     try {
-      const response = await axios.get(`${API}/admin/courses`, { withCredentials: true });
+      const response = await authAxios.get(`${API}/admin/courses`);
       setCourses(response.data);
     } catch (err) {
       console.error('Error fetching courses:', err);
@@ -119,7 +149,7 @@ export default function AdminSettings({ onThemeChange }) {
 
   const fetchStrategies = async () => {
     try {
-      const response = await axios.get(`${API}/admin/strategies`, { withCredentials: true });
+      const response = await authAxios.get(`${API}/admin/strategies`);
       setStrategies(response.data);
     } catch (err) {
       console.error('Error fetching strategies:', err);
@@ -138,7 +168,7 @@ export default function AdminSettings({ onThemeChange }) {
   const saveTheme = async () => {
     try {
       setSaving(true);
-      await axios.put(`${API}/admin/settings/theme`, theme, { withCredentials: true });
+      await authAxios.put(`${API}/admin/settings/theme`, theme);
       showMessage('Theme saved successfully! Refresh page to see changes.');
       if (onThemeChange) onThemeChange(theme);
     } catch (err) {
@@ -153,7 +183,7 @@ export default function AdminSettings({ onThemeChange }) {
     if (!window.confirm('Reset theme to defaults?')) return;
     try {
       setSaving(true);
-      await axios.post(`${API}/admin/settings/theme/reset`, {}, { withCredentials: true });
+      await authAxios.post(`${API}/admin/settings/theme/reset`, {});
       await fetchSettings();
       showMessage('Theme reset to defaults');
       if (onThemeChange) onThemeChange(null);
@@ -172,7 +202,7 @@ export default function AdminSettings({ onThemeChange }) {
   const updateApiProvider = async (providerId) => {
     try {
       setSaving(true);
-      await axios.put(`${API}/admin/settings/provider`, { provider: providerId }, { withCredentials: true });
+      await authAxios.put(`${API}/admin/settings/provider`, { provider: providerId });
       showMessage(`Switched to ${providerId}`);
       await fetchSettings();
     } catch (err) {
@@ -185,7 +215,7 @@ export default function AdminSettings({ onThemeChange }) {
   const saveApiCredentials = async () => {
     try {
       setSaving(true);
-      await axios.put(`${API}/admin/settings/api-credentials`, apiCredentials, { withCredentials: true });
+      await authAxios.put(`${API}/admin/settings/api-credentials`, apiCredentials);
       showMessage('API credentials saved successfully! Restart server to apply.');
       await fetchSettings();
     } catch (err) {
@@ -197,7 +227,7 @@ export default function AdminSettings({ onThemeChange }) {
 
   const fetchApiCredentials = async () => {
     try {
-      const response = await axios.get(`${API}/admin/settings/api-credentials`, { withCredentials: true });
+      const response = await authAxios.get(`${API}/admin/settings/api-credentials`);
       setApiCredentials(response.data);
     } catch (err) {
       console.error('Error fetching API credentials:', err);
@@ -207,7 +237,7 @@ export default function AdminSettings({ onThemeChange }) {
   const savePaymentSettings = async () => {
     try {
       setSaving(true);
-      await axios.put(`${API}/admin/settings/payment`, paymentSettings, { withCredentials: true });
+      await authAxios.put(`${API}/admin/settings/payment`, paymentSettings);
       showMessage('Payment settings saved successfully!');
       await fetchPaymentSettings();
     } catch (err) {
@@ -221,10 +251,10 @@ export default function AdminSettings({ onThemeChange }) {
     try {
       setSaving(true);
       if (editingCourse.isNew) {
-        await axios.post(`${API}/admin/courses`, editingCourse, { withCredentials: true });
+        await authAxios.post(`${API}/admin/courses`, editingCourse);
         showMessage('Course created successfully!');
       } else {
-        await axios.put(`${API}/admin/courses/${editingCourse.id}`, editingCourse, { withCredentials: true });
+        await authAxios.put(`${API}/admin/courses/${editingCourse.id}`, editingCourse);
         showMessage('Course updated successfully!');
       }
       setShowCourseModal(false);
@@ -240,7 +270,7 @@ export default function AdminSettings({ onThemeChange }) {
   const deleteCourse = async (courseId) => {
     if (!window.confirm('Delete this course?')) return;
     try {
-      await axios.delete(`${API}/admin/courses/${courseId}`, { withCredentials: true });
+      await authAxios.delete(`${API}/admin/courses/${courseId}`);
       showMessage('Course deleted');
       await fetchCourses();
     } catch (err) {
@@ -252,10 +282,10 @@ export default function AdminSettings({ onThemeChange }) {
     try {
       setSaving(true);
       if (editingStrategy.isNew) {
-        await axios.post(`${API}/admin/strategies`, editingStrategy, { withCredentials: true });
+        await authAxios.post(`${API}/admin/strategies`, editingStrategy);
         showMessage('Strategy created successfully!');
       } else {
-        await axios.put(`${API}/admin/strategies/${editingStrategy.id}`, editingStrategy, { withCredentials: true });
+        await authAxios.put(`${API}/admin/strategies/${editingStrategy.id}`, editingStrategy);
         showMessage('Strategy updated successfully!');
       }
       setShowStrategyModal(false);
@@ -271,7 +301,7 @@ export default function AdminSettings({ onThemeChange }) {
   const deleteStrategy = async (strategyId) => {
     if (!window.confirm('Delete this strategy?')) return;
     try {
-      await axios.delete(`${API}/admin/strategies/${strategyId}`, { withCredentials: true });
+      await authAxios.delete(`${API}/admin/strategies/${strategyId}`);
       showMessage('Strategy deleted');
       await fetchStrategies();
     } catch (err) {
@@ -290,7 +320,7 @@ export default function AdminSettings({ onThemeChange }) {
 
     const checkUpstoxStatus = async () => {
       try {
-        const response = await axios.get(`${API}/upstox/status`, { withCredentials: true });
+        const response = await authAxios.get(`${API}/upstox/status`);
         setUpstoxStatus({ ...response.data, loading: false });
       } catch (err) {
         setUpstoxStatus({ connected: false, loading: false, error: err.message });
@@ -300,7 +330,7 @@ export default function AdminSettings({ onThemeChange }) {
     const connectUpstox = async () => {
       setConnecting(true);
       try {
-        const response = await axios.get(`${API}/upstox/auth-url`, { withCredentials: true });
+        const response = await authAxios.get(`${API}/upstox/auth-url`);
         if (response.data.auth_url) {
           // Redirect to Upstox login
           window.location.href = response.data.auth_url;
@@ -314,7 +344,7 @@ export default function AdminSettings({ onThemeChange }) {
     const disconnectUpstox = async () => {
       if (!window.confirm('Disconnect from Upstox?')) return;
       try {
-        await axios.post(`${API}/upstox/disconnect`, {}, { withCredentials: true });
+        await authAxios.post(`${API}/upstox/disconnect`, {});
         showMessage('Upstox disconnected');
         setUpstoxStatus({ connected: false, loading: false });
       } catch (err) {

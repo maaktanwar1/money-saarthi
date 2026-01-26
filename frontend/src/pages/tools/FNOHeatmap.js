@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Grid3X3, RefreshCw, Filter, TrendingUp, TrendingDown, Info } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
-import StockChartModal from '../../components/StockChartModal';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -172,9 +172,10 @@ export default function FNOHeatmap() {
         </div>
 
         {selectedStock && (
-          <StockChartModal 
+          <AdvancedStockChart 
             symbol={selectedStock} 
-            onClose={() => setSelectedStock(null)} 
+            onClose={() => setSelectedStock(null)}
+            darkMode={true}
           />
         )}
       </div>

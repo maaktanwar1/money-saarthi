@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { PieChart, RefreshCw, TrendingUp, TrendingDown, ChevronDown, ChevronUp, Building2, BarChart3, Award, AlertTriangle, Zap } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -28,6 +29,7 @@ export default function SectorInsights() {
   const [loading, setLoading] = useState(true);
   const [expandedSector, setExpandedSector] = useState(null);
   const [sortBy, setSortBy] = useState('performance');
+  const [selectedStock, setSelectedStock] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -228,7 +230,11 @@ export default function SectorInsights() {
                           .map((stock, sIdx) => {
                             const stockPositive = (stock.change_pct || 0) >= 0;
                             return (
-                              <div key={sIdx} className="grid grid-cols-12 gap-2 px-5 py-3 hover:bg-white/5 transition-colors items-center">
+                              <div 
+                                key={sIdx} 
+                                className="grid grid-cols-12 gap-2 px-5 py-3 hover:bg-white/5 transition-colors items-center cursor-pointer"
+                                onClick={() => setSelectedStock(stock.symbol?.replace('.NS', ''))}
+                              >
                                 <div className="col-span-3">
                                   <p className="font-bold">{stock.symbol?.replace('.NS', '')}</p>
                                   <p className="text-xs text-gray-500 truncate">{stock.name}</p>
@@ -299,6 +305,14 @@ export default function SectorInsights() {
           </div>
         </div>
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

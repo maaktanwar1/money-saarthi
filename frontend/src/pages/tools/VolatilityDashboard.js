@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -13,6 +14,7 @@ function VolatilityDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [selectedStock, setSelectedStock] = useState(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -35,7 +37,10 @@ function VolatilityDashboard() {
   }, []);
 
   const StockCard = ({ stock }) => (
-    <Card className="hover:shadow-md transition-shadow">
+    <Card 
+      className="hover:shadow-md transition-shadow cursor-pointer"
+      onClick={() => setSelectedStock(stock.symbol)}
+    >
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div>
@@ -275,6 +280,14 @@ function VolatilityDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {selectedStock && (
+        <AdvancedStockChart
+          symbol={selectedStock}
+          onClose={() => setSelectedStock(null)}
+          darkMode={true}
+        />
+      )}
     </PageLayout>
   );
 }

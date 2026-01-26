@@ -4,8 +4,7 @@ import axios from 'axios';
 import { 
   Users, Shield, Ban, CheckCircle, XCircle, Trash2, 
   Gift, DollarSign, BarChart3, ArrowLeft, Search,
-  Crown, UserX, UserCheck, RefreshCw, Settings, Palette,
-  CreditCard, Clock, Check, X, AlertCircle
+  Crown, UserX, UserCheck, RefreshCw, Settings, Palette
 } from 'lucide-react';
 import MoneySaarthiLogo from '../components/MoneySaarthiLogo';
 import AdminSettings from '../components/AdminSettings';
@@ -23,78 +22,14 @@ export default function AdminPanel() {
   const [currentUser, setCurrentUser] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
   const [activeTab, setActiveTab] = useState('users');
-  const [pendingPayments, setPendingPayments] = useState([]);
-  const [allPayments, setAllPayments] = useState([]);
-  const [paymentFilter, setPaymentFilter] = useState('pending');
-  const [upiSettings, setUpiSettings] = useState({
-    upi_id: '',
-    merchant_name: '',
-    qr_code_url: ''
-  });
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  useEffect(() => {
-    if (activeTab === 'payments') {
-      fetchPayments();
-      fetchUpiSettings();
-    }
-  }, [activeTab, paymentFilter]);
-
-  const fetchPayments = async () => {
-    try {
-      if (paymentFilter === 'pending') {
-        const res = await axios.get(`${API}/admin/payments/pending`, { withCredentials: true });
-        setPendingPayments(res.data.pending_payments || []);
-      } else {
-        const res = await axios.get(`${API}/admin/payments/all?status=${paymentFilter === 'all' ? '' : paymentFilter}`, { withCredentials: true });
-        setAllPayments(res.data.payments || []);
-      }
-    } catch (err) {
-      console.error('Error fetching payments:', err);
-    }
-  };
-
-  const fetchUpiSettings = async () => {
-    try {
-      const res = await axios.get(`${API}/payment/upi-settings`);
-      setUpiSettings(res.data);
-    } catch (err) {
-      console.error('Error fetching UPI settings:', err);
-    }
-  };
-
-  const handleUpdateUpiSettings = async () => {
-    try {
-      await axios.put(`${API}/admin/settings/upi-payment`, upiSettings, { withCredentials: true });
-      alert('UPI settings updated successfully!');
-    } catch (err) {
-      alert('Failed to update UPI settings');
-    }
-  };
-
-  const handlePaymentAction = async (paymentId, action, reason = '') => {
-    const actionText = action === 'approve' ? 'approve' : 'reject';
-    if (!window.confirm(`Are you sure you want to ${actionText} this payment?`)) return;
-
-    try {
-      setActionLoading(paymentId);
-      await axios.post(`${API}/admin/payments/approve`, {
-        payment_id: paymentId,
-        action: action,
-        reason: reason
-      }, { withCredentials: true });
-      
-      alert(action === 'approve' ? 'Payment approved! User subscription activated.' : 'Payment rejected.');
-      fetchPayments();
-      fetchData(); // Refresh user stats
-    } catch (err) {
-      alert(err.response?.data?.detail || 'Action failed');
-    } finally {
-      setActionLoading(null);
-    }
+  const getAuthHeaders = () => {
+    const sessionId = localStorage.getItem('session_id');
+    return sessionId ? { 'X-Session-ID': sessionId } : {};
   };
 
   const fetchData = async () => {
@@ -102,15 +37,23 @@ export default function AdminPanel() {
       setLoading(true);
       setError(null);
       
+      const headers = getAuthHeaders();
+      
       const [usersRes, statsRes, meRes] = await Promise.all([
-        axios.get(`${API}/admin/users`, { withCredentials: true }),
-        axios.get(`${API}/admin/stats`, { withCredentials: true }),
-        axios.get(`${API}/auth/me`, { withCredentials: true })
+        axios.get(`${API}/admin/users`, { withCredentials: true, headers }),
+        axios.get(`${API}/admin/stats`, { withCredentials: true, headers }),
+        axios.get(`${API}/auth/me`, { withCredentials: true, headers })
       ]);
       
       setUsers(usersRes.data);
       setStats(statsRes.data);
       setCurrentUser(meRes.data);
+      
+      // Check if user is actually admin
+      if (!meRes.data.is_admin) {
+        setError('Access denied. Admin privileges required.');
+        return;
+      }
     } catch (err) {
       console.error('Error fetching admin data:', err);
       if (err.response?.status === 403) {
@@ -118,7 +61,7 @@ export default function AdminPanel() {
       } else if (err.response?.status === 401) {
         navigate('/login');
       } else {
-        setError('Failed to load admin data');
+        setError('Failed to load admin data: ' + (err.response?.data?.detail || err.message));
       }
     } finally {
       setLoading(false);
@@ -138,7 +81,8 @@ export default function AdminPanel() {
 
     try {
       setActionLoading(userId);
-      await axios.post(`${API}/admin/users/${userId}/${action}`, {}, { withCredentials: true });
+      const headers = getAuthHeaders();
+      await axios.post(`${API}/admin/users/${userId}/${action}`, {}, { withCredentials: true, headers });
       await fetchData();
     } catch (err) {
       alert(err.response?.data?.detail || 'Action failed');
@@ -152,7 +96,8 @@ export default function AdminPanel() {
     
     try {
       setActionLoading(userId);
-      await axios.delete(`${API}/admin/users/${userId}`, { withCredentials: true });
+      const headers = getAuthHeaders();
+      await axios.delete(`${API}/admin/users/${userId}`, { withCredentials: true, headers });
       await fetchData();
     } catch (err) {
       alert(err.response?.data?.detail || 'Delete failed');
@@ -234,7 +179,7 @@ export default function AdminPanel() {
       </div>
 
       {/* Admin Tabs */}
-      <div className="flex gap-3 mb-6 flex-wrap">
+      <div className="flex gap-3 mb-6">
         <button
           onClick={() => setActiveTab('users')}
           className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
@@ -246,23 +191,6 @@ export default function AdminPanel() {
         >
           <Users className="w-5 h-5" />
           User Management
-        </button>
-        <button
-          onClick={() => setActiveTab('payments')}
-          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all relative ${
-            activeTab === 'payments'
-              ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
-              : 'bg-white/10 hover:bg-white/20'
-          }`}
-          data-testid="admin-tab-payments"
-        >
-          <CreditCard className="w-5 h-5" />
-          Payments
-          {pendingPayments.length > 0 && activeTab !== 'payments' && (
-            <span className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 rounded-full text-xs flex items-center justify-center">
-              {pendingPayments.length}
-            </span>
-          )}
         </button>
         <button
           onClick={() => setActiveTab('settings')}
@@ -465,183 +393,6 @@ export default function AdminPanel() {
             )}
           </div>
         </>
-      )}
-
-      {/* Payments Tab */}
-      {activeTab === 'payments' && (
-        <div className="space-y-6">
-          {/* UPI Settings */}
-          <div className="bg-white/10 backdrop-blur-lg rounded-2xl border border-white/10 p-6">
-            <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-              <Settings className="w-5 h-5 text-purple-400" />
-              UPI Payment Settings
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="text-sm text-gray-400 mb-1 block">UPI ID</label>
-                <input
-                  type="text"
-                  value={upiSettings.upi_id}
-                  onChange={(e) => setUpiSettings({...upiSettings, upi_id: e.target.value})}
-                  placeholder="yourname@upi"
-                  className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg focus:outline-none focus:border-purple-500"
-                />
-              </div>
-              <div>
-                <label className="text-sm text-gray-400 mb-1 block">Merchant Name</label>
-                <input
-                  type="text"
-                  value={upiSettings.merchant_name}
-                  onChange={(e) => setUpiSettings({...upiSettings, merchant_name: e.target.value})}
-                  placeholder="Money Saarthi"
-                  className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg focus:outline-none focus:border-purple-500"
-                />
-              </div>
-              <div>
-                <label className="text-sm text-gray-400 mb-1 block">QR Code URL (optional)</label>
-                <input
-                  type="text"
-                  value={upiSettings.qr_code_url}
-                  onChange={(e) => setUpiSettings({...upiSettings, qr_code_url: e.target.value})}
-                  placeholder="https://..."
-                  className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg focus:outline-none focus:border-purple-500"
-                />
-              </div>
-            </div>
-            <button
-              onClick={handleUpdateUpiSettings}
-              className="mt-4 px-6 py-2 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg font-semibold hover:opacity-90"
-            >
-              Save UPI Settings
-            </button>
-          </div>
-
-          {/* Payment Filter */}
-          <div className="flex gap-2">
-            {['pending', 'approved', 'rejected', 'all'].map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setPaymentFilter(filter)}
-                className={`px-4 py-2 rounded-lg font-medium transition-all capitalize ${
-                  paymentFilter === filter
-                    ? 'bg-purple-500 text-white'
-                    : 'bg-white/10 hover:bg-white/20'
-                }`}
-              >
-                {filter} {filter === 'pending' && pendingPayments.length > 0 && `(${pendingPayments.length})`}
-              </button>
-            ))}
-          </div>
-
-          {/* Payments List */}
-          <div className="bg-white/10 backdrop-blur-lg rounded-2xl border border-white/10 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-white/10">
-                    <th className="text-left p-4 text-gray-400 font-medium">User</th>
-                    <th className="text-left p-4 text-gray-400 font-medium">Plan</th>
-                    <th className="text-left p-4 text-gray-400 font-medium">Amount</th>
-                    <th className="text-left p-4 text-gray-400 font-medium">UTR Number</th>
-                    <th className="text-left p-4 text-gray-400 font-medium">Date</th>
-                    <th className="text-left p-4 text-gray-400 font-medium">Status</th>
-                    <th className="text-right p-4 text-gray-400 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(paymentFilter === 'pending' ? pendingPayments : allPayments).map((payment) => (
-                    <tr key={payment.payment_id} className="border-b border-white/5 hover:bg-white/5">
-                      <td className="p-4">
-                        <p className="font-medium">{payment.email}</p>
-                        <p className="text-xs text-gray-500">{payment.user_id}</p>
-                      </td>
-                      <td className="p-4">
-                        <span className="px-3 py-1 rounded-full text-xs bg-purple-500/20 text-purple-400">
-                          {payment.plan_name}
-                        </span>
-                      </td>
-                      <td className="p-4 font-bold text-emerald-400">
-                        ₹{payment.amount}
-                        {payment.amount !== payment.expected_amount && (
-                          <span className="text-xs text-yellow-400 block">
-                            (Expected: ₹{payment.expected_amount})
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-4">
-                        <code className="text-sm bg-white/10 px-2 py-1 rounded font-mono">
-                          {payment.utr_number}
-                        </code>
-                      </td>
-                      <td className="p-4 text-sm text-gray-400">
-                        {new Date(payment.created_at).toLocaleString()}
-                      </td>
-                      <td className="p-4">
-                        {payment.status === 'pending' && (
-                          <span className="px-3 py-1 rounded-full text-xs bg-yellow-500/20 text-yellow-400 flex items-center gap-1 w-fit">
-                            <Clock className="w-3 h-3" /> Pending
-                          </span>
-                        )}
-                        {payment.status === 'approved' && (
-                          <span className="px-3 py-1 rounded-full text-xs bg-green-500/20 text-green-400 flex items-center gap-1 w-fit">
-                            <CheckCircle className="w-3 h-3" /> Approved
-                          </span>
-                        )}
-                        {payment.status === 'rejected' && (
-                          <span className="px-3 py-1 rounded-full text-xs bg-red-500/20 text-red-400 flex items-center gap-1 w-fit">
-                            <XCircle className="w-3 h-3" /> Rejected
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center justify-end gap-2">
-                          {payment.status === 'pending' && (
-                            <>
-                              <button
-                                onClick={() => handlePaymentAction(payment.payment_id, 'approve')}
-                                disabled={actionLoading === payment.payment_id}
-                                className="p-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-all"
-                                title="Approve Payment"
-                              >
-                                <Check className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  const reason = prompt('Rejection reason (optional):');
-                                  handlePaymentAction(payment.payment_id, 'reject', reason);
-                                }}
-                                disabled={actionLoading === payment.payment_id}
-                                className="p-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-all"
-                                title="Reject Payment"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
-                          {payment.status === 'rejected' && payment.rejection_reason && (
-                            <span className="text-xs text-red-400" title={payment.rejection_reason}>
-                              {payment.rejection_reason.substring(0, 20)}...
-                            </span>
-                          )}
-                          {actionLoading === payment.payment_id && (
-                            <div className="w-4 h-4 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            
-            {(paymentFilter === 'pending' ? pendingPayments : allPayments).length === 0 && (
-              <div className="p-8 text-center text-gray-400">
-                <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No {paymentFilter} payments found</p>
-              </div>
-            )}
-          </div>
-        </div>
       )}
 
       {/* Settings Tab */}

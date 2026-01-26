@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Target, TrendingUp, TrendingDown, RefreshCw, Activity, BarChart2, Zap, AlertTriangle, CheckCircle, XCircle, ArrowUp, ArrowDown, Layers } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
+import AdvancedStockChart from '../../components/AdvancedStockChart';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;

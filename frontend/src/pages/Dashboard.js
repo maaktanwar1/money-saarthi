@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import MoneySaarthiLogo from "../components/MoneySaarthiLogo";
 import MarketTicker from "../components/MarketTicker";
-import StockChartModal from "../components/StockChartModal";
+import AdvancedStockChart from "../components/AdvancedStockChart";
 import FNOBySector from "../components/FNOBySector";
 import CryptoSection from "../components/CryptoSection";
 import MarketNews from "../components/MarketNews";
@@ -1126,7 +1126,7 @@ function Dashboard() {
 
       {/* Stock Chart Modal */}
       {selectedStock && (
-        <StockChartModal 
+        <AdvancedStockChart 
           symbol={selectedStock} 
           onClose={() => setSelectedStock(null)} 
           darkMode={darkMode} 

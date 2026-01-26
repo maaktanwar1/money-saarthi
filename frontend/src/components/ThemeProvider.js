@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -14,49 +14,60 @@ export const useTheme = () => {
   return context;
 };
 
-// iOS 26 inspired themes
-const themes = {
-  dark: {
-    primary_color: '#0A84FF',
-    secondary_color: '#5E5CE6',
-    accent_color: '#30D158',
-    background_color: '#000000',
-    surface_color: '#1C1C1E',
-    surface_secondary: '#2C2C2E',
-    text_color: '#FFFFFF',
-    text_secondary: '#8E8E93',
-    card_background: '#1C1C1E',
-    border_color: 'rgba(255, 255, 255, 0.1)',
-    tab_color: '#2C2C2E',
-    tab_active_color: '#0A84FF',
-    positive_color: '#30D158',
-    negative_color: '#FF453A',
-    mode: 'dark'
-  },
-  light: {
-    primary_color: '#007AFF',
-    secondary_color: '#5856D6',
-    accent_color: '#34C759',
-    background_color: '#F2F2F7',
-    surface_color: '#FFFFFF',
-    surface_secondary: '#E5E5EA',
-    text_color: '#000000',
-    text_secondary: '#8E8E93',
-    card_background: '#FFFFFF',
-    border_color: 'rgba(0, 0, 0, 0.1)',
-    tab_color: '#E5E5EA',
-    tab_active_color: '#007AFF',
-    positive_color: '#34C759',
-    negative_color: '#FF3B30',
-    mode: 'light'
-  }
+// Dark theme (default)
+const darkTheme = {
+  primary_color: '#8b5cf6',
+  secondary_color: '#ec4899',
+  accent_color: '#10b981',
+  background_color: '#0f172a',
+  text_color: '#ffffff',
+  card_background: 'rgba(255, 255, 255, 0.08)',
+  tab_color: 'rgba(255, 255, 255, 0.1)',
+  tab_active_color: '#8b5cf6',
+  font_color: '#ffffff',
+  positive_color: '#22c55e',
+  negative_color: '#ef4444',
+  sidebar_bg: 'rgba(15, 15, 30, 0.98)',
+  border_color: 'rgba(255, 255, 255, 0.1)',
+  mode: 'dark'
 };
 
-const defaultTheme = themes.dark;
+// Light theme
+const lightTheme = {
+  primary_color: '#7c3aed',
+  secondary_color: '#db2777',
+  accent_color: '#059669',
+  background_color: '#f8fafc',
+  text_color: '#1e293b',
+  card_background: 'rgba(255, 255, 255, 0.9)',
+  tab_color: 'rgba(0, 0, 0, 0.05)',
+  tab_active_color: '#7c3aed',
+  font_color: '#334155',
+  positive_color: '#16a34a',
+  negative_color: '#dc2626',
+  sidebar_bg: 'rgba(255, 255, 255, 0.98)',
+  border_color: 'rgba(0, 0, 0, 0.1)',
+  mode: 'light'
+};
+
+const defaultTheme = darkTheme;
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(defaultTheme);
   const [loading, setLoading] = useState(true);
+  const [userMode, setUserMode] = useState(() => localStorage.getItem('themeMode') || 'auto'); // 'dark', 'light', 'auto'
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  // Listen for system theme changes
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e) => setSystemDark(e.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  // Determine effective mode
+  const effectiveMode = userMode === 'auto' ? (systemDark ? 'dark' : 'light') : userMode;
 
   useEffect(() => {
     // Check localStorage first for cached theme
@@ -73,6 +84,12 @@ export function ThemeProvider({ children }) {
     // Then fetch from server
     fetchTheme();
   }, []);
+
+  // Apply mode changes
+  useEffect(() => {
+    const baseTheme = effectiveMode === 'light' ? lightTheme : darkTheme;
+    setTheme(prev => ({ ...prev, ...baseTheme, mode: effectiveMode }));
+  }, [effectiveMode]);
 
   const fetchTheme = async () => {
     try {
@@ -106,38 +123,35 @@ export function ThemeProvider({ children }) {
     root.style.setProperty('--theme-secondary', theme.secondary_color);
     root.style.setProperty('--theme-accent', theme.accent_color);
     root.style.setProperty('--theme-background', theme.background_color);
-    root.style.setProperty('--theme-surface', theme.surface_color);
-    root.style.setProperty('--theme-surface-secondary', theme.surface_secondary);
     root.style.setProperty('--theme-text', theme.text_color);
-    root.style.setProperty('--theme-text-secondary', theme.text_secondary);
     root.style.setProperty('--theme-card-bg', theme.card_background);
-    root.style.setProperty('--theme-border', theme.border_color);
     root.style.setProperty('--theme-tab', theme.tab_color);
     root.style.setProperty('--theme-tab-active', theme.tab_active_color);
+    root.style.setProperty('--theme-font', theme.font_color);
     root.style.setProperty('--theme-positive', theme.positive_color);
     root.style.setProperty('--theme-negative', theme.negative_color);
     
-    // Set body background and class
+    // Set body background
     document.body.style.backgroundColor = theme.background_color;
-    document.body.classList.toggle('light-mode', theme.mode === 'light');
-    document.body.classList.toggle('dark-mode', theme.mode === 'dark');
   }, [theme]);
 
-  const toggleMode = () => {
-    const newMode = theme.mode === 'dark' ? 'light' : 'dark';
-    const newTheme = { ...themes[newMode] };
-    setTheme(newTheme);
-    localStorage.setItem('customTheme', JSON.stringify(newTheme));
-  };
+  // Set theme mode (dark/light/auto)
+  const setMode = useCallback((mode) => {
+    setUserMode(mode);
+    localStorage.setItem('themeMode', mode);
+  }, []);
 
   const value = {
     theme,
-    themes,
     updateTheme,
     resetTheme,
-    toggleMode,
     loading,
-    isDark: theme.mode === 'dark'
+    isDark: effectiveMode === 'dark',
+    mode: userMode,
+    effectiveMode,
+    setMode,
+    darkTheme,
+    lightTheme
   };
 
   return (

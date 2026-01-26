@@ -1,11 +1,13 @@
 [build]
-  base = "frontend"
   publish = "build"
   command = "npm run build"
 
 [build.environment]
   NODE_VERSION = "18"
   CI = "false"
+  REACT_APP_BACKEND_URL = "https://money-saarthi-api-517321998192.asia-south1.run.app"
+  REACT_APP_WS_URL = "wss://money-saarthi-api-517321998192.asia-south1.run.app"
+  REACT_APP_GOOGLE_CLIENT_ID = "517321998192-gu0hj5qc1chlau76fvkqrndslfvrh9ja.apps.googleusercontent.com"
 
 # Redirect all routes to index.html for React Router
 [[redirects]]
