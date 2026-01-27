@@ -83,7 +83,8 @@ export default function AdminPanel() {
     }
     
     fetchData();
-  }, [navigate, fetchData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleAction = async (action, userId, userName) => {
     const actionMessages = {

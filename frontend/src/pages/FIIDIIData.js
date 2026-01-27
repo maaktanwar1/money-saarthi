@@ -99,7 +99,7 @@ export default function FIIDIIData() {
   useEffect(() => {
     fetchData();
     fetchNSEFiiDii();
-  }, [timeframe, fetchData]);
+  }, [fetchData]);
 
   const formatCrores = (value) => {
     const absValue = Math.abs(value);

@@ -563,7 +563,8 @@ const AIStrategySuggestion = ({ symbol, onStrategySelect }) => {
 
   useEffect(() => {
     fetchAISuggestion();
-  }, [symbol, fetchAISuggestion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol]);
 
   const severityColors = {
     critical: 'bg-red-500/20 border-red-500 text-red-400',

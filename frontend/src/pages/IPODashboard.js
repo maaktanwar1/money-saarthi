@@ -144,7 +144,7 @@ export default function IPODashboard() {
 
   useEffect(() => {
     fetchData();
-  }, [activeTab, fetchData]);
+  }, [fetchData]);
 
   return (
     <PageLayout>

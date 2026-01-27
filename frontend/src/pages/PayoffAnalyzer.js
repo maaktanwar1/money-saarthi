@@ -196,7 +196,7 @@ export default function PayoffAnalyzer() {
       areaD,
       zeroY
     };
-  }, [payoffData, padding, chartWidth, chartHeight]);
+  }, [payoffData, padding]);
 
   // Copy strategy to clipboard
   const copyStrategy = () => {

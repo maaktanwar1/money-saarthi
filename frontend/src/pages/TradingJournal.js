@@ -91,10 +91,8 @@ export default function TradingJournal() {
   }, []);
 
   useEffect(() => {
-    if (trades.length > 0) {
-      calculateStats();
-    }
-  }, [trades, calculateStats]);
+    calculateStats();
+  }, [calculateStats]);
 
   const saveTrade = async () => {
     const trade = {
