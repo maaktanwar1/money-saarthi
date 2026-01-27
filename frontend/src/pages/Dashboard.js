@@ -75,6 +75,17 @@ function Dashboard() {
   useEffect(() => {
     const checkSubscription = async () => {
       try {
+        // First check localStorage for quick access check
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+          const parsedUser = JSON.parse(storedUser);
+          // Admins and users with free access always have access
+          if (parsedUser.is_admin || parsedUser.has_free_access || parsedUser.is_paid) {
+            setAccessDenied(false);
+            return;
+          }
+        }
+        
         const response = await axios.get(`${API}/user/subscription`, { withCredentials: true });
         setSubscriptionStatus(response.data);
         if (!response.data.has_access) {
@@ -82,9 +93,11 @@ function Dashboard() {
         }
       } catch (error) {
         console.error("Error checking subscription:", error);
+        // Only deny access for explicit 402 Payment Required
         if (error.response?.status === 402) {
           setAccessDenied(true);
         }
+        // 401 Unauthorized - user not logged in, redirect to login handled elsewhere
       }
     };
     checkSubscription();

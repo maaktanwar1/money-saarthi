@@ -7,7 +7,7 @@ import { Badge } from '../../components/ui/badge';
 import { Info, TrendingUp, TrendingDown, Activity, Target, BarChart2, RefreshCw, Search, Layers } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8001';
+const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
 export default function OptionChain() {
   const [symbol, setSymbol] = useState('NIFTY');

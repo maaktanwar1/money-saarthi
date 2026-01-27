@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import ProtectedRoute, { PremiumRoute } from './components/ProtectedRoute';
 import { ThemeProvider } from './components/ThemeProvider';
 import { WebSocketProvider } from './context/WebSocketContext';
+import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
 
 // Loading Component
@@ -58,6 +59,7 @@ const CryptoPage = lazy(() => import('./pages/CryptoPage'));
 const FNOStocks = lazy(() => import('./pages/FNOStocks'));
 const Courses = lazy(() => import('./pages/Courses'));
 const CourseDetail = lazy(() => import('./pages/CourseDetail'));
+const Strategies = lazy(() => import('./pages/Strategies'));
 const ToolsHub = lazy(() => import('./pages/ToolsHub'));
 const AdminPanel = lazy(() => import('./pages/AdminPanel'));
 
@@ -121,6 +123,7 @@ function AppRouter() {
         <Route path="/fno-stocks" element={<PremiumRoute featureName="F&O Stocks" isFree={true}><FNOStocks /></PremiumRoute>} />
         <Route path="/courses" element={<PremiumRoute featureName="Learn Trading"><Courses /></PremiumRoute>} />
         <Route path="/courses/:courseId" element={<PremiumRoute featureName="Course Details"><CourseDetail /></PremiumRoute>} />
+        <Route path="/strategies" element={<PremiumRoute featureName="Trading Strategies"><Strategies /></PremiumRoute>} />
         
         {/* All Tools */}
         <Route path="/tools" element={<PremiumRoute featureName="Tools Hub"><ToolsHub /></PremiumRoute>} />
@@ -140,13 +143,15 @@ function AppRouter() {
 
 function App() {
   return (
-    <ThemeProvider>
-      <WebSocketProvider autoConnect={true}>
-        <BrowserRouter>
-          <AppRouter />
-        </BrowserRouter>
-      </WebSocketProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <WebSocketProvider autoConnect={true}>
+          <BrowserRouter>
+            <AppRouter />
+          </BrowserRouter>
+        </WebSocketProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

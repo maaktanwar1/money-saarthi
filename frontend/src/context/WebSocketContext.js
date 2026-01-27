@@ -35,7 +35,20 @@ export function WebSocketProvider({ children, autoConnect = true }) {
 export function useWebSocketContext() {
   const context = useContext(WebSocketContext);
   if (!context) {
-    throw new Error('useWebSocketContext must be used within a WebSocketProvider');
+    // Return a safe default instead of throwing
+    console.warn('useWebSocketContext: WebSocketProvider not found, using fallback');
+    return {
+      status: 'disconnected',
+      prices: {},
+      subscribedSymbols: new Set(),
+      lastUpdate: null,
+      error: null,
+      isConnected: false,
+      subscribe: () => {},
+      unsubscribe: () => {},
+      connect: () => {},
+      disconnect: () => {}
+    };
   }
   return context;
 }

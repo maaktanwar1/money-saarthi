@@ -4,7 +4,7 @@ import { PieChart, RefreshCw, TrendingUp, TrendingDown, ChevronDown, ChevronUp, 
 import PageLayout from '../../components/PageLayout';
 import AdvancedStockChart from '../../components/AdvancedStockChart';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 // Sector icon mapping

@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Loader2, RefreshCcw, Calendar, Target, TrendingUp, TrendingDown, Clock, AlertTriangle } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
 function ExpiryDashboard() {
   const [data, setData] = useState(null);

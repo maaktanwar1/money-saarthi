@@ -358,6 +358,16 @@ export default function StockChartModal({ symbol, onClose, darkMode = true }) {
               {isInWatchlist ? <Star className="w-5 h-5 fill-current" /> : <StarOff className="w-5 h-5" />}
             </button>
             <button
+              onClick={() => window.open(`https://www.tradingview.com/chart/?symbol=NSE:${symbol.replace('.NS', '')}`, '_blank')}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                darkMode ? 'bg-blue-500/20 text-blue-400 hover:bg-blue-500/30' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+              }`}
+              title="Open in TradingView"
+            >
+              <ExternalLink className="w-4 h-4" />
+              TradingView
+            </button>
+            <button
               onClick={openAdvancedChart}
               className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                 darkMode ? 'bg-purple-500/20 text-purple-400 hover:bg-purple-500/30' : 'bg-purple-100 text-purple-700 hover:bg-purple-200'

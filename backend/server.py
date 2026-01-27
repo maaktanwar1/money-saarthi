@@ -1,5 +1,6 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, Header, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from starlette.websockets import WebSocketState
@@ -56,16 +57,72 @@ def convert_numpy_types(obj):
 # Google OAuth configuration
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# MongoDB connection with error handling and auto-reconnect
+mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+db_name = os.environ.get('DB_NAME', 'money_saarthi')
+client = None
+db = None
+
+def init_mongodb():
+    """Initialize MongoDB connection"""
+    global client, db
+    try:
+        client = AsyncIOMotorClient(
+            mongo_url, 
+            serverSelectionTimeoutMS=5000,
+            connectTimeoutMS=5000,
+            socketTimeoutMS=10000,
+            retryWrites=True,
+            retryReads=True
+        )
+        db = client[db_name]
+        logging.info(f"MongoDB configured: {mongo_url}/{db_name}")
+        return True
+    except Exception as e:
+        logging.error(f"MongoDB connection error: {e}")
+        client = None
+        db = None
+        return False
+
+# Initial connection
+init_mongodb()
+
+# Helper to check if database is available with auto-reconnect
+def require_db():
+    """Check if database is available, attempt reconnect if not"""
+    global db
+    if db is None:
+        if init_mongodb():
+            return db
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    return db
+
+async def safe_db_operation(operation, fallback=None):
+    """Execute a database operation safely with error handling"""
+    try:
+        if db is None:
+            init_mongodb()
+            if db is None:
+                return fallback
+        return await operation
+    except Exception as e:
+        logging.error(f"Database operation failed: {e}")
+        return fallback
 
 # Create the main app without a prefix
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+
+# Global exception handler to prevent crashes
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logging.error(f"Unhandled exception: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"error": "Internal server error", "detail": str(exc)}
+    )
 
 # Health check endpoint (root level)
 @app.get("/")
@@ -74,7 +131,8 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "money-saarthi-api"}
+    db_status = "connected" if db is not None else "disconnected"
+    return {"status": "healthy", "service": "money-saarthi-api", "version": "2.1.0", "database": db_status}
 
 @api_router.get("/health")
 async def api_health_check():
@@ -95,6 +153,7 @@ UPSTOX_ACCESS_TOKEN = os.environ.get('UPSTOX_ACCESS_TOKEN', '')
 UPSTOX_REDIRECT_URI = os.environ.get('UPSTOX_REDIRECT_URI', 'http://localhost:3000/callback/upstox')
 DHAN_CLIENT_ID = os.environ.get('DHAN_CLIENT_ID', '')
 DHAN_ACCESS_TOKEN = os.environ.get('DHAN_ACCESS_TOKEN', '')
+DHAN_API_KEY = os.environ.get('DHAN_API_KEY', '')  # API Key valid for 1 year
 
 # ==================== CACHING CONFIGURATION ====================
 # Cache for stock data (TTL: 60 seconds) - prevents rate limiting
@@ -618,6 +677,507 @@ class NSEIndia:
 
 # Initialize NSE API instance
 nse_api = NSEIndia()
+
+
+# ==================== DHAN API INTEGRATION ====================
+# Dhan provides real-time live market data with low latency
+# Docs: https://dhanhq.co/docs/v2/market-quote/
+
+# Dhan Security ID mapping for major indices and stocks
+DHAN_SECURITY_IDS = {
+    # Index Futures - NSE_FNO
+    'NIFTY': 13,
+    'BANKNIFTY': 25,
+    'FINNIFTY': 27,
+    # Index ETFs - NSE_EQ
+    'NIFTY50_ETF': 11536,  # NIFTYBEES
+    'BANKNIFTY_ETF': 11537,  # BANKBEES
+    # Major Stocks - NSE_EQ (Security IDs)
+    'RELIANCE': 2885,
+    'TCS': 11536,
+    'HDFCBANK': 1333,
+    'INFY': 1594,
+    'ICICIBANK': 4963,
+    'HINDUNILVR': 1394,
+    'SBIN': 3045,
+    'BHARTIARTL': 10604,
+    'ITC': 1660,
+    'KOTAKBANK': 1922,
+    'LT': 11483,
+    'AXISBANK': 5900,
+    'ASIANPAINT': 236,
+    'MARUTI': 10999,
+    'SUNPHARMA': 3351,
+    'TITAN': 3506,
+    'BAJFINANCE': 317,
+    'WIPRO': 3787,
+    'HCLTECH': 7229,
+    'ULTRACEMCO': 11532,
+    'TATASTEEL': 3499,
+    'POWERGRID': 14977,
+    'NTPC': 11630,
+    'ONGC': 2475,
+    'TATAMOTORS': 3456,
+    'JSWSTEEL': 11723,
+    'M&M': 2031,
+    'ADANIENT': 25,
+    'ADANIPORTS': 15083,
+    'COALINDIA': 20374,
+    'DRREDDY': 881,
+    'DIVISLAB': 10940,
+    'CIPLA': 694,
+    'GRASIM': 1232,
+    'APOLLOHOSP': 157,
+    'BPCL': 526,
+    'EICHERMOT': 910,
+    'HEROMOTOCO': 1348,
+    'BAJAJFINSV': 16675,
+    'BRITANNIA': 547,
+    'NESTLEIND': 17963,
+    'TECHM': 13538,
+    'HINDALCO': 1363,
+    'INDUSINDBK': 5258,
+    'SBILIFE': 21808,
+    'HDFCLIFE': 467,
+    'TATACONSUM': 3432,
+    'UPL': 11287,
+}
+
+class DhanAPI:
+    """Dhan API client for real-time market data"""
+    BASE_URL = "https://api.dhan.co/v2"
+    
+    # Exchange Segment Constants
+    NSE_EQ = "NSE_EQ"      # NSE Equity
+    NSE_FNO = "NSE_FNO"    # NSE F&O
+    BSE_EQ = "BSE_EQ"      # BSE Equity
+    BSE_FNO = "BSE_FNO"    # BSE F&O
+    MCX_COMM = "MCX_COMM"  # MCX Commodity
+    NSE_CURRENCY = "NSE_CURRENCY"
+    
+    @staticmethod
+    def get_headers():
+        """Get headers with authentication - JWT access token AND client-id required"""
+        # Dhan API requires BOTH access-token AND client-id headers for market data
+        token = DHAN_ACCESS_TOKEN or DHAN_API_KEY  # Use access token first
+        headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'access-token': token
+        }
+        # client-id header is REQUIRED for market data endpoints
+        if DHAN_CLIENT_ID:
+            headers['client-id'] = DHAN_CLIENT_ID
+        return headers
+    
+    @staticmethod
+    def is_configured():
+        """Check if Dhan API is configured - requires access token AND client ID"""
+        has_token = bool(DHAN_ACCESS_TOKEN) or bool(DHAN_API_KEY)
+        has_client_id = bool(DHAN_CLIENT_ID)
+        return has_token and has_client_id
+    
+    @staticmethod
+    async def get_ltp(instruments: Dict[str, List[int]]) -> Dict:
+        """
+        Get Last Traded Price for instruments
+        instruments: {"NSE_EQ": [11536, 2885], "NSE_FNO": [49081]}
+        """
+        if not DhanAPI.is_configured():
+            return {"error": "Dhan API not configured"}
+        
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.post(
+                    f"{DhanAPI.BASE_URL}/marketfeed/ltp",
+                    headers=DhanAPI.get_headers(),
+                    json=instruments
+                )
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logging.error(f"Dhan LTP error: {response.status_code} - {response.text}")
+                    return {"error": f"API error: {response.status_code}"}
+        except Exception as e:
+            logging.error(f"Dhan LTP exception: {e}")
+            return {"error": str(e)}
+    
+    @staticmethod
+    async def get_ohlc(instruments: Dict[str, List[int]]) -> Dict:
+        """
+        Get OHLC data for instruments
+        instruments: {"NSE_EQ": [11536, 2885], "NSE_FNO": [49081]}
+        """
+        if not DhanAPI.is_configured():
+            return {"error": "Dhan API not configured"}
+        
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.post(
+                    f"{DhanAPI.BASE_URL}/marketfeed/ohlc",
+                    headers=DhanAPI.get_headers(),
+                    json=instruments
+                )
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logging.error(f"Dhan OHLC error: {response.status_code} - {response.text}")
+                    return {"error": f"API error: {response.status_code}"}
+        except Exception as e:
+            logging.error(f"Dhan OHLC exception: {e}")
+            return {"error": str(e)}
+    
+    @staticmethod
+    async def get_quote(instruments: Dict[str, List[int]]) -> Dict:
+        """
+        Get full market depth quote for instruments
+        instruments: {"NSE_EQ": [11536], "NSE_FNO": [49081]}
+        """
+        if not DhanAPI.is_configured():
+            return {"error": "Dhan API not configured"}
+        
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.post(
+                    f"{DhanAPI.BASE_URL}/marketfeed/quote",
+                    headers=DhanAPI.get_headers(),
+                    json=instruments
+                )
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logging.error(f"Dhan Quote error: {response.status_code} - {response.text}")
+                    return {"error": f"API error: {response.status_code}"}
+        except Exception as e:
+            logging.error(f"Dhan Quote exception: {e}")
+            return {"error": str(e)}
+    
+    @staticmethod
+    async def get_index_quotes() -> Dict:
+        """Get live quotes for major indices (NIFTY, BANKNIFTY, etc.)"""
+        # For indices, we use ETFs or index futures as proxy
+        instruments = {
+            "NSE_EQ": [
+                DHAN_SECURITY_IDS.get('NIFTY50_ETF', 11536),  # NIFTYBEES
+            ]
+        }
+        return await DhanAPI.get_ohlc(instruments)
+    
+    @staticmethod
+    async def get_stock_quotes(symbols: List[str]) -> Dict:
+        """Get live quotes for multiple stocks"""
+        security_ids = []
+        for symbol in symbols:
+            if symbol.upper() in DHAN_SECURITY_IDS:
+                security_ids.append(DHAN_SECURITY_IDS[symbol.upper()])
+        
+        if not security_ids:
+            return {"error": "No valid symbols found"}
+        
+        instruments = {"NSE_EQ": security_ids}
+        return await DhanAPI.get_ohlc(instruments)
+
+    @staticmethod
+    async def get_historical_data(security_id: str, exchange_segment: str = "NSE_EQ", 
+                                   instrument: str = "EQUITY", from_date: str = None, 
+                                   to_date: str = None) -> Dict:
+        """
+        Get daily historical OHLC data for a security
+        security_id: Dhan security ID
+        exchange_segment: NSE_EQ, NSE_FNO, BSE_EQ, etc.
+        instrument: EQUITY, FUTIDX, OPTIDX, FUTSTK, OPTSTK
+        from_date: Start date (YYYY-MM-DD)
+        to_date: End date (YYYY-MM-DD)
+        """
+        if not DhanAPI.is_configured():
+            return {"error": "Dhan API not configured"}
+        
+        # Default to last 1 year if dates not provided
+        if not to_date:
+            to_date = datetime.now().strftime("%Y-%m-%d")
+        if not from_date:
+            from_date = (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
+        
+        payload = {
+            "securityId": str(security_id),
+            "exchangeSegment": exchange_segment,
+            "instrument": instrument,
+            "expiryCode": 0,
+            "oi": False,
+            "fromDate": from_date,
+            "toDate": to_date
+        }
+        
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post(
+                    f"{DhanAPI.BASE_URL}/charts/historical",
+                    headers=DhanAPI.get_headers(),
+                    json=payload
+                )
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logging.error(f"Dhan Historical error: {response.status_code} - {response.text}")
+                    return {"error": f"API error: {response.status_code}"}
+        except Exception as e:
+            logging.error(f"Dhan Historical exception: {e}")
+            return {"error": str(e)}
+
+    @staticmethod
+    async def get_intraday_data(security_id: str, exchange_segment: str = "NSE_EQ",
+                                 instrument: str = "EQUITY", interval: int = 5,
+                                 from_date: str = None, to_date: str = None) -> Dict:
+        """
+        Get intraday OHLC data for a security
+        security_id: Dhan security ID
+        exchange_segment: NSE_EQ, NSE_FNO, BSE_EQ, etc.
+        instrument: EQUITY, FUTIDX, OPTIDX, FUTSTK, OPTSTK
+        interval: 1, 5, 15, 25, 60 (minutes)
+        from_date: Start datetime (YYYY-MM-DD HH:MM:SS)
+        to_date: End datetime (YYYY-MM-DD HH:MM:SS)
+        """
+        if not DhanAPI.is_configured():
+            return {"error": "Dhan API not configured"}
+        
+        # Default to last 5 days if dates not provided
+        if not to_date:
+            to_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if not from_date:
+            from_date = (datetime.now() - timedelta(days=5)).strftime("%Y-%m-%d 09:15:00")
+        
+        payload = {
+            "securityId": str(security_id),
+            "exchangeSegment": exchange_segment,
+            "instrument": instrument,
+            "interval": str(interval),
+            "oi": False,
+            "fromDate": from_date,
+            "toDate": to_date
+        }
+        
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.post(
+                    f"{DhanAPI.BASE_URL}/charts/intraday",
+                    headers=DhanAPI.get_headers(),
+                    json=payload
+                )
+                if response.status_code == 200:
+                    return response.json()
+                else:
+                    logging.error(f"Dhan Intraday error: {response.status_code} - {response.text}")
+                    return {"error": f"API error: {response.status_code}"}
+        except Exception as e:
+            logging.error(f"Dhan Intraday exception: {e}")
+            return {"error": str(e)}
+
+
+# ==================== CHART DATA ENDPOINTS ====================
+
+@api_router.get("/charts/historical/{symbol}")
+async def get_chart_historical(symbol: str, days: int = 365):
+    """Get daily historical chart data for a symbol"""
+    try:
+        # Try Dhan API first
+        if DhanAPI.is_configured():
+            # Get security ID for the symbol
+            security_id = DHAN_SECURITY_IDS.get(symbol.upper().replace(".NS", ""))
+            if security_id:
+                from_date = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+                to_date = datetime.now().strftime("%Y-%m-%d")
+                
+                data = await DhanAPI.get_historical_data(
+                    security_id=security_id,
+                    from_date=from_date,
+                    to_date=to_date
+                )
+                
+                if "error" not in data and data.get("open"):
+                    # Convert Dhan format to chart format
+                    candles = []
+                    for i in range(len(data.get("timestamp", []))):
+                        candles.append({
+                            "time": data["timestamp"][i],
+                            "open": data["open"][i],
+                            "high": data["high"][i],
+                            "low": data["low"][i],
+                            "close": data["close"][i],
+                            "volume": data.get("volume", [0] * len(data["timestamp"]))[i]
+                        })
+                    return {
+                        "source": "dhan",
+                        "symbol": symbol,
+                        "candles": candles
+                    }
+        
+        # Fallback to Yahoo Finance
+        import yfinance as yf
+        ticker_symbol = symbol if ".NS" in symbol else f"{symbol}.NS"
+        ticker = yf.Ticker(ticker_symbol)
+        hist = ticker.history(period=f"{days}d")
+        
+        if hist.empty:
+            return {"error": "No data available", "symbol": symbol}
+        
+        candles = []
+        for index, row in hist.iterrows():
+            candles.append({
+                "time": int(index.timestamp()),
+                "open": round(row["Open"], 2),
+                "high": round(row["High"], 2),
+                "low": round(row["Low"], 2),
+                "close": round(row["Close"], 2),
+                "volume": int(row["Volume"])
+            })
+        
+        return {
+            "source": "yahoo",
+            "symbol": symbol,
+            "candles": candles
+        }
+        
+    except Exception as e:
+        logging.error(f"Chart historical error: {e}")
+        return {"error": str(e), "symbol": symbol}
+
+
+@api_router.get("/charts/intraday/{symbol}")
+async def get_chart_intraday(symbol: str, interval: int = 5, days: int = 5):
+    """Get intraday chart data for a symbol (1, 5, 15, 25, 60 min candles)"""
+    try:
+        # Try Dhan API first
+        if DhanAPI.is_configured():
+            security_id = DHAN_SECURITY_IDS.get(symbol.upper().replace(".NS", ""))
+            if security_id:
+                from_date = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d 09:15:00")
+                to_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                
+                data = await DhanAPI.get_intraday_data(
+                    security_id=security_id,
+                    interval=interval,
+                    from_date=from_date,
+                    to_date=to_date
+                )
+                
+                if "error" not in data and data.get("open"):
+                    candles = []
+                    for i in range(len(data.get("timestamp", []))):
+                        candles.append({
+                            "time": data["timestamp"][i],
+                            "open": data["open"][i],
+                            "high": data["high"][i],
+                            "low": data["low"][i],
+                            "close": data["close"][i],
+                            "volume": data.get("volume", [0] * len(data["timestamp"]))[i]
+                        })
+                    return {
+                        "source": "dhan",
+                        "symbol": symbol,
+                        "interval": interval,
+                        "candles": candles
+                    }
+        
+        # Fallback to Yahoo Finance
+        import yfinance as yf
+        ticker_symbol = symbol if ".NS" in symbol else f"{symbol}.NS"
+        ticker = yf.Ticker(ticker_symbol)
+        
+        # Yahoo interval mapping
+        yf_interval = f"{interval}m" if interval <= 60 else "1h"
+        hist = ticker.history(period=f"{days}d", interval=yf_interval)
+        
+        if hist.empty:
+            return {"error": "No data available", "symbol": symbol}
+        
+        candles = []
+        for index, row in hist.iterrows():
+            candles.append({
+                "time": int(index.timestamp()),
+                "open": round(row["Open"], 2),
+                "high": round(row["High"], 2),
+                "low": round(row["Low"], 2),
+                "close": round(row["Close"], 2),
+                "volume": int(row["Volume"])
+            })
+        
+        return {
+            "source": "yahoo",
+            "symbol": symbol,
+            "interval": interval,
+            "candles": candles
+        }
+        
+    except Exception as e:
+        logging.error(f"Chart intraday error: {e}")
+        return {"error": str(e), "symbol": symbol}
+
+
+# API endpoint to get live data via Dhan
+@api_router.get("/market/live")
+async def get_live_market_data():
+    """Get live market data from Dhan API"""
+    if not DhanAPI.is_configured():
+        # Fallback to NSE India
+        try:
+            indices = await NSEIndia.get_all_indices()
+            nifty = next((i for i in indices if i.get('index') == 'NIFTY 50'), None)
+            banknifty = next((i for i in indices if i.get('index') == 'NIFTY BANK'), None)
+            sensex = next((i for i in indices if i.get('index') == 'SENSEX'), None)
+            
+            return {
+                "source": "nse_india",
+                "nifty": {
+                    "value": nifty.get('last', 0) if nifty else 0,
+                    "change": nifty.get('variation', 0) if nifty else 0,
+                    "percent": nifty.get('percentChange', 0) if nifty else 0,
+                } if nifty else None,
+                "banknifty": {
+                    "value": banknifty.get('last', 0) if banknifty else 0,
+                    "change": banknifty.get('variation', 0) if banknifty else 0,
+                    "percent": banknifty.get('percentChange', 0) if banknifty else 0,
+                } if banknifty else None,
+                "sensex": {
+                    "value": sensex.get('last', 0) if sensex else 0,
+                    "change": sensex.get('variation', 0) if sensex else 0,
+                    "percent": sensex.get('percentChange', 0) if sensex else 0,
+                } if sensex else None,
+            }
+        except Exception as e:
+            logging.error(f"NSE fallback error: {e}")
+            return {"error": str(e), "source": "error"}
+    
+    # Use Dhan API for live data
+    try:
+        data = await DhanAPI.get_index_quotes()
+        return {
+            "source": "dhan",
+            "data": data
+        }
+    except Exception as e:
+        return {"error": str(e), "source": "dhan_error"}
+
+
+@api_router.post("/market/quotes")
+async def get_stock_quotes(symbols: List[str]):
+    """Get live quotes for specified stock symbols"""
+    if DhanAPI.is_configured():
+        return await DhanAPI.get_stock_quotes(symbols)
+    else:
+        # Fallback to yfinance
+        results = {}
+        for symbol in symbols[:10]:  # Limit to 10
+            try:
+                ticker = yf.Ticker(f"{symbol}.NS")
+                info = ticker.fast_info
+                results[symbol] = {
+                    "ltp": info.last_price,
+                    "change": info.last_price - info.previous_close if info.previous_close else 0,
+                    "percent": ((info.last_price - info.previous_close) / info.previous_close * 100) if info.previous_close else 0
+                }
+            except:
+                results[symbol] = {"error": "Failed to fetch"}
+        return {"source": "yfinance", "data": results}
 
 # NSE F&O stocks list with sector mapping (OFFICIAL NSE F&O List - 208 stocks as of Jan 2026)
 FNO_STOCKS_BY_SECTOR = {
@@ -1167,7 +1727,51 @@ def fetch_stock_data_sync(symbol: str) -> Optional[Dict]:
         return None
 
 async def fetch_stock_data(symbol: str) -> Optional[Dict]:
-    """Async wrapper for stock data fetching"""
+    """Async function to fetch stock data - tries Dhan first, then Yahoo Finance"""
+    # Check cache first
+    if symbol in STOCK_CACHE:
+        return STOCK_CACHE[symbol]
+    
+    clean_symbol = symbol.replace(".NS", "").replace(".BO", "").upper()
+    
+    # Try Dhan API first for real-time data
+    if DhanAPI.is_configured():
+        security_id = DHAN_SECURITY_IDS.get(clean_symbol)
+        if security_id:
+            try:
+                # Get quote data from Dhan
+                quote_data = await DhanAPI.get_quote({DhanAPI.NSE_EQ: [security_id]})
+                if quote_data and "error" not in quote_data and "data" in quote_data:
+                    for sec_id, data in quote_data.get("data", {}).items():
+                        if str(sec_id) == str(security_id):
+                            ltp = data.get("LTP", 0)
+                            prev_close = data.get("CLOSE", ltp)
+                            change_pct = ((ltp - prev_close) / prev_close * 100) if prev_close else 0
+                            
+                            result = {
+                                "symbol": clean_symbol,
+                                "name": clean_symbol,
+                                "price": float(ltp),
+                                "change": float(ltp - prev_close),
+                                "change_pct": float(change_pct),
+                                "volume": int(data.get("VOLUME", 0)),
+                                "avg_volume": int(data.get("AVG_VOLUME", data.get("VOLUME", 0))),
+                                "volume_ratio": 1.0,
+                                "ema_50": float(ltp),
+                                "ema_200": float(ltp),
+                                "prev_close": float(prev_close),
+                                "oi_change": 0,
+                                "high": float(data.get("HIGH", ltp)),
+                                "low": float(data.get("LOW", ltp)),
+                                "open": float(data.get("OPEN", ltp)),
+                                "source": "dhan"
+                            }
+                            STOCK_CACHE[symbol] = result
+                            return result
+            except Exception as dhan_err:
+                logging.warning(f"Dhan fetch failed for {symbol}: {dhan_err}")
+    
+    # Fallback to Yahoo Finance (run sync function in executor)
     loop = asyncio.get_event_loop()
     return await loop.run_in_executor(executor, fetch_stock_data_sync, symbol)
 
@@ -1265,20 +1869,34 @@ async def google_auth(request: Request, response: Response):
         
         if existing_user:
             user_id = existing_user["user_id"]
-            user_data = existing_user
+            user_data = existing_user.copy()  # Copy to avoid modifying DB result
+            
+            # Ensure all required fields have defaults
+            user_data.setdefault('is_admin', False)
+            user_data.setdefault('is_blocked', False)
+            user_data.setdefault('has_free_access', False)
+            user_data.setdefault('is_paid', False)
+            user_data.setdefault('has_full_package', False)
             
             # If blocked, deny access
-            if existing_user.get("is_blocked", False):
+            if user_data.get("is_blocked", False):
                 raise HTTPException(status_code=403, detail="Your account has been blocked. Contact admin.")
             
-            # Update admin status if super admin
-            if is_super_admin and not existing_user.get("is_admin"):
+            # Update admin status if super admin - grant full access
+            if is_super_admin:
                 await db.users.update_one(
                     {"user_id": user_id},
-                    {"$set": {"is_admin": True, "has_free_access": True}}
+                    {"$set": {
+                        "is_admin": True,
+                        "has_free_access": True,
+                        "is_paid": True,
+                        "has_full_package": True
+                    }}
                 )
                 user_data["is_admin"] = True
                 user_data["has_free_access"] = True
+                user_data["is_paid"] = True
+                user_data["has_full_package"] = True
         else:
             # New user - basic access only (no free trial)
             user_id = f"user_{uuid.uuid4().hex[:12]}"
@@ -1346,7 +1964,7 @@ class EmailLogin(BaseModel):
     password: str
 
 @api_router.post("/auth/register")
-async def register_with_email(data: EmailRegister, response: Response):
+async def register_with_email(data: EmailRegister, request: Request, response: Response):
     """Register a new user with email and password"""
     try:
         import bcrypt
@@ -1372,8 +1990,12 @@ async def register_with_email(data: EmailRegister, response: Response):
             "years_trading": None,
             "preferred_style": None,
             "created_at": datetime.now(timezone.utc).isoformat(),
+            "is_admin": False,  # Default not admin
+            "is_blocked": False,  # Default not blocked
             "has_free_access": False,  # No free trial - basic tools only
             "is_paid": False,
+            "has_full_package": False,
+            "subscription_type": None,
             "subscription_end": None,
             "subscription": {
                 "plan": "free",
@@ -1393,20 +2015,23 @@ async def register_with_email(data: EmailRegister, response: Response):
             "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
         })
         
+        # Detect if running on localhost
+        is_localhost = "localhost" in str(request.base_url) or "127.0.0.1" in str(request.base_url)
+        
         # Set cookie
         response.set_cookie(
             key="session_token",
             value=session_token,
             httponly=True,
-            secure=True,
-            samesite="none",
+            secure=not is_localhost,  # False for localhost, True for production
+            samesite="lax" if is_localhost else "none",
             max_age=30*24*60*60,
             path="/"
         )
         
         # Return user (without password)
         user_response = {k: v for k, v in user_data.items() if k != 'password_hash' and k != '_id'}
-        return {"user": user_response, "needs_profile": True}
+        return {"user": user_response, "session_id": session_token, "needs_profile": True}
         
     except HTTPException:
         raise
@@ -1415,7 +2040,7 @@ async def register_with_email(data: EmailRegister, response: Response):
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.post("/auth/login")
-async def login_with_email(data: EmailLogin, response: Response):
+async def login_with_email(data: EmailLogin, request: Request, response: Response):
     """Login user with email and password"""
     try:
         import bcrypt
@@ -1442,21 +2067,49 @@ async def login_with_email(data: EmailLogin, response: Response):
             "expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
         })
         
+        # Detect if running on localhost
+        is_localhost = "localhost" in str(request.base_url) or "127.0.0.1" in str(request.base_url)
+        
         # Set cookie
         response.set_cookie(
             key="session_token",
             value=session_token,
             httponly=True,
-            secure=True,
-            samesite="none",
+            secure=not is_localhost,  # False for localhost, True for production
+            samesite="lax" if is_localhost else "none",
             max_age=30*24*60*60,
             path="/"
         )
         
-        # Return user (without password)
+        # Return user (without password) - ensure all required fields are present
         user_response = {k: v for k, v in user.items() if k != 'password_hash' and k != '_id'}
+        # Ensure all required access fields have defaults
+        user_response.setdefault('is_admin', False)
+        user_response.setdefault('is_blocked', False)
+        user_response.setdefault('has_free_access', False)
+        user_response.setdefault('is_paid', False)
+        user_response.setdefault('has_full_package', False)
+        
+        # Grant full access to super admin
+        if user.get("email", "").lower() == SUPER_ADMIN_EMAIL.lower():
+            user_response["is_admin"] = True
+            user_response["has_free_access"] = True
+            user_response["is_paid"] = True
+            user_response["has_full_package"] = True
+            # Also update database to persist
+            await db.users.update_one(
+                {"user_id": user["user_id"]},
+                {"$set": {
+                    "is_admin": True,
+                    "has_free_access": True,
+                    "is_paid": True,
+                    "has_full_package": True
+                }}
+            )
+        
         return {
             "user": user_response,
+            "session_id": session_token,
             "needs_profile": not user.get("phone")
         }
         
@@ -1477,7 +2130,24 @@ async def process_session(request: Request, response: Response):
 
 @api_router.get("/auth/me")
 async def get_current_user_info(current_user: User = Depends(get_current_user)):
-    return current_user
+    # Ensure super admin has all access flags
+    user_dict = current_user.model_dump()
+    if current_user.email == SUPER_ADMIN_EMAIL:
+        user_dict["is_admin"] = True
+        user_dict["has_free_access"] = True
+        user_dict["is_paid"] = True
+        user_dict["has_full_package"] = True
+        # Also update the database to persist this
+        await db.users.update_one(
+            {"user_id": current_user.user_id},
+            {"$set": {
+                "is_admin": True,
+                "has_free_access": True,
+                "is_paid": True,
+                "has_full_package": True
+            }}
+        )
+    return user_dict
 
 @api_router.put("/auth/profile")
 async def update_user_profile(
@@ -3986,29 +4656,48 @@ async def root():
 
 @api_router.get("/market-stats")
 async def get_market_stats():
-    """Fetch live market stats for NIFTY, BANKNIFTY, VIX"""
+    """Fetch live market stats for NIFTY, BANKNIFTY, VIX from NSE India"""
     try:
-        nifty_data, banknifty_data, vix_data = await asyncio.gather(
-            fetch_index_data(INDICES["NIFTY"]),
-            fetch_index_data(INDICES["BANKNIFTY"]),
-            fetch_index_data(INDICES["INDIA_VIX"])
-        )
+        # Try NSE India first for accurate real-time data
+        indices = await NSEIndia.get_all_indices()
+        
+        nifty = None
+        banknifty = None
+        vix = None
+        
+        for idx in indices:
+            idx_name = idx.get("index", "")
+            if idx_name == "NIFTY 50":
+                nifty = idx
+            elif idx_name == "NIFTY BANK":
+                banknifty = idx
+            elif idx_name == "INDIA VIX":
+                vix = idx
+        
+        # Extract values with fallbacks
+        nifty_price = float(nifty.get("last", 0) or 0) if nifty else 0
+        nifty_change = float(nifty.get("percentChange", 0) or 0) if nifty else 0
+        
+        banknifty_price = float(banknifty.get("last", 0) or 0) if banknifty else 0
+        banknifty_change = float(banknifty.get("percentChange", 0) or 0) if banknifty else 0
+        
+        vix_value = float(vix.get("last", 0) or 0) if vix else 0
         
         pcr_value = 0.92
         pcr_signal = "Bearish" if pcr_value < 1 else "Bullish"
         
         stats = {
             "nifty": {
-                "price": nifty_data["price"],
-                "change": f"{'+' if nifty_data['change'] >= 0 else ''}{nifty_data['change']}%"
+                "price": round(nifty_price, 2),
+                "change": f"{'+' if nifty_change >= 0 else ''}{round(nifty_change, 2)}%"
             },
             "banknifty": {
-                "price": banknifty_data["price"],
-                "change": f"{'+' if banknifty_data['change'] >= 0 else ''}{banknifty_data['change']}%"
+                "price": round(banknifty_price, 2),
+                "change": f"{'+' if banknifty_change >= 0 else ''}{round(banknifty_change, 2)}%"
             },
             "vix": {
-                "value": vix_data["price"],
-                "signal": "Low" if vix_data["price"] < 15 else "High"
+                "value": round(vix_value, 2),
+                "signal": "Low" if vix_value < 15 else "High"
             },
             "pcr": {
                 "value": pcr_value,
@@ -4030,9 +4719,17 @@ async def get_market_stats():
 
 @api_router.get("/ticker-data")
 async def get_ticker_data():
-    """Get all indices data for running ticker - tries NSE first, falls back to Yahoo Finance"""
+    """Get all indices data for running ticker - tries Dhan, NSE, then Yahoo Finance"""
     try:
-        # Try NSE first for more accurate real-time data
+        # Try Dhan API first for real-time data
+        if DhanAPI.is_configured():
+            try:
+                # For now, Dhan doesn't have direct index data, so we fall through
+                pass
+            except Exception as dhan_error:
+                logging.warning(f"Dhan ticker fetch failed: {dhan_error}")
+        
+        # Try NSE for accurate real-time data
         try:
             nse_indices = await NSEIndia.get_all_indices()
             if nse_indices:
@@ -4043,6 +4740,8 @@ async def get_ticker_data():
                     "INDIA VIX": "INDIA_VIX",
                     "NIFTY IT": "NIFTY_IT",
                     "NIFTY PHARMA": "NIFTY_PHARMA",
+                    "NIFTY FIN SERVICE": "FINNIFTY",
+                    "NIFTY MIDCAP 50": "MIDCAP",
                 }
                 
                 ticker_data = []
@@ -4060,6 +4759,20 @@ async def get_ticker_data():
                             "is_positive": bool(change_val >= 0)
                         })
                         indices_found.add(display_name)
+                
+                # Also fetch SENSEX from Yahoo Finance (BSE index not in NSE data)
+                try:
+                    sensex_data = await fetch_index_data("^BSESN")
+                    if sensex_data and sensex_data.get("price"):
+                        change_val = float(sensex_data["change"]) if sensex_data["change"] else 0.0
+                        ticker_data.append({
+                            "symbol": "SENSEX",
+                            "price": float(sensex_data["price"]),
+                            "change": change_val,
+                            "is_positive": bool(change_val >= 0)
+                        })
+                except Exception as sensex_err:
+                    logging.warning(f"Failed to fetch SENSEX: {sensex_err}")
                 
                 if len(indices_found) >= 3:
                     return ticker_data
@@ -6966,12 +7679,68 @@ async def get_stock_signals(symbol: str):
 
 @api_router.get("/chart-data/{symbol}")
 async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
-    """Get OHLCV chart data for a symbol using yfinance"""
+    """Get OHLCV chart data for a symbol - Dhan API first, then Yahoo Finance fallback"""
     try:
-        # Clean symbol - ensure .NS suffix for NSE stocks
-        clean_symbol = symbol.upper()
-        if not clean_symbol.endswith('.NS') and not clean_symbol.endswith('.BO'):
-            clean_symbol = f"{clean_symbol}.NS"
+        # Clean symbol
+        clean_symbol = symbol.upper().replace('.NS', '').replace('.BO', '')
+        
+        # Try Dhan API first for better data quality
+        if DhanAPI.is_configured():
+            security_id = DHAN_SECURITY_IDS.get(clean_symbol)
+            if security_id:
+                # Determine if intraday or daily
+                intraday_intervals = ['1m', '5m', '15m', '25m', '1h', '60m']
+                
+                if interval in intraday_intervals:
+                    # Map to Dhan interval (1, 5, 15, 25, 60)
+                    interval_map = {'1m': 1, '5m': 5, '15m': 15, '25m': 25, '1h': 60, '60m': 60}
+                    dhan_interval = interval_map.get(interval, 5)
+                    days = 5 if dhan_interval <= 5 else 30
+                    
+                    from_date = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d 09:15:00")
+                    to_date = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                    
+                    data = await DhanAPI.get_intraday_data(
+                        security_id=str(security_id),
+                        interval=dhan_interval,
+                        from_date=from_date,
+                        to_date=to_date
+                    )
+                else:
+                    # Daily data
+                    days_map = {'1d': 365, '1wk': 365*3, '1mo': 365*10}
+                    days = days_map.get(interval, 365)
+                    from_date = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+                    to_date = datetime.now().strftime("%Y-%m-%d")
+                    
+                    data = await DhanAPI.get_historical_data(
+                        security_id=str(security_id),
+                        from_date=from_date,
+                        to_date=to_date
+                    )
+                
+                # Convert Dhan format to chart format
+                if "error" not in data and data.get("open"):
+                    candles = []
+                    for i in range(len(data.get("timestamp", []))):
+                        candles.append({
+                            "timestamp": datetime.fromtimestamp(data["timestamp"][i]).isoformat() if data["timestamp"][i] else "",
+                            "open": round(data["open"][i], 2),
+                            "high": round(data["high"][i], 2),
+                            "low": round(data["low"][i], 2),
+                            "close": round(data["close"][i], 2),
+                            "volume": data.get("volume", [0] * len(data["timestamp"]))[i]
+                        })
+                    return {
+                        "symbol": f"{clean_symbol}.NS",
+                        "interval": interval,
+                        "source": "dhan",
+                        "candles": candles,
+                        "count": len(candles)
+                    }
+        
+        # Fallback to Yahoo Finance
+        yf_symbol = f"{clean_symbol}.NS"
         
         # Map interval to yfinance period/interval
         interval_map = {
@@ -6981,32 +7750,27 @@ async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
             '30m': ('1mo', '30m'),
             '1h': ('3mo', '1h'),
             '60m': ('3mo', '1h'),
-            '4h': ('6mo', '1h'),  # yfinance doesn't support 4h, approximate with 1h
+            '4h': ('6mo', '1h'),
             '1d': ('1y', '1d'),
             '1wk': ('5y', '1wk'),
             '1mo': ('10y', '1mo'),
         }
         
         period, yf_interval = interval_map.get(interval, ('1y', '1d'))
-        
-        # Override range if provided
         if range:
             period = range
         
-        # Fetch data using yfinance
         def fetch_yf_data():
-            ticker = yf.Ticker(clean_symbol)
+            ticker = yf.Ticker(yf_symbol)
             hist = ticker.history(period=period, interval=yf_interval)
             return hist
         
-        # Run in thread pool to avoid blocking
         loop = asyncio.get_event_loop()
         hist = await loop.run_in_executor(executor, fetch_yf_data)
         
         if hist.empty:
-            return {"symbol": clean_symbol, "candles": [], "error": "No data available"}
+            return {"symbol": yf_symbol, "candles": [], "error": "No data available"}
         
-        # Convert to list of candle objects
         candles = []
         for idx, row in hist.iterrows():
             candles.append({
@@ -7019,8 +7783,9 @@ async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
             })
         
         return {
-            "symbol": clean_symbol,
+            "symbol": yf_symbol,
             "interval": interval,
+            "source": "yahoo",
             "period": period,
             "candles": candles,
             "count": len(candles)
@@ -8886,9 +9651,39 @@ async def get_fii_dii_data(timeframe: str = "week"):
             return FII_DII_CACHE[cache_key]
         
         # Try to fetch from NSE
-        nse_data = await NSEIndia.get_fii_dii_data()
+        nse_response = await NSEIndia.get_fii_dii_data()
         
-        if nse_data and isinstance(nse_data, list) and len(nse_data) > 0:
+        # NSE returns a list directly: [{category: "DII", buyValue, sellValue, netValue}, {category: "FII/FPI", ...}]
+        if nse_response and isinstance(nse_response, list) and len(nse_response) >= 1:
+            # Parse FII and DII data from array
+            fii_entry = next((d for d in nse_response if 'FII' in d.get('category', '')), None)
+            dii_entry = next((d for d in nse_response if 'DII' in d.get('category', '')), None)
+            
+            if fii_entry or dii_entry:
+                def parse_value(entry, key):
+                    if not entry:
+                        return 0.0
+                    val = entry.get(key, "0")
+                    if isinstance(val, str):
+                        return float(val.replace(",", ""))
+                    return float(val) if val else 0.0
+                
+                formatted_data = [{
+                    "date": (fii_entry or dii_entry).get("date", ""),
+                    "fii_buy": parse_value(fii_entry, "buyValue"),
+                    "fii_sell": parse_value(fii_entry, "sellValue"),
+                    "fii_net": parse_value(fii_entry, "netValue"),
+                    "dii_buy": parse_value(dii_entry, "buyValue"),
+                    "dii_sell": parse_value(dii_entry, "sellValue"),
+                    "dii_net": parse_value(dii_entry, "netValue"),
+                    "source": "NSE"
+                }]
+                FII_DII_CACHE[cache_key] = formatted_data
+                return formatted_data
+        
+        # Legacy format handling
+        nse_data = nse_response if isinstance(nse_response, list) else []
+        if nse_data and len(nse_data) > 0:
             # NSE returns array of data
             formatted_data = []
             for entry in nse_data:
@@ -12452,22 +13247,67 @@ async def websocket_status():
 # Store for alert broadcaster task
 alert_broadcaster_task = None
 
-@app.on_event("startup")
-async def startup_event():
-    """Initialize services on startup"""
+# Lifespan context manager (replaces deprecated on_event)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage startup and shutdown lifecycle events"""
     global alert_broadcaster_task
+    # Startup
     logging.info("Starting Money Saarthi server...")
-    # Start the price broadcast loop
-    ws_manager.broadcast_task = asyncio.create_task(price_broadcast_loop())
-    logging.info("Price broadcast loop started")
-    # Start the alert broadcaster
-    alert_broadcaster_task = asyncio.create_task(alert_broadcaster())
-    logging.info("Alert broadcaster started")
+    try:
+        # Test MongoDB connection
+        if db is not None:
+            await db.command('ping')
+            logging.info("MongoDB connection verified")
+    except Exception as e:
+        logging.warning(f"MongoDB not available (will retry on requests): {e}")
+    
+    # Start the price broadcast loop with error handling
+    try:
+        ws_manager.broadcast_task = asyncio.create_task(price_broadcast_loop())
+        logging.info("Price broadcast loop started")
+    except Exception as e:
+        logging.error(f"Failed to start price broadcast: {e}")
+    
+    # Start the alert broadcaster with error handling
+    try:
+        alert_broadcaster_task = asyncio.create_task(alert_broadcaster())
+        logging.info("Alert broadcaster started")
+    except Exception as e:
+        logging.error(f"Failed to start alert broadcaster: {e}")
+    
+    yield  # Server is running
+    
+    # Shutdown
+    ws_manager.is_running = False
+    if ws_manager.broadcast_task:
+        ws_manager.broadcast_task.cancel()
+        try:
+            await ws_manager.broadcast_task
+        except asyncio.CancelledError:
+            pass
+    # Close database connection safely
+    try:
+        if client:
+            client.close()
+    except Exception as e:
+        logging.error(f"Error closing MongoDB: {e}")
+    try:
+        executor.shutdown(wait=False)
+    except Exception as e:
+        logging.error(f"Error shutting down executor: {e}")
+    logging.info("Money Saarthi server shut down")
+
+# Update app to use lifespan
+app.router.lifespan_context = lifespan
+
+# CORS origins - when credentials are used, we must specify exact origins
+cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',')
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=cors_origins,
     allow_methods=["*"],
     allow_headers=["*", "X-Session-ID", "Authorization", "Content-Type"],
     expose_headers=["*", "X-Session-ID", "Set-Cookie"],
@@ -12479,21 +13319,6 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    # Stop the broadcast loop
-    ws_manager.is_running = False
-    if ws_manager.broadcast_task:
-        ws_manager.broadcast_task.cancel()
-        try:
-            await ws_manager.broadcast_task
-        except asyncio.CancelledError:
-            pass
-    # Close database connection
-    client.close()
-    executor.shutdown(wait=True)
-    logging.info("Money Saarthi server shut down")
 
 
 # ==================== PROMPT 5: COMPREHENSIVE OPTION CHAIN ====================

@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Calculator, TrendingUp, TrendingDown, RefreshCw, Target, Activity, Layers, ArrowUpRight, ArrowDownRight, Zap, AlertCircle, CheckCircle, XCircle, Clock } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 // Magical Lines Visual Component

@@ -4,7 +4,7 @@ import { Grid3X3, RefreshCw, Filter, TrendingUp, TrendingDown, Info } from 'luci
 import PageLayout from '../../components/PageLayout';
 import AdvancedStockChart from '../../components/AdvancedStockChart';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 // Color scale for heatmap

@@ -5,7 +5,7 @@ import PageLayout from '../components/PageLayout';
 import AdvancedStockChart from '../components/AdvancedStockChart';
 import { useLivePrices, useWebSocketContext } from '../context/WebSocketContext';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 // Live price cell component
@@ -93,9 +93,9 @@ export default function Watchlist() {
     }
   };
 
-  const removeFromWatchlist = async (symbol) => {
+  const removeFromWatchlist = async (itemId) => {
     try {
-      await axios.delete(`${API}/watchlist/${encodeURIComponent(symbol)}`, { withCredentials: true });
+      await axios.delete(`${API}/watchlist/${encodeURIComponent(itemId)}`, { withCredentials: true });
       await fetchWatchlist();
     } catch (error) {
       console.error('Error removing from watchlist:', error);
@@ -213,7 +213,7 @@ export default function Watchlist() {
                         </td>
                         <td className="p-4 text-right">
                           <button
-                            onClick={() => removeFromWatchlist(stock.symbol)}
+                            onClick={() => removeFromWatchlist(stock.id)}
                             className="p-2 rounded-lg hover:bg-red-500/20 text-red-400 transition-colors"
                             data-testid={`remove-${stock.symbol}`}
                           >

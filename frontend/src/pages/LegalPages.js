@@ -10,7 +10,7 @@ import {
   CheckCircle2, ExternalLink, Download, Mail 
 } from 'lucide-react';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
 // SEBI Disclaimer Page
 export function SEBIDisclaimerPage() {

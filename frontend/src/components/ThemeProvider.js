@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 const ThemeContext = createContext();
@@ -119,6 +119,13 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     const root = document.documentElement;
     
+    // Add/remove dark class for Tailwind
+    if (effectiveMode === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    
     root.style.setProperty('--theme-primary', theme.primary_color);
     root.style.setProperty('--theme-secondary', theme.secondary_color);
     root.style.setProperty('--theme-accent', theme.accent_color);
@@ -133,7 +140,8 @@ export function ThemeProvider({ children }) {
     
     // Set body background
     document.body.style.backgroundColor = theme.background_color;
-  }, [theme]);
+    document.body.style.color = theme.text_color;
+  }, [theme, effectiveMode]);
 
   // Set theme mode (dark/light/auto)
   const setMode = useCallback((mode) => {

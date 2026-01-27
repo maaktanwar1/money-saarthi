@@ -10,7 +10,7 @@ import {
   Clock, Timer, Home, BookOpen, Filter, Rocket, Plus
 } from 'lucide-react';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
 // Icon mapping
 const ICON_MAP = {
@@ -523,11 +523,14 @@ export const AlertsActiveWidget = ({ config }) => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const userId = localStorage.getItem('userId') || 'default';
-        const res = await fetch(`${API_BASE}/api/alerts/${userId}`);
+        const sessionId = localStorage.getItem('session_id');
+        const res = await fetch(`${API_BASE}/api/alerts?status=active`, {
+          credentials: 'include',
+          headers: sessionId ? { 'X-Session-ID': sessionId } : {}
+        });
         if (res.ok) {
           const result = await res.json();
-          setAlerts(result.alerts?.filter(a => a.status === 'active').slice(0, 5) || []);
+          setAlerts(Array.isArray(result) ? result.slice(0, 5) : []);
         }
       } catch (e) { console.error(e); }
     };

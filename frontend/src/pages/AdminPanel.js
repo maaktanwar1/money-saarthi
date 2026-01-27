@@ -9,7 +9,7 @@ import {
 import MoneySaarthiLogo from '../components/MoneySaarthiLogo';
 import AdminSettings from '../components/AdminSettings';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 export default function AdminPanel() {
@@ -24,11 +24,21 @@ export default function AdminPanel() {
   const [activeTab, setActiveTab] = useState('users');
 
   useEffect(() => {
+    // Check if user is logged in first
+    const user = localStorage.getItem('user');
+    const sessionId = localStorage.getItem('session_id');
+    
+    if (!user || !sessionId) {
+      navigate('/login');
+      return;
+    }
+    
     fetchData();
   }, []);
 
   const getAuthHeaders = () => {
     const sessionId = localStorage.getItem('session_id');
+    console.log('Session ID:', sessionId); // Debug log
     return sessionId ? { 'X-Session-ID': sessionId } : {};
   };
 
@@ -38,22 +48,29 @@ export default function AdminPanel() {
       setError(null);
       
       const headers = getAuthHeaders();
+      console.log('API URL:', API); // Debug log
+      console.log('Headers:', headers); // Debug log
       
-      const [usersRes, statsRes, meRes] = await Promise.all([
+      // First check if user is authenticated
+      const meRes = await axios.get(`${API}/auth/me`, { withCredentials: true, headers });
+      setCurrentUser(meRes.data);
+      
+      // Check if user is admin (by email or is_admin flag)
+      const isAdmin = meRes.data.is_admin || meRes.data.email === 'maaktanwar@gmail.com';
+      if (!isAdmin) {
+        setError('Access denied. Admin privileges required.');
+        setLoading(false);
+        return;
+      }
+      
+      // Now fetch admin data
+      const [usersRes, statsRes] = await Promise.all([
         axios.get(`${API}/admin/users`, { withCredentials: true, headers }),
-        axios.get(`${API}/admin/stats`, { withCredentials: true, headers }),
-        axios.get(`${API}/auth/me`, { withCredentials: true, headers })
+        axios.get(`${API}/admin/stats`, { withCredentials: true, headers })
       ]);
       
       setUsers(usersRes.data);
       setStats(statsRes.data);
-      setCurrentUser(meRes.data);
-      
-      // Check if user is actually admin
-      if (!meRes.data.is_admin) {
-        setError('Access denied. Admin privileges required.');
-        return;
-      }
     } catch (err) {
       console.error('Error fetching admin data:', err);
       if (err.response?.status === 403) {
@@ -131,18 +148,41 @@ export default function AdminPanel() {
   }
 
   if (error) {
+    const storedUser = localStorage.getItem('user');
+    const userInfo = storedUser ? JSON.parse(storedUser) : null;
+    
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
-        <div className="text-center">
+        <div className="text-center max-w-md p-8">
           <Shield className="w-16 h-16 text-red-500 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-white mb-2">Access Denied</h1>
           <p className="text-gray-400 mb-4">{error}</p>
-          <button 
-            onClick={() => navigate('/')}
-            className="bg-purple-500 text-white px-6 py-2 rounded-lg"
-          >
-            Go Back
-          </button>
+          {userInfo && (
+            <div className="bg-white/5 rounded-lg p-4 mb-4 text-left">
+              <p className="text-sm text-gray-400">Logged in as:</p>
+              <p className="text-white">{userInfo.email}</p>
+              <p className="text-xs text-gray-500 mt-1">
+                Admin: {userInfo.is_admin ? '✅ Yes' : '❌ No'}
+              </p>
+            </div>
+          )}
+          <div className="flex gap-3 justify-center">
+            <button 
+              onClick={() => navigate('/')}
+              className="bg-purple-500 text-white px-6 py-2 rounded-lg hover:bg-purple-600"
+            >
+              Go Back
+            </button>
+            <button 
+              onClick={() => {
+                localStorage.clear();
+                navigate('/login');
+              }}
+              className="bg-white/10 text-white px-6 py-2 rounded-lg hover:bg-white/20"
+            >
+              Re-Login
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -5,7 +5,7 @@ import Sidebar from './Sidebar';
 import MarketTicker from './MarketTicker';
 import { Menu } from 'lucide-react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
 export default function PageLayout({ children }) {
@@ -82,13 +82,13 @@ export default function PageLayout({ children }) {
       <Sidebar user={user} onLogout={handleLogout} isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
       
       {/* Main Content Area */}
-      <div className="lg:pl-72 transition-all">
+      <div className="lg:pl-64 transition-all">
         {/* Top Bar with Menu Button + Ticker */}
         <div className="sticky top-0 z-30">
-          <div className="flex items-center gap-3 px-4 py-2 border-b border-white/10 lg:hidden" style={{ backgroundColor: 'var(--theme-background, #0f172a)' }}>
+          <div className="flex items-center gap-3 px-3 py-2 border-b border-white/10 lg:hidden" style={{ backgroundColor: 'var(--theme-background, #0f172a)' }}>
             <button 
               onClick={() => setSidebarOpen(true)}
-              className="p-2 rounded-lg hover:bg-white/10"
+              className="p-1.5 rounded-lg hover:bg-white/10"
             >
               <Menu className="w-5 h-5 text-gray-400" />
             </button>
@@ -97,7 +97,7 @@ export default function PageLayout({ children }) {
           <MarketTicker />
         </div>
         
-        <main className="p-4 md:p-6 relative z-0">
+        <main className="relative z-0">
           {children}
         </main>
       </div>

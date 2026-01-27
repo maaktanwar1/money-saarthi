@@ -15,7 +15,7 @@ import {
   TrendingDown, BarChart, CandlestickChart, Compass, Timer, Globe
 } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // COMPLETE TOOL CATEGORIES - ALL TOOLS INCLUDED
