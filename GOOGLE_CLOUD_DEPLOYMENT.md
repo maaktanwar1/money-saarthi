@@ -103,8 +103,8 @@ gcloud run services update money-saarthi-api \
   --region asia-south1 \
   --update-env-vars "MONGO_URL=mongodb+srv://username:password@cluster.mongodb.net/moneysaarthi" \
   --update-env-vars "DB_NAME=moneysaarthi" \
-  --update-env-vars "CORS_ORIGINS=https://moneysaarthi.netlify.app,https://moneysaarthi.in,http://localhost:3000" \
-  --update-env-vars "GOOGLE_CLIENT_ID=517321998192-gu0hj5qc1chlau76fvkqrndslfvrh9ja.apps.googleusercontent.com" \
+  --update-env-vars "CORS_ORIGINS=https://your-app.netlify.app,https://yourdomain.com,http://localhost:3000" \
+  --update-env-vars "GOOGLE_CLIENT_ID=YOUR-PROJECT-ID-abc123.apps.googleusercontent.com" \
   --update-env-vars "API_PROVIDER=yahoo_finance"
 ```
 
@@ -124,7 +124,7 @@ Or use the Cloud Console:
 
 After deployment, you'll get a URL like:
 ```
-https://money-saarthi-api-517321998192.asia-south1.run.app
+https://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app
 ```
 
 ## Step 6: Update Frontend Configuration
@@ -133,17 +133,17 @@ Update your frontend environment variables to use the Cloud Run URL:
 
 ### In `frontend/.env.production`:
 ```env
-REACT_APP_BACKEND_URL=https://money-saarthi-api-517321998192.asia-south1.run.app
-REACT_APP_WS_URL=wss://money-saarthi-api-517321998192.asia-south1.run.app
-REACT_APP_GOOGLE_CLIENT_ID=517321998192-gu0hj5qc1chlau76fvkqrndslfvrh9ja.apps.googleusercontent.com
+REACT_APP_BACKEND_URL=https://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app
+REACT_APP_WS_URL=wss://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app
+REACT_APP_GOOGLE_CLIENT_ID=YOUR-PROJECT-ID-abc123.apps.googleusercontent.com
 ```
 
 ### In `frontend/netlify.toml`:
 ```toml
 [build.environment]
-  REACT_APP_BACKEND_URL = "https://money-saarthi-api-517321998192.asia-south1.run.app"
-  REACT_APP_WS_URL = "wss://money-saarthi-api-517321998192.asia-south1.run.app"
-  REACT_APP_GOOGLE_CLIENT_ID = "517321998192-gu0hj5qc1chlau76fvkqrndslfvrh9ja.apps.googleusercontent.com"
+  REACT_APP_BACKEND_URL = "https://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app"
+  REACT_APP_WS_URL = "wss://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app"
+  REACT_APP_GOOGLE_CLIENT_ID = "YOUR-PROJECT-ID-abc123.apps.googleusercontent.com"
 ```
 
 ## Step 7: Update CORS Settings
@@ -153,7 +153,7 @@ Important: Update your backend's `CORS_ORIGINS` to include your Netlify domain:
 ```bash
 gcloud run services update money-saarthi-api \
   --region asia-south1 \
-  --update-env-vars "CORS_ORIGINS=https://moneysaarthi.netlify.app,https://moneysaarthi.in,https://www.moneysaarthi.in,http://localhost:3000"
+  --update-env-vars "CORS_ORIGINS=https://your-app.netlify.app,https://yourdomain.com,http://localhost:3000"
 ```
 
 ## Step 8: Verify Deployment
@@ -164,11 +164,11 @@ Test your deployment:
 # Get service URL
 gcloud run services describe money-saarthi-api --region asia-south1 --format 'value(status.url)'
 
-# Test health endpoint
-curl https://money-saarthi-api-517321998192.asia-south1.run.app/health
+# Test health endpoint (replace with your actual service URL)
+curl https://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app/health
 
 # Test API health endpoint
-curl https://money-saarthi-api-517321998192.asia-south1.run.app/api/health
+curl https://money-saarthi-api-YOUR-PROJECT-ID.asia-south1.run.app/api/health
 ```
 
 ## Troubleshooting

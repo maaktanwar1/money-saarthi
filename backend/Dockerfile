@@ -7,6 +7,7 @@ WORKDIR /app
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     gcc \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements file
@@ -21,9 +22,10 @@ COPY . .
 # Expose port (Cloud Run will set the PORT environment variable)
 ENV PORT=8080
 
-# Health check - uses the fixed port 8080
+# Health check - uses /api/health endpoint (matches render.yaml)
+# Uses curl instead of Python for better health check performance
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8080/health')"
+    CMD curl -f http://localhost:${PORT:-8080}/api/health || exit 1
 
 # Run the application
 # Cloud Run sets the PORT environment variable

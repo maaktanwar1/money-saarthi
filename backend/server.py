@@ -59,7 +59,14 @@ GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 # MongoDB connection
 # Use environment variables with sensible defaults for development
 mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-db_name = os.environ.get('DB_NAME', 'money_saarthi')
+db_name = os.environ.get('DB_NAME', 'moneysaarthi')
+# Log warning if using default MongoDB URL (development mode)
+if mongo_url == 'mongodb://localhost:27017' and not os.environ.get('MONGO_URL'):
+    logging.warning(
+        "MONGO_URL is not set; defaulting to 'mongodb://localhost:27017'. "
+        "This default is intended for development only. "
+        "Ensure MONGO_URL is configured in production environments."
+    )
 client = AsyncIOMotorClient(mongo_url)
 db = client[db_name]
 
