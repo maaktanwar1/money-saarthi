@@ -24,8 +24,9 @@ ENV PORT=8080
 
 # Health check - uses /api/health endpoint (matches render.yaml)
 # Uses curl instead of Python for better health check performance
+# PORT is set via ENV above, so we can reference it directly
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8080}/api/health || exit 1
+    CMD curl -f http://localhost:$PORT/api/health || exit 1
 
 # Run the application
 # Cloud Run sets the PORT environment variable
