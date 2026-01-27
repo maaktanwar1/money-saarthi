@@ -68,9 +68,10 @@ function ProtectedRoute({ children }) {
     }
     
     // If we have user in localStorage, use that (mobile-friendly)
-    if (storedUser) {
+    const currentStoredUser = getStoredUser();
+    if (currentStoredUser) {
       setIsAuthenticated(true);
-      setUser(storedUser);
+      setUser(currentStoredUser);
       // Try to refresh from backend in background (don't block or redirect on failure)
       const sessionId = localStorage.getItem('session_id');
       axios.get(`${API}/auth/me`, { 
@@ -158,9 +159,10 @@ export function PremiumRoute({ children, featureName = "This feature", isFree = 
       return;
     }
     
-    if (storedUser) {
+    const currentStoredUser = getStoredUser();
+    if (currentStoredUser) {
       setIsAuthenticated(true);
-      setUser(storedUser);
+      setUser(currentStoredUser);
       axios.get(`${API}/auth/me`, { withCredentials: true })
         .then(response => {
           setUser(response.data);

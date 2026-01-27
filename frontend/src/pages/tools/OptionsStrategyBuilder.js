@@ -541,7 +541,7 @@ const AIStrategySuggestion = ({ symbol, onStrategySelect }) => {
   const [daysToExpiry, setDaysToExpiry] = useState(45);
   const [riskTolerance, setRiskTolerance] = useState('medium');
 
-  const fetchAISuggestion = async () => {
+  const fetchAISuggestion = useCallback(async () => {
     setLoading(true);
     try {
       const response = await axios.get(`${API}/tools/ai-strategy-suggest`, {
@@ -559,11 +559,11 @@ const AIStrategySuggestion = ({ symbol, onStrategySelect }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [symbol, capital, riskTolerance, targetDelta, daysToExpiry]);
 
   useEffect(() => {
     fetchAISuggestion();
-  }, [symbol]);
+  }, [symbol, fetchAISuggestion]);
 
   const severityColors = {
     critical: 'bg-red-500/20 border-red-500 text-red-400',
@@ -1310,34 +1310,7 @@ export default function OptionsStrategyBuilder() {
 
   const symbols = ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ICICIBANK'];
 
-  const fetchStrategyData = useCallback(async (strategyId) => {
-    if (!strategyId) return;
-    
-    setLoading(true);
-    try {
-      const response = await axios.get(`${API}/tools/strategy-builder`, {
-        params: {
-          symbol: selectedSymbol,
-          strategy: strategyId
-        }
-      });
-      setStrategyData(response.data);
-      setSpotPrice(response.data.spot_price);
-      
-      // Generate alerts based on strategy data
-      if (response.data.alerts) {
-        setAlerts(response.data.alerts);
-      }
-    } catch (error) {
-      console.error('Error fetching strategy data:', error);
-      // Generate mock data for demo
-      generateMockStrategyData(strategyId);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedSymbol]);
-
-  const generateMockStrategyData = (strategyId) => {
+  const generateMockStrategyData = useCallback((strategyId) => {
     const strategy = STRATEGIES.find(s => s.id === strategyId);
     if (!strategy) return;
 
@@ -1478,7 +1451,34 @@ export default function OptionsStrategyBuilder() {
     
     setAlerts(generatedAlerts);
     setSpotPrice(baseSpot);
-  };
+  }, [selectedSymbol]);
+
+  const fetchStrategyData = useCallback(async (strategyId) => {
+    if (!strategyId) return;
+    
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API}/tools/strategy-builder`, {
+        params: {
+          symbol: selectedSymbol,
+          strategy: strategyId
+        }
+      });
+      setStrategyData(response.data);
+      setSpotPrice(response.data.spot_price);
+      
+      // Generate alerts based on strategy data
+      if (response.data.alerts) {
+        setAlerts(response.data.alerts);
+      }
+    } catch (error) {
+      console.error('Error fetching strategy data:', error);
+      // Generate mock data for demo
+      generateMockStrategyData(strategyId);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedSymbol, generateMockStrategyData]);
 
   useEffect(() => {
     if (selectedStrategy) {

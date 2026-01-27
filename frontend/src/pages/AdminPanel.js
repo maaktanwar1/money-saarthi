@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
@@ -23,26 +23,13 @@ export default function AdminPanel() {
   const [actionLoading, setActionLoading] = useState(null);
   const [activeTab, setActiveTab] = useState('users');
 
-  useEffect(() => {
-    // Check if user is logged in first
-    const user = localStorage.getItem('user');
-    const sessionId = localStorage.getItem('session_id');
-    
-    if (!user || !sessionId) {
-      navigate('/login');
-      return;
-    }
-    
-    fetchData();
-  }, []);
-
-  const getAuthHeaders = () => {
+  const getAuthHeaders = useCallback(() => {
     const sessionId = localStorage.getItem('session_id');
     console.log('Session ID:', sessionId); // Debug log
     return sessionId ? { 'X-Session-ID': sessionId } : {};
-  };
+  }, []);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -83,7 +70,20 @@ export default function AdminPanel() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [getAuthHeaders, navigate]);
+
+  useEffect(() => {
+    // Check if user is logged in first
+    const user = localStorage.getItem('user');
+    const sessionId = localStorage.getItem('session_id');
+    
+    if (!user || !sessionId) {
+      navigate('/login');
+      return;
+    }
+    
+    fetchData();
+  }, [navigate, fetchData]);
 
   const handleAction = async (action, userId, userName) => {
     const actionMessages = {

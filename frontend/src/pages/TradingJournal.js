@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { BookOpen, Plus, Edit2, Trash2, TrendingUp, TrendingDown, Calendar, Target, AlertCircle, CheckCircle, Filter, BarChart3 } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
@@ -32,32 +32,7 @@ export default function TradingJournal() {
     status: 'open'
   });
 
-  useEffect(() => {
-    fetchTrades();
-  }, []);
-
-  useEffect(() => {
-    if (trades.length > 0) {
-      calculateStats();
-    }
-  }, [trades]);
-
-  const fetchTrades = async () => {
-    try {
-      setLoading(true);
-      const response = await axios.get(`${API}/trading-journal`, { withCredentials: true });
-      setTrades(response.data || []);
-    } catch (error) {
-      console.error('Error fetching trades:', error);
-      // Use local storage as fallback
-      const localTrades = JSON.parse(localStorage.getItem('tradingJournal') || '[]');
-      setTrades(localTrades);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const calculateStats = () => {
+  const calculateStats = useCallback(() => {
     const closedTrades = trades.filter(t => t.status === 'closed' && t.exitPrice);
     if (closedTrades.length === 0) {
       setStats(null);
@@ -94,7 +69,32 @@ export default function TradingJournal() {
       biggestWin,
       biggestLoss
     });
+  }, [trades]);
+
+  const fetchTrades = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get(`${API}/trading-journal`, { withCredentials: true });
+      setTrades(response.data || []);
+    } catch (error) {
+      console.error('Error fetching trades:', error);
+      // Use local storage as fallback
+      const localTrades = JSON.parse(localStorage.getItem('tradingJournal') || '[]');
+      setTrades(localTrades);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    fetchTrades();
+  }, []);
+
+  useEffect(() => {
+    if (trades.length > 0) {
+      calculateStats();
+    }
+  }, [trades, calculateStats]);
 
   const saveTrade = async () => {
     const trade = {

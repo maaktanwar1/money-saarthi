@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { Rocket, RefreshCw, TrendingUp, TrendingDown, Calendar, Clock, DollarSign, BarChart3, ExternalLink, Info } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
@@ -130,11 +130,7 @@ export default function IPODashboard() {
   const [data, setData] = useState({ open: [], upcoming: [], listed: [] });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchData();
-  }, [activeTab]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const response = await axios.get(`${API}/ipo/dashboard`, { params: { type: activeTab } });
@@ -144,7 +140,11 @@ export default function IPODashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeTab]);
+
+  useEffect(() => {
+    fetchData();
+  }, [activeTab, fetchData]);
 
   return (
     <PageLayout>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { Users, TrendingUp, TrendingDown, RefreshCw, Calendar, BarChart3, Info, Globe, Home, Activity } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
@@ -14,23 +14,61 @@ export default function FIIDIIData() {
   const [nseData, setNseData] = useState(null);
   const [dataSource, setDataSource] = useState('combined');
 
-  useEffect(() => {
-    fetchData();
-    fetchNSEFiiDii();
+  const generateSampleData = useCallback(() => {
+    const sampleData = [];
+    const today = new Date();
+    const days = timeframe === 'week' ? 7 : timeframe === 'month' ? 30 : 90;
+    
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      
+      // Skip weekends
+      if (date.getDay() === 0 || date.getDay() === 6) continue;
+      
+      sampleData.push({
+        date: date.toISOString().split('T')[0],
+        fii_buy: Math.floor(Math.random() * 15000) + 5000,
+        fii_sell: Math.floor(Math.random() * 15000) + 5000,
+        dii_buy: Math.floor(Math.random() * 12000) + 4000,
+        dii_sell: Math.floor(Math.random() * 12000) + 4000,
+      });
+    }
+    
+    return sampleData.map(d => ({
+      ...d,
+      fii_net: d.fii_buy - d.fii_sell,
+      dii_net: d.dii_buy - d.dii_sell
+    }));
   }, [timeframe]);
 
-  const fetchNSEFiiDii = async () => {
-    try {
-      const response = await axios.get(`${API}/nse/fii-dii`);
-      if (response.data && !response.data.error) {
-        setNseData(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching NSE FII-DII data:', error);
+  const calculateSummary = useCallback((calcData) => {
+    if (calcData.length === 0) {
+      setSummary(null);
+      return;
     }
-  };
 
-  const fetchData = async () => {
+    const totalFIINet = calcData.reduce((sum, d) => sum + d.fii_net, 0);
+    const totalDIINet = calcData.reduce((sum, d) => sum + d.dii_net, 0);
+    const fiiPositiveDays = calcData.filter(d => d.fii_net > 0).length;
+    const diiPositiveDays = calcData.filter(d => d.dii_net > 0).length;
+    const avgFII = totalFIINet / calcData.length;
+    const avgDII = totalDIINet / calcData.length;
+
+    setSummary({
+      totalFIINet,
+      totalDIINet,
+      fiiPositiveDays,
+      diiPositiveDays,
+      totalDays: calcData.length,
+      avgFII,
+      avgDII,
+      latestFII: calcData[calcData.length - 1]?.fii_net || 0,
+      latestDII: calcData[calcData.length - 1]?.dii_net || 0
+    });
+  }, []);
+
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const response = await axios.get(`${API}/fii-dii-data?timeframe=${timeframe}`);
@@ -45,61 +83,23 @@ export default function FIIDIIData() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [timeframe, calculateSummary, generateSampleData]);
 
-  const generateSampleData = () => {
-    const data = [];
-    const today = new Date();
-    const days = timeframe === 'week' ? 7 : timeframe === 'month' ? 30 : 90;
-    
-    for (let i = days - 1; i >= 0; i--) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - i);
-      
-      // Skip weekends
-      if (date.getDay() === 0 || date.getDay() === 6) continue;
-      
-      data.push({
-        date: date.toISOString().split('T')[0],
-        fii_buy: Math.floor(Math.random() * 15000) + 5000,
-        fii_sell: Math.floor(Math.random() * 15000) + 5000,
-        dii_buy: Math.floor(Math.random() * 12000) + 4000,
-        dii_sell: Math.floor(Math.random() * 12000) + 4000,
-      });
+  const fetchNSEFiiDii = async () => {
+    try {
+      const response = await axios.get(`${API}/nse/fii-dii`);
+      if (response.data && !response.data.error) {
+        setNseData(response.data);
+      }
+    } catch (error) {
+      console.error('Error fetching NSE FII-DII data:', error);
     }
-    
-    return data.map(d => ({
-      ...d,
-      fii_net: d.fii_buy - d.fii_sell,
-      dii_net: d.dii_buy - d.dii_sell
-    }));
   };
 
-  const calculateSummary = (data) => {
-    if (data.length === 0) {
-      setSummary(null);
-      return;
-    }
-
-    const totalFIINet = data.reduce((sum, d) => sum + d.fii_net, 0);
-    const totalDIINet = data.reduce((sum, d) => sum + d.dii_net, 0);
-    const fiiPositiveDays = data.filter(d => d.fii_net > 0).length;
-    const diiPositiveDays = data.filter(d => d.dii_net > 0).length;
-    const avgFII = totalFIINet / data.length;
-    const avgDII = totalDIINet / data.length;
-
-    setSummary({
-      totalFIINet,
-      totalDIINet,
-      fiiPositiveDays,
-      diiPositiveDays,
-      totalDays: data.length,
-      avgFII,
-      avgDII,
-      latestFII: data[data.length - 1]?.fii_net || 0,
-      latestDII: data[data.length - 1]?.dii_net || 0
-    });
-  };
+  useEffect(() => {
+    fetchData();
+    fetchNSEFiiDii();
+  }, [timeframe, fetchData]);
 
   const formatCrores = (value) => {
     const absValue = Math.abs(value);
