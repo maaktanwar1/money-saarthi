@@ -1,5 +1,10 @@
 # 🚀 Money Saarthi - Deployment Guide
 
+> **📚 Platform-Specific Guides:**
+> - For **Render** deployment: See [RENDER_DEPLOYMENT.md](./RENDER_DEPLOYMENT.md) (Recommended for free tier)
+> - For **Google Cloud Run** deployment: See [GOOGLE_CLOUD_DEPLOYMENT.md](./GOOGLE_CLOUD_DEPLOYMENT.md) (Currently deployed)
+> - For **Netlify + Render** step-by-step: See [DEPLOYMENT_NETLIFY_RENDER.md](./DEPLOYMENT_NETLIFY_RENDER.md)
+
 ## Quick Start
 
 ### Prerequisites
@@ -102,7 +107,25 @@ npm start
 
 ## 🌐 Production Deployment
 
-### Option 1: Vercel (Frontend) + Railway (Backend)
+**Choose your deployment platform:**
+
+### Option 1: Netlify (Frontend) + Render (Backend) - **RECOMMENDED for Free Tier**
+- ✅ **Easy setup** with `render.yaml` blueprint
+- ✅ **Free tier available** (with sleep after 15min inactivity)
+- ✅ **Auto-deployment** from GitHub
+- 📖 **Detailed Guide**: See [DEPLOYMENT_NETLIFY_RENDER.md](./DEPLOYMENT_NETLIFY_RENDER.md) and [RENDER_DEPLOYMENT.md](./RENDER_DEPLOYMENT.md)
+
+### Option 2: Netlify (Frontend) + Google Cloud Run (Backend) - **CURRENTLY DEPLOYED**
+- ✅ **Scalable** and handles high traffic
+- ✅ **Pay-as-you-go** pricing (generous free tier)
+- ✅ **Fast cold starts**
+- 📖 **Detailed Guide**: See [GOOGLE_CLOUD_DEPLOYMENT.md](./GOOGLE_CLOUD_DEPLOYMENT.md)
+- 🔗 **Current Backend**: `https://money-saarthi-api-517321998192.asia-south1.run.app`
+
+### Option 3: Vercel (Frontend) + Railway (Backend)
+- ✅ Simple deployment
+- ✅ Auto-deploys from GitHub
+- ⚠️ Limited free tier
 
 #### Frontend on Vercel
 ```bash
@@ -121,7 +144,7 @@ vercel
 3. Add environment variables
 4. Railway auto-deploys on push
 
-### Option 2: VPS Deployment (DigitalOcean, AWS EC2, etc.)
+### Option 4: VPS Deployment (DigitalOcean, AWS EC2, etc.)
 
 ```bash
 # Install dependencies
@@ -169,18 +192,28 @@ server {
 }
 ```
 
-### Option 3: Docker Deployment
+### Option 5: Docker Deployment
+
+**Using the provided Dockerfile:**
+
+```bash
+# Build the backend image
+cd backend
+docker build -t money-saarthi-backend .
+
+# Run locally for testing
+docker run -p 8080:8080 \
+  -e MONGO_URL="mongodb://localhost:27017" \
+  -e DB_NAME="moneysaarthi" \
+  -e CORS_ORIGINS="http://localhost:3000" \
+  money-saarthi-backend
+
+# Or use docker-compose (create docker-compose.yml)
+```
+
+**Frontend Docker** (create separate Dockerfile):
 
 ```dockerfile
-# Backend Dockerfile
-FROM python:3.10-slim
-WORKDIR /app
-COPY backend/requirements.txt .
-RUN pip install -r requirements.txt
-COPY backend/ .
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8001"]
-
-# Frontend Dockerfile
 FROM node:18-alpine as build
 WORKDIR /app
 COPY frontend/package*.json ./
