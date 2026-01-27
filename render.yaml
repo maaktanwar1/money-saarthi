@@ -1,4 +1,10 @@
 # Render Blueprint - Backend Service Configuration
+# For detailed deployment instructions, see RENDER_DEPLOYMENT.md
+# 
+# IMPORTANT: Before deploying, you MUST set these environment variables in Render Dashboard:
+#   - MONGO_URL: Your MongoDB Atlas connection string
+#   - CORS_ORIGINS: Your frontend domain(s) - comma-separated
+#   - GOOGLE_CLIENT_ID: Your Google OAuth Client ID
 services:
   - type: web
     name: money-saarthi-backend
@@ -10,7 +16,15 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.11"
+      - key: MONGO_URL
+        sync: false  # Set this in Render dashboard with your MongoDB Atlas connection string
+      - key: DB_NAME
+        value: "moneysaarthi"
       - key: CORS_ORIGINS
-        value: "https://your-app-name.netlify.app"  # Update after Netlify deployment
+        sync: false  # Set this in Render dashboard with your Netlify domain (e.g., https://your-app.netlify.app)
+      - key: GOOGLE_CLIENT_ID
+        sync: false  # Set this in Render dashboard with your Google OAuth Client ID
+      - key: API_PROVIDER
+        value: "yahoo_finance"  # Default API provider (free, no key needed)
     healthCheckPath: /api/health
     autoDeploy: true
