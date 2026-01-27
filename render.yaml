@@ -21,7 +21,7 @@ services:
       - key: DB_NAME
         value: "moneysaarthi"
       - key: CORS_ORIGINS
-        sync: false  # Set this in Render dashboard with your Netlify domain (e.g., https://your-app.netlify.app)
+        sync: false  # Set this in Render dashboard with your Netlify domain (e.g., https://your-actual-app-name.netlify.app)
       - key: GOOGLE_CLIENT_ID
         sync: false  # Set this in Render dashboard with your Google OAuth Client ID
       - key: API_PROVIDER

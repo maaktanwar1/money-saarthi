@@ -21,9 +21,9 @@ COPY . .
 # Expose port (Cloud Run will set the PORT environment variable)
 ENV PORT=8080
 
-# Health check
+# Health check - uses the fixed port 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:$PORT/health')"
+    CMD python -c "import requests; requests.get('http://localhost:8080/health')"
 
 # Run the application
 # Cloud Run sets the PORT environment variable
