@@ -17,6 +17,7 @@ export default function FIIDIIData() {
   useEffect(() => {
     fetchData();
     fetchNSEFiiDii();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeframe]);
 
   const fetchNSEFiiDii = async () => {

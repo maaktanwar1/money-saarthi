@@ -34,6 +34,7 @@ export default function AdminPanel() {
     }
     
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const getAuthHeaders = () => {

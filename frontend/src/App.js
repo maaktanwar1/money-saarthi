@@ -33,6 +33,7 @@ const PayoffAnalyzer = lazy(() => import('./pages/PayoffAnalyzer'));
 const OIAnalytics = lazy(() => import('./pages/OIAnalytics'));
 const OptionsFlow = lazy(() => import('./pages/tools/OptionsFlow'));
 const OptionsStrategyBuilder = lazy(() => import('./pages/tools/OptionsStrategyBuilder'));
+const TradeSignals = lazy(() => import('./pages/tools/TradeSignals'));
 
 // Lazy Loaded Pages - Market Data
 const FIIDIIData = lazy(() => import('./pages/FIIDIIData'));
@@ -127,6 +128,7 @@ function AppRouter() {
         
         {/* All Tools */}
         <Route path="/tools" element={<PremiumRoute featureName="Tools Hub"><ToolsHub /></PremiumRoute>} />
+        <Route path="/tools/trade-signals" element={<PremiumRoute featureName="Trade Signals"><TradeSignals /></PremiumRoute>} />
         
         {/* Admin */}
         <Route path="/admin" element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />

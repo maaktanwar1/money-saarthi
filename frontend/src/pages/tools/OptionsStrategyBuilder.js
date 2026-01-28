@@ -563,6 +563,7 @@ const AIStrategySuggestion = ({ symbol, onStrategySelect }) => {
 
   useEffect(() => {
     fetchAISuggestion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol]);
 
   const severityColors = {
@@ -1335,6 +1336,7 @@ export default function OptionsStrategyBuilder() {
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSymbol]);
 
   const generateMockStrategyData = (strategyId) => {

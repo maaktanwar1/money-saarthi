@@ -153,7 +153,7 @@ export default function PayoffAnalyzer() {
   // Get chart dimensions
   const chartWidth = 600;
   const chartHeight = 300;
-  const padding = { top: 20, right: 30, bottom: 40, left: 60 };
+  const padding = useMemo(() => ({ top: 20, right: 30, bottom: 40, left: 60 }), []);
 
   // Memoized chart calculations
   const chartData = useMemo(() => {
@@ -196,7 +196,7 @@ export default function PayoffAnalyzer() {
       areaD,
       zeroY
     };
-  }, [payoffData]);
+  }, [payoffData, padding, chartWidth, chartHeight]);
 
   // Copy strategy to clipboard
   const copyStrategy = () => {

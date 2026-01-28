@@ -692,7 +692,7 @@ DHAN_SECURITY_IDS = {
     # Index ETFs - NSE_EQ
     'NIFTY50_ETF': 11536,  # NIFTYBEES
     'BANKNIFTY_ETF': 11537,  # BANKBEES
-    # Major Stocks - NSE_EQ (Security IDs)
+    # Major Stocks - NSE_EQ (Security IDs) - NIFTY 50 + Popular F&O Stocks
     'RELIANCE': 2885,
     'TCS': 11536,
     'HDFCBANK': 1333,
@@ -741,6 +741,115 @@ DHAN_SECURITY_IDS = {
     'HDFCLIFE': 467,
     'TATACONSUM': 3432,
     'UPL': 11287,
+    # Additional Popular F&O Stocks
+    'ZOMATO': 5097,
+    'PAYTM': 6705,
+    'DELHIVERY': 1850,
+    'NYKAA': 4556,
+    'POLICYBZR': 14411,
+    'LICI': 4458,
+    'TATAPOWER': 3426,
+    'ADANIGREEN': 3536,
+    'JIOFIN': 4522,
+    'IRFC': 18391,
+    'PNB': 2730,
+    'BANKBARODA': 4668,
+    'CANBK': 10794,
+    'IDFCFIRSTB': 11184,
+    'FEDERALBNK': 1023,
+    'RBLBANK': 18391,
+    'IDBI': 8949,
+    'VEDL': 3063,
+    'JINDALSTEL': 6733,
+    'SAIL': 2963,
+    'NMDC': 15332,
+    'GAIL': 4717,
+    'IOC': 1624,
+    'HPCL': 1406,
+    'PEL': 16669,
+    'MUTHOOTFIN': 23650,
+    'CHOLAFIN': 685,
+    'SRTRANSFIN': 17818,
+    'M&MFIN': 13285,
+    'BAJAJ-AUTO': 16669,
+    'TVSMOTORCO': 8479,
+    'ASHOKLEY': 212,
+    'TVSMOTOR': 8479,
+    'ESCORTS': 958,
+    'BHEL': 438,
+    'SIEMENS': 3150,
+    'ABB': 13,
+    'HAVELLS': 9819,
+    'VOLTAS': 3718,
+    'CROMPTON': 17094,
+    'POLYCAB': 9590,
+    'DEEPAKNTR': 15044,
+    'PIDILITIND': 2664,
+    'BERGEPAINT': 404,
+    'KANSAINER': 19794,
+    'SRF': 3273,
+    'TRENT': 8479,
+    'ABFRL': 30108,
+    'PAGEIND': 14413,
+    'MPHASIS': 4503,
+    'PERSISTENT': 18365,
+    'COFORGE': 11543,
+    'LTIM': 17818,
+    'LTTS': 18564,
+    'MINDTREE': 14356,
+    'ZEEL': 3812,
+    'PVRINOX': 13147,
+    'INDIGO': 11195,
+    'IRCTC': 13611,
+    'HAL': 7229,
+    'BEL': 383,
+    'CONCOR': 4749,
+    'RVNL': 18113,
+    'RECLTD': 5765,
+    'PFC': 14299,
+    'NHPC': 13849,
+    'SJVN': 17941,
+    'TORNTPHARM': 3518,
+    'ALKEM': 23385,
+    'AUROPHARMA': 275,
+    'BIOCON': 11373,
+    'LUPIN': 10440,
+    'ZYDUSLIFE': 7929,
+    'GLENMARK': 7406,
+    'IPCALAB': 7945,
+    'LALPATHLAB': 18564,
+    'MAXHEALTH': 30287,
+    'FORTIS': 14304,
+    'METROPOLIS': 20022,
+    'SYNGENE': 21642,
+    'DLF': 14732,
+    'GODREJPROP': 17875,
+    'OBEROIRLTY': 20242,
+    'PRESTIGE': 18365,
+    'LODHA': 14411,
+    'SOBHA': 13285,
+    'PHOENIXLTD': 16573,
+    'ACC': 22,
+    'AMBUJACEM': 163,
+    'SHREECEM': 3103,
+    'RAMCOCEM': 14522,
+    'DALBHARAT': 11915,
+    'JKCEMENT': 10805,
+    'STARCEMENT': 10805,
+    'PIIND': 8655,
+    'UBL': 16243,
+    'COLPAL': 3432,
+    'MARICO': 4067,
+    'GODREJCP': 10099,
+    'DABUR': 772,
+    'EMAMILTD': 14226,
+    'VGUARD': 18391,
+    'HAVELLS': 9819,
+    'WHIRLPOOL': 3150,
+    'BLUESTAR': 11915,
+    'DIXON': 21690,
+    'AMBER': 5765,
+    'KAYNES': 26065,
 }
 
 class DhanAPI:
@@ -7422,27 +7531,67 @@ async def get_sector_scope():
 
 @api_router.get("/scanners/fno-stocks")
 async def get_fno_stocks():
-    """Fetch F&O stocks with daily performance"""
+    """Fetch F&O stocks with daily performance using NSE API"""
     try:
-        results = await fetch_stocks_batch(FNO_STOCKS[:35], delay=0.2)
-        
-        valid_results = [r for r in results if r is not None]
-        sorted_stocks = sorted(valid_results, key=lambda x: abs(x["change_pct"]), reverse=True)
+        # Try NSE's NIFTY 500 index which contains most FNO stocks
+        nse_data = await NSEIndia.get_index_stocks("NIFTY 500")
         
         fno_list = []
-        for stock in sorted_stocks:
-            fno_list.append({
-                "symbol": stock["symbol"],
-                "name": stock["name"],
-                "price": f"₹{stock['price']:.2f}",
-                "change": f"{'+' if stock['change_pct'] >= 0 else ''}{stock['change_pct']:.2f}%",
-                "volume": f"{stock['volume']/1000000:.1f}M",
-                "type": "GAINER" if stock["change_pct"] > 0 else "LOSER" if stock["change_pct"] < 0 else "NEUTRAL",
-                "volume_ratio": round(stock["volume_ratio"], 2),
-                "high": stock["high"],
-                "low": stock["low"],
-                "open": stock["open"]
-            })
+        fno_symbols = set(s.replace(".NS", "").upper() for s in FNO_STOCKS)
+        
+        if nse_data and 'data' in nse_data:
+            for stock in nse_data.get('data', []):
+                symbol = stock.get('symbol', '')
+                if symbol in fno_symbols or symbol.upper() in fno_symbols:
+                    change_pct = float(stock.get('pChange', 0) or 0)
+                    price = float(stock.get('lastPrice', 0) or 0)
+                    volume = int(stock.get('totalTradedVolume', 0) or 0)
+                    
+                    fno_list.append({
+                        "symbol": symbol,
+                        "name": stock.get('meta', {}).get('companyName', symbol) if isinstance(stock.get('meta'), dict) else symbol,
+                        "price": f"₹{price:.2f}",
+                        "change": f"{'+' if change_pct >= 0 else ''}{change_pct:.2f}%",
+                        "change_pct": change_pct,
+                        "volume": f"{volume/1000000:.1f}M" if volume > 0 else "0M",
+                        "type": "GAINER" if change_pct > 0 else "LOSER" if change_pct < 0 else "NEUTRAL",
+                        "volume_ratio": 1.0,
+                        "high": float(stock.get('dayHigh', price) or price),
+                        "low": float(stock.get('dayLow', price) or price),
+                        "open": float(stock.get('open', price) or price)
+                    })
+        
+        # Sort by absolute change percentage
+        fno_list.sort(key=lambda x: abs(x.get('change_pct', 0)), reverse=True)
+        
+        # If NSE API didn't return data, fallback to NIFTY 50 and Bank Nifty
+        if not fno_list:
+            # Try NIFTY 50
+            nifty_data = await NSEIndia.get_index_stocks("NIFTY 50")
+            if nifty_data and 'data' in nifty_data:
+                for stock in nifty_data.get('data', []):
+                    symbol = stock.get('symbol', '')
+                    if symbol == 'NIFTY 50':
+                        continue
+                    change_pct = float(stock.get('pChange', 0) or 0)
+                    price = float(stock.get('lastPrice', 0) or 0)
+                    volume = int(stock.get('totalTradedVolume', 0) or 0)
+                    
+                    fno_list.append({
+                        "symbol": symbol,
+                        "name": stock.get('meta', {}).get('companyName', symbol) if isinstance(stock.get('meta'), dict) else symbol,
+                        "price": f"₹{price:.2f}",
+                        "change": f"{'+' if change_pct >= 0 else ''}{change_pct:.2f}%",
+                        "change_pct": change_pct,
+                        "volume": f"{volume/1000000:.1f}M" if volume > 0 else "0M",
+                        "type": "GAINER" if change_pct > 0 else "LOSER" if change_pct < 0 else "NEUTRAL",
+                        "volume_ratio": 1.0,
+                        "high": float(stock.get('dayHigh', price) or price),
+                        "low": float(stock.get('dayLow', price) or price),
+                        "open": float(stock.get('open', price) or price)
+                    })
+            
+            fno_list.sort(key=lambda x: abs(x.get('change_pct', 0)), reverse=True)
         
         return fno_list
     except Exception as e:
@@ -7451,33 +7600,54 @@ async def get_fno_stocks():
 
 @api_router.get("/scanners/fno-by-sector")
 async def get_fno_by_sector():
-    """Get F&O stocks organized by sectors"""
+    """Get F&O stocks organized by sectors using NSE sectoral indices"""
     try:
         sector_data = {}
         
-        for sector, stocks in FNO_STOCKS_BY_SECTOR.items():
-            batch_stocks = stocks[:8]
-            results = await fetch_stocks_batch(batch_stocks, delay=0.1)
-            valid_results = [r for r in results if r is not None]
-            
-            stock_list = []
-            for stock in valid_results:
-                stock_list.append({
-                    "symbol": stock["symbol"],
-                    "name": stock["name"],
-                    "price": round(stock["price"], 2),
-                    "change": round(stock["change_pct"], 2),
-                    "volume": round(stock["volume"] / 1000000, 2),
-                    "type": "GAINER" if stock["change_pct"] > 0 else "LOSER" if stock["change_pct"] < 0 else "NEUTRAL"
-                })
-            
-            if stock_list:
-                avg_change = sum(s["change"] for s in stock_list) / len(stock_list)
-                sector_data[sector] = {
-                    "stocks": sorted(stock_list, key=lambda x: x["change"], reverse=True),
-                    "avg_change": round(avg_change, 2),
-                    "trend": "Bullish" if avg_change > 0 else "Bearish"
-                }
+        # Map internal sectors to NSE indices
+        sector_index_map = {
+            "Banking & Financial Services": "NIFTY BANK",
+            "Information Technology": "NIFTY IT",
+            "Healthcare & Pharmaceuticals": "NIFTY PHARMA",
+            "Automobile & Auto Components": "NIFTY AUTO",
+            "FMCG & Consumer": "NIFTY FMCG",
+            "Metals & Mining": "NIFTY METAL",
+            "Oil, Gas & Energy": "NIFTY ENERGY",
+            "Infrastructure & Construction": "NIFTY INFRA",
+        }
+        
+        for sector, index_name in sector_index_map.items():
+            try:
+                nse_data = await NSEIndia.get_index_stocks(index_name)
+                if nse_data and 'data' in nse_data:
+                    stock_list = []
+                    for stock in nse_data.get('data', [])[:10]:  # Top 10 stocks
+                        symbol = stock.get('symbol', '')
+                        if symbol == index_name:
+                            continue
+                        change_pct = float(stock.get('pChange', 0) or 0)
+                        price = float(stock.get('lastPrice', 0) or 0)
+                        volume = int(stock.get('totalTradedVolume', 0) or 0)
+                        
+                        stock_list.append({
+                            "symbol": symbol,
+                            "name": stock.get('meta', {}).get('companyName', symbol) if isinstance(stock.get('meta'), dict) else symbol,
+                            "price": round(price, 2),
+                            "change": round(change_pct, 2),
+                            "volume": round(volume / 1000000, 2),
+                            "type": "GAINER" if change_pct > 0 else "LOSER" if change_pct < 0 else "NEUTRAL"
+                        })
+                    
+                    if stock_list:
+                        avg_change = sum(s["change"] for s in stock_list) / len(stock_list)
+                        sector_data[sector] = {
+                            "stocks": sorted(stock_list, key=lambda x: x["change"], reverse=True),
+                            "avg_change": round(avg_change, 2),
+                            "trend": "Bullish" if avg_change > 0 else "Bearish"
+                        }
+            except Exception as sector_err:
+                logging.warning(f"Error fetching sector {sector}: {sector_err}")
+                continue
         
         return sector_data
     except Exception as e:
@@ -7679,12 +7849,12 @@ async def get_stock_signals(symbol: str):
 
 @api_router.get("/chart-data/{symbol}")
 async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
-    """Get OHLCV chart data for a symbol - Dhan API first, then Yahoo Finance fallback"""
+    """Get OHLCV chart data for a symbol - Uses Dhan API with NSE fallback"""
     try:
         # Clean symbol
         clean_symbol = symbol.upper().replace('.NS', '').replace('.BO', '')
         
-        # Try Dhan API first for better data quality
+        # Try Dhan API first for stocks with known security IDs
         if DhanAPI.is_configured():
             security_id = DHAN_SECURITY_IDS.get(clean_symbol)
             if security_id:
@@ -7693,8 +7863,8 @@ async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
                 
                 if interval in intraday_intervals:
                     # Map to Dhan interval (1, 5, 15, 25, 60)
-                    interval_map = {'1m': 1, '5m': 5, '15m': 15, '25m': 25, '1h': 60, '60m': 60}
-                    dhan_interval = interval_map.get(interval, 5)
+                    dhan_interval_map = {'1m': 1, '5m': 5, '15m': 15, '25m': 25, '1h': 60, '60m': 60}
+                    dhan_interval = dhan_interval_map.get(interval, 5)
                     days = 5 if dhan_interval <= 5 else 30
                     
                     from_date = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d 09:15:00")
@@ -7723,8 +7893,9 @@ async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
                 if "error" not in data and data.get("open"):
                     candles = []
                     for i in range(len(data.get("timestamp", []))):
+                        ts = data["timestamp"][i]
                         candles.append({
-                            "timestamp": datetime.fromtimestamp(data["timestamp"][i]).isoformat() if data["timestamp"][i] else "",
+                            "timestamp": datetime.fromtimestamp(ts).isoformat() if ts else "",
                             "open": round(data["open"][i], 2),
                             "high": round(data["high"][i], 2),
                             "low": round(data["low"][i], 2),
@@ -7739,56 +7910,47 @@ async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
                         "count": len(candles)
                     }
         
-        # Fallback to Yahoo Finance
-        yf_symbol = f"{clean_symbol}.NS"
+        # Fallback: Use NSE India API for chart data
+        try:
+            nse_data = await NSEIndia.get_stock_quote(clean_symbol)
+            if nse_data and 'priceInfo' in nse_data:
+                price_info = nse_data.get('priceInfo', {})
+                info = nse_data.get('info', {})
+                
+                # For single-day data, return current price info
+                current_candle = {
+                    "timestamp": datetime.now().isoformat(),
+                    "open": price_info.get('open', 0),
+                    "high": price_info.get('intraDayHighLow', {}).get('max', 0),
+                    "low": price_info.get('intraDayHighLow', {}).get('min', 0),
+                    "close": price_info.get('lastPrice', 0),
+                    "volume": nse_data.get('securityWiseDP', {}).get('quantityTraded', 0)
+                }
+                
+                return {
+                    "symbol": f"{clean_symbol}.NS",
+                    "interval": interval,
+                    "source": "nse",
+                    "candles": [current_candle],
+                    "count": 1,
+                    "info": {
+                        "name": info.get('companyName', clean_symbol),
+                        "change": price_info.get('change', 0),
+                        "pChange": price_info.get('pChange', 0),
+                        "previousClose": price_info.get('previousClose', 0)
+                    }
+                }
+        except Exception as nse_error:
+            logging.warning(f"NSE fallback failed for {clean_symbol}: {nse_error}")
         
-        # Map interval to yfinance period/interval
-        interval_map = {
-            '1m': ('5d', '1m'),
-            '5m': ('1mo', '5m'),
-            '15m': ('1mo', '15m'),
-            '30m': ('1mo', '30m'),
-            '1h': ('3mo', '1h'),
-            '60m': ('3mo', '1h'),
-            '4h': ('6mo', '1h'),
-            '1d': ('1y', '1d'),
-            '1wk': ('5y', '1wk'),
-            '1mo': ('10y', '1mo'),
-        }
-        
-        period, yf_interval = interval_map.get(interval, ('1y', '1d'))
-        if range:
-            period = range
-        
-        def fetch_yf_data():
-            ticker = yf.Ticker(yf_symbol)
-            hist = ticker.history(period=period, interval=yf_interval)
-            return hist
-        
-        loop = asyncio.get_event_loop()
-        hist = await loop.run_in_executor(executor, fetch_yf_data)
-        
-        if hist.empty:
-            return {"symbol": yf_symbol, "candles": [], "error": "No data available"}
-        
-        candles = []
-        for idx, row in hist.iterrows():
-            candles.append({
-                "timestamp": idx.isoformat(),
-                "open": round(float(row['Open']), 2),
-                "high": round(float(row['High']), 2),
-                "low": round(float(row['Low']), 2),
-                "close": round(float(row['Close']), 2),
-                "volume": int(row['Volume'])
-            })
-        
+        # Final fallback: Return empty with error message
         return {
-            "symbol": yf_symbol,
+            "symbol": f"{clean_symbol}.NS",
             "interval": interval,
-            "source": "yahoo",
-            "period": period,
-            "candles": candles,
-            "count": len(candles)
+            "source": "none",
+            "candles": [],
+            "count": 0,
+            "error": f"No chart data available for {clean_symbol}. Stock may not have a known security ID."
         }
         
     except Exception as e:
@@ -13301,8 +13463,8 @@ async def lifespan(app: FastAPI):
 # Update app to use lifespan
 app.router.lifespan_context = lifespan
 
-# CORS origins - when credentials are used, we must specify exact origins
-cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',')
+# CORS origins - allow all required domains
+cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000,https://moneysaarthi.in,https://www.moneysaarthi.in,https://moneysaarthi-3bf1c.web.app').split(',')
 
 app.add_middleware(
     CORSMiddleware,

@@ -216,26 +216,26 @@ export default function HomePage() {
           const bankNifty = data.find(i => i.symbol === 'BANKNIFTY');
           const sensex = data.find(i => i.symbol === 'SENSEX');
           
-          setMarketData({
+          setMarketData(prevData => ({
             nifty: nifty ? {
               value: Number(nifty.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
               change: '',
               percent: Number(nifty.change).toFixed(2) + '%',
               positive: nifty.is_positive
-            } : marketData.nifty,
+            } : prevData.nifty,
             bankNifty: bankNifty ? {
               value: Number(bankNifty.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
               change: '',
               percent: Number(bankNifty.change).toFixed(2) + '%',
               positive: bankNifty.is_positive
-            } : marketData.bankNifty,
+            } : prevData.bankNifty,
             sensex: sensex ? {
               value: Number(sensex.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
               change: '',
               percent: Number(sensex.change).toFixed(2) + '%',
               positive: sensex.is_positive
-            } : marketData.sensex
-          });
+            } : prevData.sensex
+          }));
         }
       } catch (e) {
         console.error('Error fetching market data:', e);

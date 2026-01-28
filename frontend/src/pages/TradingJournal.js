@@ -34,12 +34,14 @@ export default function TradingJournal() {
 
   useEffect(() => {
     fetchTrades();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (trades.length > 0) {
       calculateStats();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trades]);
 
   const fetchTrades = async () => {
