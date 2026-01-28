@@ -2,6 +2,8 @@
 
 **Tagline:** Your Smart Financial Companion for F&O Trading
 
+> 📦 **Migrating to Saarthi 2.5?** Check out the [Migration Summary](MIGRATION_SUMMARY.md) for complete instructions on pushing commits to a new repository.
+
 ## 🎯 What is Money Saarthi?
 
 Money Saarthi (meaning "Financial Guide" in Hindi) is a comprehensive F&O trading platform designed for Indian traders. It provides real-time market data, advanced scanners, and educational resources to help traders make informed decisions.
