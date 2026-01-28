@@ -2,7 +2,7 @@
 
 **Tagline:** Your Smart Financial Companion for F&O Trading
 
-> 📦 **Migrating to Saarthi 2.5?** Check out the [Migration Summary](MIGRATION_SUMMARY.md) for complete instructions on pushing commits to a new repository.
+> 📦 **Migrating to Saarthi 2.5?** Start with the [Migration Index](MIGRATION_INDEX.md) for a complete guide on pushing commits to a new repository.
 
 ## 🎯 What is Money Saarthi?
 
