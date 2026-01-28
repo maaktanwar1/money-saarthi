@@ -182,6 +182,7 @@ Visit `http://localhost:3000`
 ## 📖 Documentation
 
 - [Deployment Guide](DEPLOYMENT_GUIDE.md) - Complete deployment instructions
+- [Repository Migration Guide](REPOSITORY_MIGRATION_GUIDE.md) - How to push commits to a new repository
 
 ## 🤝 Contributing
 
