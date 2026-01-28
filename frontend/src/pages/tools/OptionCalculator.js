@@ -234,10 +234,12 @@ export default function OptionCalculator() {
                     onChange={(e) => setLotSize(e.target.value)}
                     className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-orange-500"
                   >
-                    <option value="15">NIFTY (15)</option>
-                    <option value="15">BANKNIFTY (15)</option>
-                    <option value="50">FINNIFTY (25)</option>
-                    <option value="25">Custom</option>
+                    <option value="65">NIFTY (65)</option>
+                    <option value="30">BANKNIFTY (30)</option>
+                    <option value="60">FINNIFTY (60)</option>
+                    <option value="120">MIDCPNIFTY (120)</option>
+                    <option value="10">SENSEX (10)</option>
+                    <option value="50">Custom</option>
                   </select>
                 </div>
                 <div>

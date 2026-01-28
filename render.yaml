@@ -11,6 +11,6 @@ services:
       - key: PYTHON_VERSION
         value: "3.11"
       - key: CORS_ORIGINS
-        value: "https://your-app-name.netlify.app"  # Update after Netlify deployment
+        value: "https://moneysaarthi-3bf1c.web.app,https://moneysaarthi.in"  # Firebase hosting
     healthCheckPath: /api/health
     autoDeploy: true

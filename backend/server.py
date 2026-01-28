@@ -31,6 +31,24 @@ from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 import json
 
+# Import centralized data cache
+try:
+    from services.data_cache import get_cache, DataCache
+    data_cache = get_cache()
+    logging.info("✅ Data cache service loaded (3-min refresh, 5-day persist)")
+except ImportError as e:
+    data_cache = None
+    logging.warning(f"⚠️ Data cache not available: {e}")
+
+# Import real-time cache for tick-by-tick tools
+try:
+    from services.realtime_cache import get_realtime_cache, realtime_cache
+    from services.tools_cache_config import get_tools_summary, BATCH_CACHE_TOOLS, REALTIME_CACHE_TOOLS
+    logging.info("✅ Real-time cache service loaded (30-sec refresh)")
+except ImportError as e:
+    realtime_cache = None
+    logging.warning(f"⚠️ Real-time cache not available: {e}")
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
@@ -165,6 +183,7 @@ SECTOR_CACHE = TTLCache(maxsize=50, ttl=120)  # 2 min cache for sector data
 SWING_CACHE = TTLCache(maxsize=100, ttl=180)  # 3 min cache for swing analysis
 NSE_CACHE = TTLCache(maxsize=100, ttl=60)  # 1 min cache for NSE data
 FII_DII_CACHE = TTLCache(maxsize=10, ttl=300)  # 5 min cache for FII/DII
+TOOLS_CACHE = TTLCache(maxsize=50, ttl=180)  # 3 min cache for expensive tool results
 
 # Rate limiting tracker
 LAST_API_CALL = {"time": 0, "count": 0}
@@ -1269,24 +1288,26 @@ async def get_live_market_data():
 
 @api_router.post("/market/quotes")
 async def get_stock_quotes(symbols: List[str]):
-    """Get live quotes for specified stock symbols"""
+    """Get live quotes for specified stock symbols - uses cache to minimize API calls"""
     if DhanAPI.is_configured():
         return await DhanAPI.get_stock_quotes(symbols)
     else:
-        # Fallback to yfinance
+        # Use cache first to avoid rate limiting
         results = {}
         for symbol in symbols[:10]:  # Limit to 10
             try:
-                ticker = yf.Ticker(f"{symbol}.NS")
-                info = ticker.fast_info
-                results[symbol] = {
-                    "ltp": info.last_price,
-                    "change": info.last_price - info.previous_close if info.previous_close else 0,
-                    "percent": ((info.last_price - info.previous_close) / info.previous_close * 100) if info.previous_close else 0
-                }
+                stock_data = await get_single_stock_from_cache(symbol)
+                if stock_data:
+                    results[symbol] = {
+                        "ltp": stock_data.get("price", 0),
+                        "change": stock_data.get("change", 0),
+                        "percent": stock_data.get("change_pct", 0)
+                    }
+                else:
+                    results[symbol] = {"error": "Not in cache"}
             except:
                 results[symbol] = {"error": "Failed to fetch"}
-        return {"source": "yfinance", "data": results}
+        return {"source": "cache", "data": results}
 
 # NSE F&O stocks list with sector mapping (OFFICIAL NSE F&O List - 208 stocks as of Jan 2026)
 FNO_STOCKS_BY_SECTOR = {
@@ -1933,6 +1954,331 @@ async def fetch_stocks_batch(symbols: List[str], delay: float = 0.1) -> List[Opt
             await asyncio.sleep(delay)
     
     return results
+
+
+# ==================== CENTRALIZED DATA CACHE ====================
+
+async def fetch_all_fno_stocks_for_cache() -> List[Dict]:
+    """
+    Fetch all FNO stocks data for caching.
+    This is called once and cached for 5 days.
+    """
+    logging.info(f"Starting to fetch {len(FNO_STOCKS)} FNO stocks for cache...")
+    
+    all_stocks = []
+    batch_size = 10
+    
+    for i in range(0, len(FNO_STOCKS), batch_size):
+        batch = FNO_STOCKS[i:i + batch_size]
+        logging.info(f"Fetching batch {i//batch_size + 1}/{(len(FNO_STOCKS) + batch_size - 1)//batch_size}")
+        
+        tasks = [fetch_stock_data(symbol) for symbol in batch]
+        results = await asyncio.gather(*tasks)
+        
+        for result in results:
+            if result:
+                all_stocks.append(result)
+        
+        # Delay between batches
+        if i + batch_size < len(FNO_STOCKS):
+            await asyncio.sleep(0.2)
+    
+    logging.info(f"Cache fetch complete: {len(all_stocks)} stocks fetched successfully")
+    return all_stocks
+
+
+async def get_stocks_from_cache_or_fetch(symbols: List[str] = None, use_cache: bool = True) -> List[Dict]:
+    """
+    Get stock data from cache if available, otherwise fetch fresh.
+    This is the main function scanners should use.
+    """
+    global data_cache
+    
+    if data_cache and use_cache and data_cache.is_cache_valid():
+        logging.info("Using cached stock data")
+        cached_stocks = data_cache.get_all_stocks()
+        
+        # If specific symbols requested, filter
+        if symbols:
+            symbol_set = set(s.upper().replace('.NS', '') for s in symbols)
+            return [s for s in cached_stocks if s.get('symbol', '').upper().replace('.NS', '') in symbol_set]
+        
+        return cached_stocks
+    
+    # Cache not valid, fetch fresh
+    logging.info("Cache not valid, fetching fresh data...")
+    
+    if symbols:
+        return await fetch_stocks_batch(symbols, delay=0.15)
+    else:
+        stocks = await fetch_stocks_batch(FNO_STOCKS[:50], delay=0.15)
+        
+        # Update cache if available
+        if data_cache and stocks:
+            data_cache._data['stocks'] = stocks
+            data_cache._last_fetch = datetime.now()
+            data_cache._save_to_file()
+        
+        return stocks
+
+
+async def get_single_stock_from_cache(symbol: str) -> Optional[Dict]:
+    """
+    Get a single stock from cache to avoid API calls.
+    Falls back to direct fetch only if cache is empty.
+    """
+    symbol_clean = symbol.upper().replace('.NS', '')
+    
+    # Try cache first
+    if data_cache and data_cache.is_cache_valid():
+        cached_stocks = data_cache.get_all_stocks()
+        for stock in cached_stocks:
+            stock_symbol = stock.get('symbol', '').upper().replace('.NS', '')
+            if stock_symbol == symbol_clean:
+                return stock
+    
+    # Only fetch if not in cache (minimize API calls)
+    logging.info(f"Stock {symbol} not in cache, fetching individually...")
+    return await fetch_stock_data(f"{symbol_clean}.NS")
+
+
+# Cache status and refresh endpoints
+@api_router.get("/cache/status")
+async def get_cache_status():
+    """Get current cache status"""
+    if not data_cache:
+        return {"status": "unavailable", "message": "Cache service not loaded"}
+    
+    return {
+        "status": "ok",
+        "cache_info": data_cache.get_cache_info(),
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+@api_router.post("/cache/refresh")
+async def refresh_cache(force: bool = False):
+    """
+    Manually trigger a cache refresh.
+    - force=false: Only refresh if cache is expired
+    - force=true: Force refresh even if cache is valid
+    """
+    if not data_cache:
+        raise HTTPException(status_code=500, detail="Cache service not loaded")
+    
+    result = await data_cache.fetch_and_cache(fetch_all_fno_stocks_for_cache, force=force)
+    
+    return {
+        "result": result,
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+@api_router.get("/cache/stocks")
+async def get_cached_stocks(limit: int = None, filter_type: str = None):
+    """
+    Get stocks from cache.
+    filter_type: 'gainers', 'losers', 'high_volume'
+    """
+    if not data_cache:
+        raise HTTPException(status_code=500, detail="Cache service not loaded")
+    
+    cache_info = data_cache.get_cache_info()
+    
+    if filter_type == 'gainers':
+        stocks = data_cache.get_gainers(limit or 15)
+    elif filter_type == 'losers':
+        stocks = data_cache.get_losers(limit or 15)
+    elif filter_type == 'high_volume':
+        stocks = data_cache.get_high_volume(limit=limit or 20)
+    else:
+        stocks = data_cache.get_all_stocks()
+        if limit:
+            stocks = stocks[:limit]
+    
+    return {
+        "stocks": stocks,
+        "count": len(stocks),
+        "cache_info": cache_info,
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+# ==================== TOOLS LISTING WITH CACHE INFO ====================
+
+@api_router.get("/tools/list")
+async def get_tools_list():
+    """
+    Get complete list of all tools organized by cache type:
+    - Batch Cache (3-min): Scanners and analytical tools
+    - Real-time Cache (30-sec): Tick-by-tick data tools  
+    - Static: Reference data (daily updates)
+    """
+    try:
+        from services.tools_cache_config import get_tools_summary
+        summary = get_tools_summary()
+        
+        # Add cache status
+        batch_info = data_cache.get_cache_info() if data_cache else {"status": "unavailable"}
+        realtime_info = realtime_cache.get_status() if realtime_cache else {"status": "unavailable"}
+        
+        return {
+            "status": "ok",
+            "tools": summary,
+            "cache_status": {
+                "batch_3min": batch_info,
+                "realtime_30sec": realtime_info
+            },
+            "timestamp": datetime.now().isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Error getting tools list: {e}")
+        return {
+            "status": "error",
+            "message": str(e),
+            "tools": {
+                "batch_cache_3min": {
+                    "description": "Tools updated every 3 minutes",
+                    "categories": {
+                        "scanners": ["gainers", "losers", "high-volume", "swing", "reversals", "breakouts", "market-pulse"],
+                        "analysis": ["sector-performance", "swing-spectrum", "momentum-matrix", "fno-heatmap"],
+                        "market_data": ["gainers-losers", "sector-performance", "52week-high-low", "fii-dii"]
+                    }
+                },
+                "realtime_cache_30sec": {
+                    "description": "Tools needing tick-by-tick data (30-second cache)",
+                    "categories": {
+                        "live_pricing": ["market/live", "market/quotes", "ticker-data"],
+                        "options": ["option-chain", "option-apex", "iv-skew", "gex", "oi-compass"],
+                        "charts": ["intraday-chart", "chart-data", "signals"]
+                    }
+                }
+            }
+        }
+
+
+@api_router.get("/cache/realtime/status")
+async def get_realtime_cache_status():
+    """Get status of real-time (30-second) cache"""
+    if not realtime_cache:
+        return {"status": "unavailable", "message": "Real-time cache not loaded"}
+    
+    return {
+        "status": "ok",
+        "cache": realtime_cache.get_status(),
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+@api_router.post("/cache/realtime/clear")
+async def clear_realtime_cache():
+    """Clear all real-time cache entries"""
+    if not realtime_cache:
+        raise HTTPException(status_code=500, detail="Real-time cache not loaded")
+    
+    realtime_cache.invalidate_all()
+    return {
+        "status": "ok",
+        "message": "Real-time cache cleared",
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+# ==================== STRATEGY LOT SIZES & CONFIG ====================
+
+@api_router.get("/strategy/delta-neutral/lot-sizes")
+async def get_strategy_lot_sizes():
+    """
+    Get official NSE F&O lot sizes for all indices and stocks.
+    Updated as per NSE circular effective Jan 2026.
+    Frontend should fetch this instead of hardcoding.
+    """
+    # Index lot sizes (NSE Official Jan 2026)
+    index_lot_sizes = {
+        "NIFTY": 65,
+        "BANKNIFTY": 30,
+        "FINNIFTY": 60,
+        "MIDCPNIFTY": 120,
+        "NIFTYNXT50": 25,
+        "SENSEX": 10
+    }
+    
+    # Stock lot sizes from the FNO_LOT_SIZES constant
+    stock_lot_sizes = {k: v for k, v in FNO_LOT_SIZES.items() 
+                       if k not in ["BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTY", "NIFTYNXT50"]}
+    
+    return {
+        "index_lot_sizes": index_lot_sizes,
+        "stock_lot_sizes": stock_lot_sizes,
+        "source": "NSE Circular Jan 2026",
+        "last_updated": "2026-01-01",
+        "timestamp": datetime.now().isoformat()
+    }
+
+
+@api_router.get("/strategy/delta-neutral/strategy-config")
+async def get_strategy_config():
+    """
+    Get research-based configuration for delta-neutral strategies.
+    These settings are optimized for Indian markets.
+    """
+    return {
+        "delta_neutral": {
+            "target_delta": 0.0,
+            "delta_tolerance": 0.05,
+            "rebalance_threshold": 0.10,
+            "min_dte": 15,
+            "max_dte": 45,
+            "optimal_dte": 30,
+            "stop_loss_pct": 20,
+            "profit_target_pct": 30,
+            "description": "Straddle/Strangle with delta hedging"
+        },
+        "iron_condor": {
+            "wing_width": 200,
+            "short_delta": 0.16,
+            "long_delta": 0.05,
+            "min_premium_pct": 1.5,
+            "max_loss_multiple": 2,
+            "target_dte": 30,
+            "roll_at_dte": 7,
+            "description": "Safe range-bound strategy"
+        },
+        "theta_decay": {
+            "target_theta_pct": 0.5,
+            "min_iv_rank": 30,
+            "max_delta": 0.30,
+            "optimal_dte": 45,
+            "profit_at_pct": 50,
+            "description": "Premium selling for time decay"
+        },
+        "wheel": {
+            "put_delta": 0.30,
+            "call_delta": 0.30,
+            "target_dte": 30,
+            "roll_at_dte": 5,
+            "min_premium_pct": 1.5,
+            "description": "Cash-secured puts to covered calls"
+        },
+        "momentum": {
+            "min_price_change_pct": 1.5,
+            "min_volume_surge": 2.0,
+            "rsi_oversold": 30,
+            "rsi_overbought": 70,
+            "max_dte": 14,
+            "stop_loss_pct": 30,
+            "profit_target_pct": 50,
+            "description": "Buy options on momentum breakouts"
+        },
+        "recommended_capital": {
+            "delta_neutral": 500000,
+            "iron_condor": 300000,
+            "theta_decay": 500000,
+            "wheel": 500000,
+            "momentum": 200000
+        },
+        "timestamp": datetime.now().isoformat()
+    }
 
 
 # ==================== AUTH ROUTES ====================
@@ -4418,7 +4764,7 @@ async def get_sector_performance():
         
         for sector, stocks in list(FNO_STOCKS_BY_SECTOR.items()):
             batch_stocks = stocks[:8]  # Sample 8 stocks per sector
-            results = await fetch_stocks_batch(batch_stocks, delay=0.1)
+            results = await get_stocks_from_cache_or_fetch(batch_stocks)
             valid_results = [r for r in results if r is not None]
             
             if valid_results:
@@ -4489,7 +4835,7 @@ async def get_sector_stocks_detailed(sector_name: str, sort_by: str = "change"):
             raise HTTPException(status_code=404, detail=f"Sector '{sector_name}' not found")
         
         stocks = FNO_STOCKS_BY_SECTOR[sector_key]
-        results = await fetch_stocks_batch(stocks, delay=0.15)
+        results = await get_stocks_from_cache_or_fetch(stocks)
         valid_results = [r for r in results if r is not None]
         
         # Calculate additional metrics for each stock
@@ -4828,17 +5174,9 @@ async def get_market_stats():
 
 @api_router.get("/ticker-data")
 async def get_ticker_data():
-    """Get all indices data for running ticker - tries Dhan, NSE, then Yahoo Finance"""
+    """Get all indices data for running ticker from NSE"""
     try:
-        # Try Dhan API first for real-time data
-        if DhanAPI.is_configured():
-            try:
-                # For now, Dhan doesn't have direct index data, so we fall through
-                pass
-            except Exception as dhan_error:
-                logging.warning(f"Dhan ticker fetch failed: {dhan_error}")
-        
-        # Try NSE for accurate real-time data
+        # Use NSE for accurate real-time index data
         try:
             nse_indices = await NSEIndia.get_all_indices()
             if nse_indices:
@@ -5135,12 +5473,21 @@ async def get_nse_market_status():
 @api_router.get("/nse/option-chain/{symbol}")
 async def get_nse_option_chain(symbol: str = "NIFTY"):
     """
-    Get option chain data from NSE
+    Get option chain data from NSE (30-second cache for tick-by-tick data)
     Returns: Calls, Puts, OI, IV for all strikes
     Falls back to simulated data if NSE API is unavailable
     """
     try:
         symbol = symbol.upper()
+        cache_key = f"option_chain:{symbol}"
+        
+        # Check realtime cache first (30-second cache)
+        if realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
+        
         data = await NSEIndia.get_option_chain(symbol)
         
         # If NSE returns empty data, generate simulated option chain
@@ -5152,7 +5499,7 @@ async def get_nse_option_chain(symbol: str = "NIFTY"):
         records = data.get("records", {})
         filtered_data = data.get("filtered", {})
         
-        return {
+        result = {
             "symbol": symbol,
             "timestamp": records.get("timestamp", ""),
             "underlying_value": records.get("underlyingValue", 0),
@@ -5165,8 +5512,16 @@ async def get_nse_option_chain(symbol: str = "NIFTY"):
             "total_put_volume": filtered_data.get("PE", {}).get("totVol", 0),
             "pcr_oi": round(filtered_data.get("PE", {}).get("totOI", 0) / max(filtered_data.get("CE", {}).get("totOI", 1), 1), 2),
             "pcr_volume": round(filtered_data.get("PE", {}).get("totVol", 0) / max(filtered_data.get("CE", {}).get("totVol", 1), 1), 2),
-            "source": "nse_live"
+            "source": "nse_live",
+            "cache_type": "realtime_30sec",
+            "from_cache": False
         }
+        
+        # Store in realtime cache
+        if realtime_cache:
+            realtime_cache.set(cache_key, result)
+        
+        return result
         
     except HTTPException:
         raise
@@ -5184,19 +5539,29 @@ async def _generate_simulated_option_chain(symbol: str):
     """
     Generate option chain when NSE API is unavailable.
     Uses Black-Scholes based calculations instead of random values.
-    Falls back to cached data if available.
+    Also uses realtime cache for 30-second caching.
     """
     import math
     from datetime import datetime, timedelta
     
+    # Check realtime cache first
+    cache_key = f"option_chain_sim:{symbol.upper()}"
+    if realtime_cache:
+        cached = realtime_cache.get(cache_key)
+        if cached:
+            cached['from_cache'] = True
+            return cached
+    
     global _option_chain_cache, _option_chain_cache_time
     
-    # Check if we have recent cached data (within last 30 mins)
+    # Check if we have recent cached data (within last 30 mins) - as secondary fallback
     if symbol in _option_chain_cache:
         cache_time = _option_chain_cache_time.get(symbol, datetime.min)
         if (datetime.now() - cache_time).total_seconds() < 1800:  # 30 minutes
             cached = _option_chain_cache[symbol].copy()
             cached["source"] = "cached"
+            cached["cache_type"] = "realtime_30sec"
+            cached["from_cache"] = True
             return cached
     
     # Get spot price from yfinance
@@ -5348,12 +5713,19 @@ async def _generate_simulated_option_chain(symbol: str):
         "total_put_volume": total_put_vol,
         "pcr_oi": round(total_put_oi / max(total_call_oi, 1), 2),
         "pcr_volume": round(total_put_vol / max(total_call_vol, 1), 2),
-        "source": "calculated_fallback"
+        "source": "calculated_fallback",
+        "cache_type": "realtime_30sec",
+        "from_cache": False
     }
     
-    # Cache the result
+    # Cache the result in both caches
     _option_chain_cache[symbol] = result
     _option_chain_cache_time[symbol] = datetime.now()
+    
+    # Also store in realtime cache for 30-sec fast access
+    if realtime_cache:
+        cache_key = f"option_chain_sim:{symbol.upper()}"
+        realtime_cache.set(cache_key, result)
     
     return result
 
@@ -6062,10 +6434,11 @@ async def get_day_gainers():
     """
     Advanced Day Gainers Scanner
     Finds stocks with strong upward momentum + volume confirmation
+    Uses cached data when available to prevent rate limiting.
     """
     try:
-        stock_batch = FNO_STOCKS[:40]
-        results = await fetch_stocks_batch(stock_batch, delay=0.15)
+        # Use cache if available, otherwise fetch fresh
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:40])
         
         valid_results = [r for r in results if r is not None and r.get("change_pct", 0) > 0]
         
@@ -6143,8 +6516,8 @@ async def get_day_losers():
     ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
-        stock_batch = FNO_STOCKS[:40]
-        results = await fetch_stocks_batch(stock_batch, delay=0.15)
+        # Use cache if available
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:40])
         
         valid_results = [r for r in results if r is not None and r.get("change_pct", 0) < 0]
         sorted_stocks = sorted(valid_results, key=lambda x: x["change_pct"])
@@ -6389,7 +6762,8 @@ async def get_high_volume_scanner():
     ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
-        results = await fetch_stocks_batch(FNO_STOCKS[:50], delay=0.15)
+        # Use cache if available
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:50])
         
         valid_results = [r for r in results if r is not None]
         
@@ -6621,7 +6995,8 @@ async def get_swing_scanner():
     ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
-        results = await fetch_stocks_batch(FNO_STOCKS[:40], delay=0.15)
+        # Use cache if available
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:40])
         
         valid_results = [r for r in results if r is not None]
         
@@ -6854,6 +7229,525 @@ async def get_swing_scanner():
     except Exception as e:
         logging.error(f"Error fetching swing scanner: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/scanners/reversals")
+@api_router.get("/scanners/reversal-radar")
+async def get_reversal_radar():
+    """
+    Reversal Radar Scanner v2.0
+    Identifies stocks showing potential trend reversal patterns
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Multi-Factor Reversal Detection (100 points)
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    1. OVERSOLD CONDITIONS (30 points max)
+       - RSI < 30 = Extremely oversold
+       - Price significantly below key EMAs
+       - Extended decline (>5% in recent sessions)
+    
+    2. REVERSAL CANDLESTICK PATTERNS (25 points max)
+       - Hammer/Inverted Hammer formations
+       - Morning Star / Bullish Engulfing
+       - Doji at support levels
+    
+    3. VOLUME DIVERGENCE (20 points max)
+       - Declining volume on price drops = selling exhaustion
+       - Volume spike on recovery attempt = buyers stepping in
+       - Volume divergence (price lower, volume decreasing)
+    
+    4. SUPPORT LEVEL PROXIMITY (15 points max)
+       - Near 200 EMA (major support)
+       - Near recent swing low
+       - Near psychological round numbers
+    
+    5. MOMENTUM DIVERGENCE (10 points max)
+       - Price making lower lows
+       - RSI/MACD making higher lows = bullish divergence
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    ENTRY RULES FOR REVERSAL PLAYS:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Entry: After bullish confirmation candle (close > previous high)
+    - Stop Loss: Below the recent swing low / reversal candle low
+    - Target 1: Previous resistance / 20 EMA
+    - Target 2: 50 EMA for swing continuation
+    - Time Frame: Best for swing trades (3-10 days)
+    ═══════════════════════════════════════════════════════════════════════════════
+    """
+    try:
+        # Use cache if available
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:50])
+        
+        valid_results = [r for r in results if r is not None]
+        
+        reversal_candidates = []
+        for stock in valid_results:
+            price = stock.get("price", 0)
+            if price <= 0:
+                continue
+                
+            change_pct = stock.get("change_pct", 0)
+            volume_ratio = stock.get("volume_ratio", 1)
+            day_high = stock.get("day_high", price)
+            day_low = stock.get("day_low", price)
+            open_price = stock.get("open_price", price)
+            prev_close = stock.get("prev_close", price)
+            ema_20 = stock.get("ema_20", price)
+            ema_50 = stock.get("ema_50", price)
+            ema_200 = stock.get("ema_200", price)
+            
+            # Calculate derived metrics
+            day_range = max(day_high - day_low, price * 0.005)
+            range_position = (price - day_low) / day_range if day_range > 0 else 0.5
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # IDENTIFY POTENTIAL REVERSAL SETUPS
+            # ═══════════════════════════════════════════════════════════════════
+            
+            reversal_score = 0
+            signals = []
+            reversal_type = None
+            
+            # Calculate distances from EMAs
+            dist_from_20 = ((price - ema_20) / ema_20 * 100) if ema_20 > 0 else 0
+            dist_from_50 = ((price - ema_50) / ema_50 * 100) if ema_50 > 0 else 0
+            dist_from_200 = ((price - ema_200) / ema_200 * 100) if ema_200 > 0 else 0
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 1. BULLISH REVERSAL CONDITIONS (for oversold bounce)
+            # ═══════════════════════════════════════════════════════════════════
+            
+            is_bullish_reversal = False
+            
+            # A. Oversold + Recovery Pattern
+            if change_pct < -2 and range_position > 0.5:
+                # Price dropped but recovered from lows
+                reversal_score += 25
+                signals.append("🔄 Recovery from lows")
+                is_bullish_reversal = True
+            
+            # B. Near major support (200 EMA) with bounce
+            if -5 < dist_from_200 < 2 and change_pct > -1:
+                reversal_score += 20
+                signals.append("📍 Near 200 EMA support")
+                is_bullish_reversal = True
+            
+            # C. Extended decline + volume exhaustion
+            if dist_from_20 < -3 and volume_ratio < 1.0:
+                reversal_score += 15
+                signals.append("📉 Selling exhaustion")
+                is_bullish_reversal = True
+            
+            # D. Hammer-like pattern (small body, long lower wick)
+            body_size = abs(price - open_price)
+            lower_wick = min(open_price, price) - day_low
+            if lower_wick > body_size * 2 and range_position > 0.6:
+                reversal_score += 20
+                signals.append("🔨 Hammer pattern")
+                is_bullish_reversal = True
+            
+            # E. Price at swing low with volume spike (potential accumulation)
+            if range_position < 0.3 and volume_ratio > 1.5 and change_pct > -2:
+                reversal_score += 18
+                signals.append("💰 Accumulation at lows")
+                is_bullish_reversal = True
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 2. BEARISH REVERSAL CONDITIONS (for overbought pullback)
+            # ═══════════════════════════════════════════════════════════════════
+            
+            is_bearish_reversal = False
+            
+            # A. Overbought + Rejection Pattern
+            if change_pct > 2 and range_position < 0.5:
+                # Price rallied but got rejected from highs
+                reversal_score += 20
+                signals.append("🔻 Rejected from highs")
+                is_bearish_reversal = True
+            
+            # B. Extended above 20 EMA with weakness
+            if dist_from_20 > 5 and change_pct < 0:
+                reversal_score += 15
+                signals.append("📈 Overextended pullback")
+                is_bearish_reversal = True
+            
+            # C. Shooting star pattern (small body, long upper wick)
+            upper_wick = day_high - max(open_price, price)
+            if upper_wick > body_size * 2 and range_position < 0.4:
+                reversal_score += 18
+                signals.append("⭐ Shooting star")
+                is_bearish_reversal = True
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 3. VOLUME CONFIRMATION
+            # ═══════════════════════════════════════════════════════════════════
+            
+            if volume_ratio > 1.5:
+                reversal_score += 10
+                signals.append(f"📊 High volume ({volume_ratio:.1f}×)")
+            elif volume_ratio > 1.2:
+                reversal_score += 5
+            elif volume_ratio < 0.7:
+                reversal_score -= 10
+                signals.append("Low volume - weak signal")
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # FILTER & CATEGORIZE
+            # ═══════════════════════════════════════════════════════════════════
+            
+            # Only include stocks with reasonable reversal score
+            if reversal_score >= 25:
+                
+                # Determine reversal type
+                if is_bullish_reversal and not is_bearish_reversal:
+                    reversal_type = "BULLISH REVERSAL"
+                    signal_color = "#22c55e"  # Green
+                    trade_action = "Watch for bullish confirmation"
+                elif is_bearish_reversal and not is_bullish_reversal:
+                    reversal_type = "BEARISH REVERSAL"
+                    signal_color = "#ef4444"  # Red
+                    trade_action = "Watch for bearish confirmation"
+                elif is_bullish_reversal and is_bearish_reversal:
+                    # Mixed signals - needs more confirmation
+                    if change_pct > 0:
+                        reversal_type = "POTENTIAL BULLISH"
+                        signal_color = "#84cc16"
+                        trade_action = "Wait for clearer direction"
+                    else:
+                        reversal_type = "POTENTIAL BEARISH"
+                        signal_color = "#f97316"
+                        trade_action = "Wait for clearer direction"
+                else:
+                    reversal_type = "WATCH"
+                    signal_color = "#eab308"
+                    trade_action = "Monitor for setup"
+                
+                # Calculate entry/stop/target
+                if "BULLISH" in reversal_type:
+                    entry = price
+                    stop_loss = day_low * 0.995  # Below day low
+                    target = min(ema_20, prev_close) if ema_20 > price else price * 1.03
+                else:
+                    entry = price
+                    stop_loss = day_high * 1.005  # Above day high
+                    target = max(ema_50, price * 0.97)
+                
+                risk = abs(entry - stop_loss)
+                reward = abs(target - entry)
+                risk_reward = reward / risk if risk > 0 else 1
+                
+                reversal_candidates.append({
+                    "symbol": str(stock["symbol"]),
+                    "name": str(stock.get("name", stock["symbol"])),
+                    "price": float(round(price, 2)),
+                    "change": f"{'+' if change_pct >= 0 else ''}{change_pct:.2f}%",
+                    "change_pct": float(round(change_pct, 2)),
+                    "volume_ratio": float(round(volume_ratio, 2)),
+                    "range_position": float(round(range_position * 100, 0)),
+                    "reversal_score": int(min(100, reversal_score)),
+                    "reversal_type": str(reversal_type),
+                    "signal": str(reversal_type),
+                    "signal_color": str(signal_color),
+                    "trade_action": str(trade_action),
+                    "entry": float(round(entry, 2)),
+                    "stop_loss": float(round(stop_loss, 2)),
+                    "target": float(round(target, 2)),
+                    "risk_reward": float(round(risk_reward, 2)),
+                    "signals": signals[:3],
+                    "ema_distances": {
+                        "from_20": float(round(dist_from_20, 2)),
+                        "from_50": float(round(dist_from_50, 2)),
+                        "from_200": float(round(dist_from_200, 2))
+                    }
+                })
+        
+        # Sort by reversal score
+        sorted_reversals = sorted(reversal_candidates, key=lambda x: x.get("reversal_score", 0), reverse=True)
+        
+        # Categorize
+        bullish = [s for s in sorted_reversals if "BULLISH" in s.get("reversal_type", "")]
+        bearish = [s for s in sorted_reversals if "BEARISH" in s.get("reversal_type", "")]
+        
+        return {
+            "timestamp": datetime.now().isoformat(),
+            "methodology": {
+                "description": "Multi-Factor Reversal Pattern Detection",
+                "factors": ["Oversold/Overbought", "Candlestick Patterns", "Volume Divergence", "EMA Support/Resistance"],
+                "best_for": "Swing trading reversal setups (3-10 days)"
+            },
+            "summary": {
+                "total_scanned": len(valid_results),
+                "reversals_found": len(sorted_reversals),
+                "bullish_count": len(bullish),
+                "bearish_count": len(bearish)
+            },
+            "categories": {
+                "bullish_reversals": bullish[:7],
+                "bearish_reversals": bearish[:7]
+            },
+            "all_reversals": sorted_reversals[:15]
+        }
+    except Exception as e:
+        logging.error(f"Error fetching reversal radar: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/scanners/breakouts")
+@api_router.get("/scanners/breakout-beacon")
+async def get_breakout_beacon():
+    """
+    Breakout Beacon Scanner v2.0
+    Identifies stocks breaking out of consolidation with volume confirmation
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    METHODOLOGY - Multi-Factor Breakout Detection (100 points)
+    ═══════════════════════════════════════════════════════════════════════════════
+    
+    1. PRICE BREAKOUT (35 points max)
+       - Breaking above day high with momentum
+       - Breaking above previous resistance levels
+       - New 52-week highs or multi-day highs
+    
+    2. VOLUME SURGE (30 points max)
+       - Volume > 2× average = strong breakout confirmation
+       - Volume spike on price expansion = institutions buying
+       - Higher volume than previous sessions
+    
+    3. MOMENTUM STRENGTH (20 points max)
+       - Strong positive % change (>2%)
+       - Price near day high (>85% of range)
+       - Closing strength indicator
+    
+    4. TREND ALIGNMENT (15 points max)
+       - Price above key EMAs (20, 50, 200)
+       - EMAs in bullish alignment
+       - Breaking out in direction of trend
+    
+    ═══════════════════════════════════════════════════════════════════════════════
+    ENTRY RULES FOR BREAKOUT TRADES:
+    ═══════════════════════════════════════════════════════════════════════════════
+    - Entry: On close above breakout level OR on pullback to breakout zone
+    - Stop Loss: Below the breakout candle low or consolidation low
+    - Target 1: 1.5× risk distance
+    - Target 2: 2.5× risk distance (trail stop)
+    - Volume: Must have >1.5× average volume for valid breakout
+    ═══════════════════════════════════════════════════════════════════════════════
+    """
+    try:
+        # Use cache if available
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:50])
+        
+        valid_results = [r for r in results if r is not None]
+        
+        breakout_candidates = []
+        for stock in valid_results:
+            price = stock.get("price", 0)
+            if price <= 0:
+                continue
+                
+            change_pct = stock.get("change_pct", 0)
+            volume_ratio = stock.get("volume_ratio", 1)
+            day_high = stock.get("day_high", price)
+            day_low = stock.get("day_low", price)
+            open_price = stock.get("open_price", price)
+            prev_close = stock.get("prev_close", price)
+            ema_20 = stock.get("ema_20", price)
+            ema_50 = stock.get("ema_50", price)
+            ema_200 = stock.get("ema_200", price)
+            
+            # Calculate derived metrics
+            day_range = max(day_high - day_low, price * 0.005)
+            range_position = (price - day_low) / day_range if day_range > 0 else 0.5
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # BREAKOUT SCORING
+            # ═══════════════════════════════════════════════════════════════════
+            
+            breakout_score = 0
+            signals = []
+            breakout_type = None
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 1. PRICE BREAKOUT SCORE (35 points max)
+            # ═══════════════════════════════════════════════════════════════════
+            
+            # A. Breaking day high with strong close
+            if price >= day_high * 0.995 and change_pct > 1:
+                breakout_score += 20
+                signals.append("🚀 At Day High")
+            elif range_position > 0.9:
+                breakout_score += 15
+                signals.append("📈 Near Day High")
+            elif range_position > 0.8:
+                breakout_score += 10
+            
+            # B. Strong gap up maintained
+            gap_pct = ((open_price - prev_close) / prev_close * 100) if prev_close > 0 else 0
+            if gap_pct > 1 and price > open_price:
+                breakout_score += 15
+                signals.append(f"⬆️ Gap Up +{gap_pct:.1f}%")
+            elif gap_pct > 0.5 and price >= open_price:
+                breakout_score += 8
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 2. VOLUME SURGE SCORE (30 points max)
+            # ═══════════════════════════════════════════════════════════════════
+            
+            if volume_ratio > 3.0:
+                breakout_score += 30
+                signals.append(f"💥 Extreme Volume ({volume_ratio:.1f}×)")
+            elif volume_ratio > 2.0:
+                breakout_score += 25
+                signals.append(f"🔥 High Volume ({volume_ratio:.1f}×)")
+            elif volume_ratio > 1.5:
+                breakout_score += 18
+                signals.append(f"📊 Above Avg Volume ({volume_ratio:.1f}×)")
+            elif volume_ratio > 1.2:
+                breakout_score += 10
+            elif volume_ratio < 0.8:
+                breakout_score -= 10
+                signals.append("⚠️ Low Volume")
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 3. MOMENTUM STRENGTH (20 points max)
+            # ═══════════════════════════════════════════════════════════════════
+            
+            if change_pct > 4:
+                breakout_score += 20
+                signals.append(f"🔥 Strong Momentum +{change_pct:.1f}%")
+            elif change_pct > 2.5:
+                breakout_score += 16
+                signals.append(f"💪 Good Momentum +{change_pct:.1f}%")
+            elif change_pct > 1.5:
+                breakout_score += 12
+            elif change_pct > 0.5:
+                breakout_score += 6
+            elif change_pct < 0:
+                breakout_score -= 5
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # 4. TREND ALIGNMENT (15 points max)
+            # ═══════════════════════════════════════════════════════════════════
+            
+            above_20 = price > ema_20
+            above_50 = price > ema_50
+            above_200 = price > ema_200
+            
+            if above_20 and above_50 and above_200:
+                if ema_20 > ema_50 > ema_200:
+                    breakout_score += 15
+                    signals.append("✅ Perfect Trend")
+                else:
+                    breakout_score += 12
+                    signals.append("📈 Above All EMAs")
+            elif above_50 and above_200:
+                breakout_score += 8
+            elif above_200:
+                breakout_score += 4
+            
+            # ═══════════════════════════════════════════════════════════════════
+            # FILTER & CATEGORIZE
+            # ═══════════════════════════════════════════════════════════════════
+            
+            # Only include stocks showing breakout characteristics
+            if breakout_score >= 30 and change_pct > 0:
+                
+                # Determine breakout type
+                if breakout_score >= 75 and volume_ratio > 2.0:
+                    breakout_type = "STRONG BREAKOUT"
+                    signal_color = "#22c55e"
+                    trade_action = "High conviction - Enter on confirmation"
+                    confidence = 85
+                elif breakout_score >= 60 and volume_ratio > 1.5:
+                    breakout_type = "BREAKOUT"
+                    signal_color = "#84cc16"
+                    trade_action = "Good setup - Wait for close confirmation"
+                    confidence = 72
+                elif breakout_score >= 45:
+                    breakout_type = "POTENTIAL BREAKOUT"
+                    signal_color = "#eab308"
+                    trade_action = "Watch for volume pickup"
+                    confidence = 58
+                else:
+                    breakout_type = "EARLY SIGNAL"
+                    signal_color = "#06b6d4"
+                    trade_action = "Add to watchlist"
+                    confidence = 45
+                
+                # Calculate entry/stop/target
+                entry = price
+                stop_loss = min(day_low * 0.995, open_price * 0.99)
+                risk = entry - stop_loss
+                target_1 = entry + (risk * 1.5)
+                target_2 = entry + (risk * 2.5)
+                
+                risk_pct = (risk / entry * 100) if entry > 0 else 2
+                risk_reward = 1.5 if risk > 0 else 1
+                
+                breakout_candidates.append({
+                    "symbol": str(stock["symbol"]),
+                    "name": str(stock.get("name", stock["symbol"])),
+                    "price": float(round(price, 2)),
+                    "change": f"+{change_pct:.2f}%" if change_pct >= 0 else f"{change_pct:.2f}%",
+                    "change_pct": float(round(change_pct, 2)),
+                    "volume_ratio": float(round(volume_ratio, 2)),
+                    "range_position": float(round(range_position * 100, 0)),
+                    "breakout_score": int(min(100, breakout_score)),
+                    "breakout_type": str(breakout_type),
+                    "signal": str(breakout_type),
+                    "signal_color": str(signal_color),
+                    "trade_action": str(trade_action),
+                    "confidence": int(confidence),
+                    "entry": float(round(entry, 2)),
+                    "stop_loss": float(round(stop_loss, 2)),
+                    "target_1": float(round(target_1, 2)),
+                    "target_2": float(round(target_2, 2)),
+                    "risk_pct": float(round(risk_pct, 2)),
+                    "risk_reward": float(round(risk_reward, 1)),
+                    "signals": signals[:4],
+                    "gap_pct": float(round(gap_pct, 2)),
+                    "trend_status": {
+                        "above_20": above_20,
+                        "above_50": above_50,
+                        "above_200": above_200
+                    }
+                })
+        
+        # Sort by breakout score
+        sorted_breakouts = sorted(breakout_candidates, key=lambda x: x.get("breakout_score", 0), reverse=True)
+        
+        # Categorize by strength
+        strong = [s for s in sorted_breakouts if s.get("breakout_type") == "STRONG BREAKOUT"]
+        regular = [s for s in sorted_breakouts if s.get("breakout_type") == "BREAKOUT"]
+        potential = [s for s in sorted_breakouts if s.get("breakout_type") == "POTENTIAL BREAKOUT"]
+        
+        return {
+            "timestamp": datetime.now().isoformat(),
+            "methodology": {
+                "description": "Multi-Factor Breakout Detection with Volume Confirmation",
+                "factors": ["Price Breakout", "Volume Surge", "Momentum Strength", "Trend Alignment"],
+                "best_for": "Momentum trading and swing entries"
+            },
+            "summary": {
+                "total_scanned": len(valid_results),
+                "breakouts_found": len(sorted_breakouts),
+                "strong_breakouts": len(strong),
+                "regular_breakouts": len(regular),
+                "potential_breakouts": len(potential)
+            },
+            "categories": {
+                "strong_breakouts": strong[:5],
+                "breakouts": regular[:5],
+                "potential_breakouts": potential[:5]
+            },
+            "all_breakouts": sorted_breakouts[:15]
+        }
+    except Exception as e:
+        logging.error(f"Error fetching breakout beacon: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @api_router.get("/scanners/option-apex")
 async def get_option_apex():
@@ -7189,7 +8083,7 @@ async def get_option_apex():
 async def get_positional_buildups(buildup_type: str = "long_buildup"):
     """Fetch positional buildups"""
     try:
-        results = await fetch_stocks_batch(FNO_STOCKS[:20], delay=0.2)
+        results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:20])
         
         valid_results = [r for r in results if r is not None]
         buildups = []
@@ -7233,7 +8127,7 @@ async def get_sector_rotation():
         
         for sector, stocks in list(FNO_STOCKS_BY_SECTOR.items())[:6]:
             batch_stocks = stocks[:5]
-            results = await fetch_stocks_batch(batch_stocks, delay=0.1)
+            results = await get_stocks_from_cache_or_fetch(batch_stocks)
             valid_results = [r for r in results if r is not None]
             
             if valid_results:
@@ -7451,7 +8345,7 @@ async def get_sector_scope():
         
         for sector, stocks in FNO_STOCKS_BY_SECTOR.items():
             batch_stocks = stocks[:8]
-            results = await fetch_stocks_batch(batch_stocks, delay=0.1)
+            results = await get_stocks_from_cache_or_fetch(batch_stocks)
             valid_results = [r for r in results if r is not None]
             
             if valid_results:
@@ -7671,14 +8565,24 @@ async def get_fno_stocks_list():
 
 @api_router.get("/stock/{symbol}")
 async def get_stock_detail(symbol: str):
-    """Get detailed stock data for chart"""
+    """Get detailed stock data for chart - uses 30-second realtime cache"""
     try:
-        stock_data = await fetch_stock_data(f"{symbol}.NS")
+        cache_key = f"stock_detail:{symbol.upper()}"
+        
+        # Check realtime cache first (30-second cache for tick data)
+        if realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
+        
+        # Use batch cache for actual data
+        stock_data = await get_single_stock_from_cache(symbol)
         
         if not stock_data:
             raise HTTPException(status_code=404, detail="Stock not found")
         
-        return {
+        result = {
             "symbol": stock_data["symbol"],
             "name": stock_data["name"],
             "price": float(round(stock_data["price"], 2)),
@@ -7695,8 +8599,16 @@ async def get_stock_detail(symbol: str):
             "ema200": float(round(stock_data["ema_200"], 2)),
             "rsi": float(round(stock_data.get("rsi", 50), 2)),
             "support": float(round(stock_data["low"] * 0.98, 2)),
-            "resistance": float(round(stock_data["high"] * 1.02, 2))
+            "resistance": float(round(stock_data["high"] * 1.02, 2)),
+            "cache_type": "realtime_30sec",
+            "from_cache": False
         }
+        
+        # Store in realtime cache
+        if realtime_cache:
+            realtime_cache.set(cache_key, result)
+        
+        return result
     except HTTPException:
         raise
     except Exception as e:
@@ -7709,9 +8621,20 @@ async def get_stock_signals(symbol: str):
     """
     Get LuxAlgo-style trading signals for a stock
     Combines multiple indicators for buy/sell recommendations
+    Uses 30-second realtime cache for fast loading
     """
     try:
-        stock_data = await fetch_stock_data(f"{symbol}.NS")
+        cache_key = f"stock_signals:{symbol.upper()}"
+        
+        # Check realtime cache first (30-second cache)
+        if realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
+        
+        # Use batch cache for underlying stock data
+        stock_data = await get_single_stock_from_cache(symbol)
         
         if not stock_data:
             raise HTTPException(status_code=404, detail="Stock not found")
@@ -7837,8 +8760,16 @@ async def get_stock_signals(symbol: str):
                 "target1": round(price * 1.03, 2) if overall == "BUY" else round(price * 0.97, 2),
                 "stopLoss": round(price * 0.98, 2) if overall == "BUY" else round(price * 1.02, 2)
             },
+            "cache_type": "realtime_30sec",
+            "from_cache": False,
             "timestamp": datetime.now().isoformat()
         }
+        
+        # Store in realtime cache
+        if realtime_cache:
+            realtime_cache.set(cache_key, result)
+        
+        return result
         
     except HTTPException:
         raise
@@ -7849,10 +8780,20 @@ async def get_stock_signals(symbol: str):
 
 @api_router.get("/chart-data/{symbol}")
 async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
-    """Get OHLCV chart data for a symbol - Uses Dhan API with NSE fallback"""
+    """Get OHLCV chart data for a symbol - Uses Dhan API with NSE fallback. Uses 30-second cache for intraday data"""
     try:
         # Clean symbol
         clean_symbol = symbol.upper().replace('.NS', '').replace('.BO', '')
+        
+        # For intraday intervals, use realtime cache (30-sec)
+        intraday_intervals = ['1m', '5m', '15m', '25m', '1h', '60m']
+        cache_key = f"chart_data:{clean_symbol}:{interval}"
+        
+        if interval in intraday_intervals and realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
         
         # Try Dhan API first for stocks with known security IDs
         if DhanAPI.is_configured():
@@ -7902,13 +8843,21 @@ async def get_chart_data(symbol: str, interval: str = "1d", range: str = None):
                             "close": round(data["close"][i], 2),
                             "volume": data.get("volume", [0] * len(data["timestamp"]))[i]
                         })
-                    return {
+                    result = {
                         "symbol": f"{clean_symbol}.NS",
                         "interval": interval,
                         "source": "dhan",
                         "candles": candles,
-                        "count": len(candles)
+                        "count": len(candles),
+                        "cache_type": "realtime_30sec" if interval in intraday_intervals else "none",
+                        "from_cache": False
                     }
+                    
+                    # Cache intraday data
+                    if interval in intraday_intervals and realtime_cache:
+                        realtime_cache.set(cache_key, result)
+                    
+                    return result
         
         # Fallback: Use NSE India API for chart data
         try:
@@ -8162,8 +9111,9 @@ async def calculate_margin(data: dict):
         price = data.get("price", 24156)
         
         lot_sizes = {
-            "NIFTY": 50,
-            "BANKNIFTY": 15,
+            "NIFTY": 65,       # Jan 2026: reduced from 75
+            "BANKNIFTY": 30,   # Jan 2026: updated
+            "FINNIFTY": 60,    # Jan 2026: updated
             "RELIANCE": 250,
             "TCS": 150,
             "HDFCBANK": 550,
@@ -8202,7 +9152,8 @@ async def add_to_watchlist(
     current_user: User = Depends(get_current_user)
 ):
     try:
-        stock_data = await fetch_stock_data(f"{item.symbol}.NS")
+        # Use cache first to avoid rate limiting
+        stock_data = await get_single_stock_from_cache(item.symbol)
         
         if not stock_data:
             raise HTTPException(status_code=404, detail="Stock not found")
@@ -9961,9 +10912,9 @@ async def get_market_pulse():
         
         results = []
         
-        # Process in batches using existing fetch function
+        # Use cache if available, otherwise fetch
         symbols_only = [s[0] for s in all_symbols[:40]]
-        stock_data_list = await fetch_stocks_batch(symbols_only, delay=0.1)
+        stock_data_list = await get_stocks_from_cache_or_fetch(symbols_only)
         
         symbol_to_sector = {s[0]: s[1] for s in all_symbols}
         
@@ -10200,12 +11151,21 @@ async def get_index_movers(index_name: str):
 # ==================== F&O HEATMAP ====================
 @api_router.get("/tools/fno-heatmap")
 async def get_fno_heatmap():
-    """Get F&O stocks heatmap with price, OI, and volume changes"""
+    """Get F&O stocks heatmap with price, OI, and volume changes - cached 3 minutes"""
+    # Check cache first
+    cache_key = "fno_heatmap"
+    if cache_key in TOOLS_CACHE:
+        logging.info("Returning cached FNO heatmap")
+        cached_result = TOOLS_CACHE[cache_key]
+        cached_result["from_cache"] = True
+        return cached_result
+    
     try:
         fno_list = FNO_STOCKS[:80]
         results = []
         
-        async def fetch_stock_heatmap(symbol):
+        def fetch_stock_heatmap_sync(symbol):
+            """Sync version for thread pool"""
             try:
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period="5d")
@@ -10234,11 +11194,25 @@ async def get_fno_heatmap():
             except Exception as e:
                 return None
         
-        tasks = [fetch_stock_heatmap(s) for s in fno_list]
-        results = await asyncio.gather(*tasks)
+        # Process in parallel using ThreadPoolExecutor
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            futures = [loop.run_in_executor(pool, fetch_stock_heatmap_sync, s) for s in fno_list]
+            results = await asyncio.gather(*futures)
+        
         results = [r for r in results if r is not None]
         
-        return {"stocks": results}
+        result = {
+            "stocks": results,
+            "from_cache": False,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+        # Cache the result
+        TOOLS_CACHE[cache_key] = result
+        logging.info(f"FNO heatmap cached: {len(results)} stocks")
+        
+        return result
         
     except Exception as e:
         logger.error(f"Error in FNO heatmap: {e}")
@@ -10314,9 +11288,9 @@ async def get_option_oi_chart(index: str = "NIFTY50", expiry: str = None):
         # Max pain calculation (simplified)
         max_pain = atm_strike
         
-        # Lot size
-        lot_sizes = {"NIFTY50": 50, "BANKNIFTY": 15, "FINNIFTY": 25}
-        lot_size = lot_sizes.get(index.upper(), 50)
+        # Lot size (NSE Jan 2026)
+        lot_sizes = {"NIFTY50": 65, "BANKNIFTY": 30, "FINNIFTY": 60}
+        lot_size = lot_sizes.get(index.upper(), 65)
         
         return {
             "strikes": strikes,
@@ -10740,6 +11714,7 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
     """
     Premium Pulse - Advanced Option Premium Calculator
     Calculates option premiums and provides 9:20 Strategy levels
+    Uses 30-second realtime cache for fast loading
     
     Features:
     - ATM/OTM premium calculation
@@ -10748,6 +11723,14 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
     - Expected move calculation
     """
     try:
+        cache_key = f"premium_pulse:{index.upper()}:{int(spot_price) if spot_price else 'auto'}"
+        
+        # Check realtime cache first (30-second cache)
+        if realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
         # Get current spot price if not provided
         if not spot_price:
             index_symbol = "^NSEI" if index.upper() == "NIFTY" else "^NSEBANK"
@@ -10768,9 +11751,9 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
             day_high = spot_price
             day_low = spot_price
         
-        # Lot sizes
-        lot_sizes = {"NIFTY": 50, "BANKNIFTY": 15, "FINNIFTY": 25}
-        lot_size = lot_sizes.get(index.upper(), 50)
+        # Lot sizes (NSE Jan 2026)
+        lot_sizes = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60}
+        lot_size = lot_sizes.get(index.upper(), 65)
         
         # Strike step
         strike_step = 50 if index.upper() == "NIFTY" else 100
@@ -10913,7 +11896,7 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
             }
         }
         
-        return {
+        result = {
             "index": index.upper(),
             "spot_price": round(spot_price, 2),
             "prev_close": round(prev_close, 2),
@@ -10941,8 +11924,16 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
                 "put_strike": int(atm_strike - strike_step),
                 "premium": round(strikes_data[11]["call_ltp"] + strikes_data[9]["put_ltp"], 2)
             },
+            "cache_type": "realtime_30sec",
+            "from_cache": False,
             "timestamp": datetime.now().isoformat()
         }
+        
+        # Store in realtime cache
+        if realtime_cache:
+            realtime_cache.set(cache_key, result)
+        
+        return result
         
     except Exception as e:
         logger.error(f"Error in Premium Pulse: {e}")
@@ -10968,9 +11959,9 @@ async def get_ltp_calculator(index: str = "NIFTY", spot_price: float = None):
             except:
                 spot_price = 24500 if index.upper() == "NIFTY" else 51500
         
-        # Lot sizes
-        lot_sizes = {"NIFTY": 50, "BANKNIFTY": 15, "FINNIFTY": 25}
-        lot_size = lot_sizes.get(index.upper(), 50)
+        # Lot sizes (NSE Jan 2026)
+        lot_sizes = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60}
+        lot_size = lot_sizes.get(index.upper(), 65)
         
         # Strike step
         strike_step = 50 if index.upper() == "NIFTY" else 100
@@ -11589,6 +12580,7 @@ async def get_trade_signals(index: str = "NIFTY"):
 async def get_oi_compass(index: str = "NIFTY"):
     """
     OI Compass v2.0 - Navigate Market Direction Using Open Interest
+    Uses 30-second realtime cache for fast loading
     
     ═══════════════════════════════════════════════════════════════════════════════
     PURPOSE: Quick directional bias indicator based on OI concentration
@@ -11600,7 +12592,24 @@ async def get_oi_compass(index: str = "NIFTY"):
     Use this for: Quick market pulse, directional bias, range identification
     ═══════════════════════════════════════════════════════════════════════════════
     """
-    return await get_index_oi_analysis(index)
+    cache_key = f"oi_compass:{index.upper()}"
+    
+    # Check realtime cache first (30-second cache)
+    if realtime_cache:
+        cached_data = realtime_cache.get(cache_key)
+        if cached_data:
+            cached_data['from_cache'] = True
+            return cached_data
+    
+    result = await get_index_oi_analysis(index)
+    result['cache_type'] = 'realtime_30sec'
+    result['from_cache'] = False
+    
+    # Store in realtime cache
+    if realtime_cache:
+        realtime_cache.set(cache_key, result)
+    
+    return result
 
 
 # ==================== INDEX OI ANALYSIS ====================
@@ -11940,7 +12949,7 @@ async def get_strategy_builder(symbol: str = "NIFTY", strategy: str = "iron_cond
         if symbol_upper in ["NIFTY", "BANKNIFTY", "FINNIFTY"]:
             index_symbol = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "FINNIFTY": "^CNXFIN"}.get(symbol_upper, "^NSEI")
             strike_gap = 50 if symbol_upper in ["NIFTY", "FINNIFTY"] else 100
-            lot_size = {"NIFTY": 50, "BANKNIFTY": 15, "FINNIFTY": 25}.get(symbol_upper, 50)
+            lot_size = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60}.get(symbol_upper, 65)
         else:
             index_symbol = f"{symbol_upper}.NS"
             strike_gap = 10
@@ -12340,7 +13349,7 @@ async def get_ai_strategy_suggestion(
         if symbol_upper in ["NIFTY", "BANKNIFTY", "FINNIFTY"]:
             index_symbol = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "FINNIFTY": "^CNXFIN"}.get(symbol_upper, "^NSEI")
             strike_gap = 50 if symbol_upper in ["NIFTY", "FINNIFTY"] else 100
-            lot_size = {"NIFTY": 50, "BANKNIFTY": 15, "FINNIFTY": 25}.get(symbol_upper, 50)
+            lot_size = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60}.get(symbol_upper, 65)
         else:
             index_symbol = f"{symbol_upper}.NS"
             strike_gap = 10 if symbol_upper in ["RELIANCE", "TCS", "HDFCBANK"] else 5
@@ -13000,7 +14009,7 @@ async def ai_trading_agent(request: dict):
         if primary_symbol in ["NIFTY", "BANKNIFTY", "FINNIFTY", "SENSEX"]:
             index_symbol = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "FINNIFTY": "^CNXFIN", "SENSEX": "^BSESN"}.get(primary_symbol, "^NSEI")
             strike_gap = 50 if primary_symbol in ["NIFTY", "FINNIFTY"] else 100 if primary_symbol == "BANKNIFTY" else 50
-            lot_size = {"NIFTY": 50, "BANKNIFTY": 15, "FINNIFTY": 25, "SENSEX": 10}.get(primary_symbol, 50)
+            lot_size = {"NIFTY": 65, "BANKNIFTY": 30, "FINNIFTY": 60, "SENSEX": 10}.get(primary_symbol, 65)
             margin_per_lot = {"NIFTY": 120000, "BANKNIFTY": 95000, "FINNIFTY": 55000, "SENSEX": 60000}.get(primary_symbol, 100000)
         else:
             index_symbol = f"{primary_symbol}.NS"
@@ -13408,12 +14417,13 @@ async def websocket_status():
 # ==================== STARTUP AND SHUTDOWN EVENTS ====================
 # Store for alert broadcaster task
 alert_broadcaster_task = None
+cache_refresh_task = None
 
 # Lifespan context manager (replaces deprecated on_event)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage startup and shutdown lifecycle events"""
-    global alert_broadcaster_task
+    global alert_broadcaster_task, cache_refresh_task
     # Startup
     logging.info("Starting Money Saarthi server...")
     try:
@@ -13438,6 +14448,21 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logging.error(f"Failed to start alert broadcaster: {e}")
     
+    # Initialize cache with fresh data and start auto-refresh (every 3 minutes)
+    try:
+        if data_cache:
+            # Check if cache is already valid (from file)
+            if data_cache.is_cache_valid():
+                logging.info(f"✅ Cache loaded from file: {data_cache.get_cache_info()['stock_count']} stocks")
+            else:
+                logging.info("📦 Cache will be refreshed on first request or auto-refresh")
+            
+            # Start auto-refresh every 3 minutes (runs in background)
+            data_cache.start_auto_refresh(fetch_all_fno_stocks_for_cache)
+            logging.info("🔄 Cache auto-refresh started (every 3 minutes)")
+    except Exception as e:
+        logging.error(f"Failed to initialize cache: {e}")
+    
     yield  # Server is running
     
     # Shutdown
@@ -13448,6 +14473,11 @@ async def lifespan(app: FastAPI):
             await ws_manager.broadcast_task
         except asyncio.CancelledError:
             pass
+    
+    # Stop cache auto-refresh
+    if data_cache:
+        data_cache.stop_auto_refresh()
+    
     # Close database connection safely
     try:
         if client:
@@ -14533,7 +15563,9 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
         
         # Combine PCR and price position relative to max pain
         max_pain = chain_data['maxPain']
-        max_pain_distance = ((max_pain - spot_price) / spot_price) * 100
+        # maxPain is a dict with 'max_pain_strike' and 'chart_data'
+        max_pain_strike = max_pain.get('max_pain_strike', atm_strike) if isinstance(max_pain, dict) else max_pain
+        max_pain_distance = ((max_pain_strike - spot_price) / spot_price) * 100
         
         if current_pcr > 1.1 and max_pain_distance > 0.3:
             overall_view = "BULLISH"
@@ -14579,9 +15611,9 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
                 'resistanceLevels': resistance_levels,
                 'supportLevels': support_levels
             },
-            'maxPain': chain_data['maxPain'],
+            'maxPain': max_pain_strike,
             'maxPainAnalysis': {
-                'value': chain_data['maxPain'],
+                'value': max_pain_strike,
                 'distanceFromSpot': round(max_pain_distance, 2),
                 'interpretation': f"{'Expect drift higher' if max_pain_distance > 0.5 else 'Expect drift lower' if max_pain_distance < -0.5 else 'Near equilibrium'}"
             },
@@ -17228,7 +18260,15 @@ async def ai_stock_screener(request: dict):
 # ---------- Pattern Recognition ----------
 @api_router.get("/tools/pattern-scanner")
 async def pattern_scanner(pattern_type: str = "all"):
-    """Detect chart patterns in F&O stocks"""
+    """Detect chart patterns in F&O stocks with 3-min result caching"""
+    # Check cache first
+    cache_key = f"pattern_scanner_{pattern_type}"
+    if cache_key in TOOLS_CACHE:
+        logging.info("Returning cached pattern scanner results")
+        cached_result = TOOLS_CACHE[cache_key]
+        cached_result["from_cache"] = True
+        return cached_result
+    
     try:
         def detect_patterns(hist):
             if len(hist) < 50:
@@ -17317,51 +18357,77 @@ async def pattern_scanner(pattern_type: str = "all"):
             
             return patterns
         
-        results = {"bullish": [], "bearish": [], "neutral": []}
-        
-        for symbol in FNO_STOCKS[:40]:
+        def process_symbol(symbol):
+            """Process single symbol for pattern detection"""
             try:
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period="3mo")
                 
                 if hist.empty:
-                    continue
+                    return None
                 
                 patterns = detect_patterns(hist)
                 clean_sym = symbol.replace('.NS', '')
                 current_price = hist['Close'].iloc[-1]
                 change_pct = ((hist['Close'].iloc[-1] - hist['Close'].iloc[-2]) / hist['Close'].iloc[-2]) * 100
                 
-                for p in patterns:
-                    entry = {
-                        "symbol": clean_sym,
-                        "price": round(current_price, 2),
-                        "change_pct": round(change_pct, 2),
-                        "pattern": p["pattern"],
-                        "confidence": p["confidence"]
-                    }
-                    
-                    if pattern_type == "all" or pattern_type.lower() == p["signal"].lower():
-                        if p["signal"] == "Bullish":
-                            results["bullish"].append(entry)
-                        elif p["signal"] == "Bearish":
-                            results["bearish"].append(entry)
-                        else:
-                            results["neutral"].append(entry)
+                return {
+                    "symbol": clean_sym,
+                    "price": round(current_price, 2),
+                    "change_pct": round(change_pct, 2),
+                    "patterns": patterns
+                }
             except:
+                return None
+        
+        results = {"bullish": [], "bearish": [], "neutral": []}
+        
+        # Process in parallel using ThreadPoolExecutor
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [loop.run_in_executor(pool, process_symbol, symbol) for symbol in FNO_STOCKS[:40]]
+            stock_results = await asyncio.gather(*futures)
+        
+        # Process results
+        for stock_data in stock_results:
+            if stock_data is None:
                 continue
+            
+            for p in stock_data["patterns"]:
+                entry = {
+                    "symbol": stock_data["symbol"],
+                    "price": stock_data["price"],
+                    "change_pct": stock_data["change_pct"],
+                    "pattern": p["pattern"],
+                    "confidence": p["confidence"]
+                }
+                
+                if pattern_type == "all" or pattern_type.lower() == p["signal"].lower():
+                    if p["signal"] == "Bullish":
+                        results["bullish"].append(entry)
+                    elif p["signal"] == "Bearish":
+                        results["bearish"].append(entry)
+                    else:
+                        results["neutral"].append(entry)
         
         # Sort by confidence
         for key in results:
             results[key] = sorted(results[key], key=lambda x: -x["confidence"])
         
-        return {
+        result = {
             "timestamp": datetime.now().isoformat(),
+            "from_cache": False,
             "patterns": results,
             "total_bullish": len(results["bullish"]),
             "total_bearish": len(results["bearish"]),
             "total_neutral": len(results["neutral"])
         }
+        
+        # Cache the result
+        TOOLS_CACHE[cache_key] = result
+        logging.info(f"Pattern scanner completed and cached")
+        
+        return result
     except Exception as e:
         logging.error(f"Pattern scanner error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -17370,7 +18436,15 @@ async def pattern_scanner(pattern_type: str = "all"):
 # ---------- Correlation Matrix ----------
 @api_router.get("/tools/correlation-matrix")
 async def get_correlation_matrix(sector: str = None):
-    """Get correlation matrix for stocks"""
+    """Get correlation matrix for stocks - cached 3 minutes"""
+    # Check cache
+    cache_key = f"correlation_matrix_{sector or 'all'}"
+    if cache_key in TOOLS_CACHE:
+        logging.info("Returning cached correlation matrix")
+        cached_result = TOOLS_CACHE[cache_key]
+        cached_result["from_cache"] = True
+        return cached_result
+    
     try:
         if sector and sector in FNO_STOCKS_BY_SECTOR:
             stocks = FNO_STOCKS_BY_SECTOR[sector][:15]
@@ -17382,16 +18456,23 @@ async def get_correlation_matrix(sector: str = None):
                 "AXISBANK.NS", "SBIN.NS", "BAJFINANCE.NS", "TATAMOTORS.NS", "SUNPHARMA.NS"
             ]
         
-        # Fetch historical data
-        price_data = {}
-        for symbol in stocks:
+        # Fetch historical data in parallel
+        def fetch_stock_history(symbol):
             try:
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period="6mo")
                 if not hist.empty:
-                    price_data[symbol.replace('.NS', '')] = hist['Close']
+                    return (symbol.replace('.NS', ''), hist['Close'])
             except:
-                continue
+                pass
+            return None
+        
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [loop.run_in_executor(pool, fetch_stock_history, s) for s in stocks]
+            results = await asyncio.gather(*futures)
+        
+        price_data = {r[0]: r[1] for r in results if r is not None}
         
         if len(price_data) < 3:
             return {"error": "Not enough data"}
@@ -17428,12 +18509,20 @@ async def get_correlation_matrix(sector: str = None):
         
         pairs = sorted(pairs, key=lambda x: -abs(x["correlation"]))
         
-        return {
+        result = {
             "symbols": symbols,
             "matrix": matrix,
             "highly_correlated_pairs": pairs[:20],
-            "period": "6 months"
+            "period": "6 months",
+            "from_cache": False,
+            "timestamp": datetime.now().isoformat()
         }
+        
+        # Cache the result
+        TOOLS_CACHE[cache_key] = result
+        logging.info(f"Correlation matrix cached")
+        
+        return result
     except Exception as e:
         logging.error(f"Correlation matrix error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -17442,17 +18531,24 @@ async def get_correlation_matrix(sector: str = None):
 # ---------- Volatility Dashboard ----------
 @api_router.get("/tools/volatility-dashboard")
 async def volatility_dashboard():
-    """IV Rank, IV Percentile, Historical vs Implied Volatility"""
+    """IV Rank, IV Percentile, Historical vs Implied Volatility - cached 3 minutes"""
+    # Check cache
+    cache_key = "volatility_dashboard"
+    if cache_key in TOOLS_CACHE:
+        logging.info("Returning cached volatility dashboard")
+        cached_result = TOOLS_CACHE[cache_key]
+        cached_result["from_cache"] = True
+        return cached_result
+    
     try:
-        results = []
-        
-        for symbol in FNO_STOCKS[:30]:
+        def process_symbol(symbol):
+            """Process single symbol for volatility"""
             try:
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period="1y")
                 
                 if len(hist) < 252:
-                    continue
+                    return None
                 
                 clean_sym = symbol.replace('.NS', '')
                 current_price = hist['Close'].iloc[-1]
@@ -17484,7 +18580,7 @@ async def volatility_dashboard():
                 else:
                     regime = "Normal"
                 
-                results.append({
+                return {
                     "symbol": clean_sym,
                     "price": round(current_price, 2),
                     "hv_20": round(hv_20, 2),
@@ -17494,9 +18590,17 @@ async def volatility_dashboard():
                     "hv_percentile": round(hv_percentile, 1),
                     "regime": regime,
                     "iv_hv_ratio": round(iv_proxy / hv_20, 2) if hv_20 > 0 else 1
-                })
+                }
             except:
-                continue
+                return None
+        
+        # Process in parallel
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [loop.run_in_executor(pool, process_symbol, s) for s in FNO_STOCKS[:30]]
+            results_raw = await asyncio.gather(*futures)
+        
+        results = [r for r in results_raw if r is not None]
         
         # Sort by HV percentile
         results = sorted(results, key=lambda x: -x["hv_percentile"])
@@ -17506,14 +18610,21 @@ async def volatility_dashboard():
         low_vol = [r for r in results if r["regime"] == "Low Volatility"]
         normal = [r for r in results if r["regime"] == "Normal"]
         
-        return {
+        result = {
             "timestamp": datetime.now().isoformat(),
+            "from_cache": False,
             "all_stocks": results,
             "high_volatility": high_vol,
             "low_volatility": low_vol,
             "normal_volatility": normal,
             "market_avg_hv": round(np.mean([r["hv_20"] for r in results]), 2) if results else 0
         }
+        
+        # Cache the result
+        TOOLS_CACHE[cache_key] = result
+        logging.info(f"Volatility dashboard cached: {len(results)} stocks")
+        
+        return result
     except Exception as e:
         logging.error(f"Volatility dashboard error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -17522,7 +18633,15 @@ async def volatility_dashboard():
 # ---------- Relative Strength Ranking ----------
 @api_router.get("/tools/relative-strength")
 async def relative_strength_ranking(period: str = "3mo"):
-    """Relative Strength vs Nifty 50 for all F&O stocks"""
+    """Relative Strength vs Nifty 50 for all F&O stocks - cached 3 minutes"""
+    # Check cache
+    cache_key = f"relative_strength_{period}"
+    if cache_key in TOOLS_CACHE:
+        logging.info("Returning cached relative strength")
+        cached_result = TOOLS_CACHE[cache_key]
+        cached_result["from_cache"] = True
+        return cached_result
+    
     try:
         # Get Nifty data
         nifty = yf.Ticker("^NSEI")
@@ -17533,14 +18652,14 @@ async def relative_strength_ranking(period: str = "3mo"):
         
         nifty_return = float(((nifty_hist['Close'].iloc[-1] - nifty_hist['Close'].iloc[0]) / nifty_hist['Close'].iloc[0]) * 100)
         
-        results = []
-        for symbol in FNO_STOCKS[:50]:
+        def process_symbol(symbol):
+            """Process single symbol for RS"""
             try:
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period=period)
                 
                 if hist.empty:
-                    continue
+                    return None
                 
                 clean_sym = symbol.replace('.NS', '')
                 stock_return = float(((hist['Close'].iloc[-1] - hist['Close'].iloc[0]) / hist['Close'].iloc[0]) * 100)
@@ -17551,7 +18670,7 @@ async def relative_strength_ranking(period: str = "3mo"):
                 # RS Rating (0-100 scale)
                 rs_rating = min(99, max(1, (rs - 0.5) * 100))
                 
-                results.append({
+                return {
                     "symbol": clean_sym,
                     "price": round(float(hist['Close'].iloc[-1]), 2),
                     "stock_return": round(float(stock_return), 2),
@@ -17559,9 +18678,17 @@ async def relative_strength_ranking(period: str = "3mo"):
                     "relative_strength": round(float(rs), 3),
                     "rs_rating": round(float(rs_rating), 1),
                     "outperforming": bool(stock_return > nifty_return)
-                })
+                }
             except:
-                continue
+                return None
+        
+        # Process in parallel
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [loop.run_in_executor(pool, process_symbol, s) for s in FNO_STOCKS[:50]]
+            results_raw = await asyncio.gather(*futures)
+        
+        results = [r for r in results_raw if r is not None]
         
         # Sort by RS Rating
         results = sorted(results, key=lambda x: -x["rs_rating"])
@@ -17570,16 +18697,23 @@ async def relative_strength_ranking(period: str = "3mo"):
         for i, r in enumerate(results):
             r["rank"] = i + 1
         
-        return {
+        result = {
             "period": period,
             "nifty_return": round(float(nifty_return), 2),
             "timestamp": datetime.now().isoformat(),
+            "from_cache": False,
             "rankings": results,
             "top_10": results[:10],
             "bottom_10": results[-10:],
             "outperformers": len([r for r in results if r["outperforming"]]),
             "underperformers": len([r for r in results if not r["outperforming"]])
         }
+        
+        # Cache the result
+        TOOLS_CACHE[cache_key] = result
+        logging.info(f"Relative strength cached: {len(results)} stocks")
+        
+        return result
     except Exception as e:
         logging.error(f"RS ranking error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -17592,99 +18726,31 @@ async def money_flow_analysis():
     Advanced Money Flow Analysis v2.0
     Track Smart Money Movements in Indian F&O Stocks
     
-    ═══════════════════════════════════════════════════════════════════════════════
-    METHODOLOGY - Institutional Activity Detection
-    ═══════════════════════════════════════════════════════════════════════════════
-    
-    This tool identifies where "smart money" (FIIs, DIIs, big traders) is flowing
-    by analyzing the relationship between price action and volume patterns.
-    
-    KEY INDICATORS USED:
-    
-    1. MONEY FLOW INDEX (MFI) - Volume-weighted RSI
-       ──────────────────────────────────────────────
-       Formula: MFI = 100 - (100 / (1 + Money Ratio))
-       Where: Money Ratio = Positive Money Flow (14-day) / Negative Money Flow (14-day)
-       Typical Price = (High + Low + Close) / 3
-       Raw Money Flow = Typical Price × Volume
-       
-       Interpretation:
-       - MFI > 80: Overbought (potential distribution by institutions)
-       - MFI < 20: Oversold (potential accumulation opportunity)
-       - MFI 40-60: Neutral zone
-       - Divergence: Price making new high but MFI not = bearish divergence
-    
-    2. ACCUMULATION/DISTRIBUTION LINE (A/D Line)
-       ──────────────────────────────────────────
-       Formula: CLV = ((Close - Low) - (High - Close)) / (High - Low)
-       A/D = Previous A/D + (CLV × Volume)
-       
-       Interpretation:
-       - Rising A/D with rising price = Accumulation (bullish)
-       - Falling A/D with falling price = Distribution (bearish)
-       - Rising A/D with falling price = Hidden accumulation (bullish divergence)
-       - Falling A/D with rising price = Hidden distribution (bearish divergence)
-    
-    3. VOLUME TREND ANALYSIS
-       ─────────────────────
-       - 5-day avg volume vs 20-day avg volume
-       - Volume confirmation of price moves
-       - Unusual volume spikes = institutional activity
-    
-    4. SMART MONEY SIGNAL CLASSIFICATION
-       ─────────────────────────────────
-       - STRONG BUYING: MFI > 70 + A/D rising + Price up + Volume surge
-       - STRONG SELLING: MFI < 30 + A/D falling + Price down + Volume surge
-       - ACCUMULATION: A/D rising + Price stable/up + Quiet volume
-       - DISTRIBUTION: A/D falling + Price stable/up + High volume
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    HOW TO USE THIS TOOL:
-    ═══════════════════════════════════════════════════════════════════════════════
-    
-    FOR STRONG BUYING SIGNALS:
-    - Entry: Buy on pullback to 20 EMA
-    - Stop Loss: Below recent swing low
-    - Target: Previous resistance or ATR × 2
-    - Best for: Swing trading, positional
-    
-    FOR ACCUMULATION SIGNALS:
-    - Entry: Buy on breakout of consolidation range
-    - Stop Loss: Below consolidation low
-    - Target: Measure the range, project upward
-    - Best for: Positional trading
-    
-    FOR STRONG SELLING / DISTRIBUTION:
-    - Action: Avoid fresh longs, consider exits
-    - If already long: Tighten stops
-    - Consider: Short on rally to resistance
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    BACKTESTING BLUEPRINT:
-    ═══════════════════════════════════════════════════════════════════════════════
-    - Universe: NIFTY 200 stocks
-    - Period: 3-5 years of daily data
-    - Entry: "Strong Buying" signal + price above 50 EMA
-    - Exit: "Distribution" signal OR 15% profit OR 7% stop loss
-    - Metrics: Win rate, profit factor, Sharpe ratio
-    ═══════════════════════════════════════════════════════════════════════════════
+    Uses 3-minute result caching for faster response times.
     """
+    # Check cache first
+    cache_key = "money_flow_analysis"
+    if cache_key in TOOLS_CACHE:
+        logging.info("Returning cached money flow results")
+        cached_result = TOOLS_CACHE[cache_key]
+        cached_result["from_cache"] = True
+        return cached_result
+    
     try:
         results = []
         
-        for symbol in FNO_STOCKS[:40]:
+        # Use ThreadPoolExecutor for parallel processing
+        def process_symbol(symbol):
             try:
                 ticker = yf.Ticker(symbol)
                 hist = ticker.history(period="1mo")
                 
                 if len(hist) < 14:
-                    continue
+                    return None
                 
                 clean_sym = symbol.replace('.NS', '')
                 
-                # ═══════════════════════════════════════════════════════════════
                 # 1. MONEY FLOW INDEX (MFI) - 14 period
-                # ═══════════════════════════════════════════════════════════════
                 typical_price = (hist['High'] + hist['Low'] + hist['Close']) / 3
                 raw_money_flow = typical_price * hist['Volume']
                 
@@ -17729,12 +18795,9 @@ async def money_flow_analysis():
                     mfi_signal = "Neutral"
                     mfi_color = "#9ca3af"
                 
-                # ═══════════════════════════════════════════════════════════════
                 # 2. ACCUMULATION/DISTRIBUTION LINE
-                # ═══════════════════════════════════════════════════════════════
-                # CLV = Close Location Value
                 high_low_range = hist['High'] - hist['Low']
-                high_low_range = high_low_range.replace(0, 0.0001)  # Avoid division by zero
+                high_low_range = high_low_range.replace(0, 0.0001)
                 
                 clv = ((hist['Close'] - hist['Low']) - (hist['High'] - hist['Close'])) / high_low_range
                 ad_line = (clv * hist['Volume']).cumsum()
@@ -17757,9 +18820,7 @@ async def money_flow_analysis():
                     ad_trend = "Mixed"
                     ad_trend_strength = "Weak"
                 
-                # ═══════════════════════════════════════════════════════════════
                 # 3. VOLUME TREND ANALYSIS
-                # ═══════════════════════════════════════════════════════════════
                 avg_vol_5 = hist['Volume'].tail(5).mean()
                 avg_vol_20 = hist['Volume'].tail(20).mean()
                 volume_ratio = round(avg_vol_5 / avg_vol_20, 2) if avg_vol_20 > 0 else 1
@@ -17777,20 +18838,14 @@ async def money_flow_analysis():
                     volume_trend = "Stable"
                     volume_signal = "Normal trading"
                 
-                # ═══════════════════════════════════════════════════════════════
                 # 4. PRICE ANALYSIS
-                # ═══════════════════════════════════════════════════════════════
                 price_change_5d = ((hist['Close'].iloc[-1] - hist['Close'].iloc[-5]) / hist['Close'].iloc[-5]) * 100
                 price_change_5d = round(price_change_5d, 2)
                 
                 current_price = round(hist['Close'].iloc[-1], 2)
                 price_trend = "Up" if price_change_5d > 1 else "Down" if price_change_5d < -1 else "Flat"
                 
-                # ═══════════════════════════════════════════════════════════════
                 # 5. SMART MONEY SIGNAL CLASSIFICATION
-                # ═══════════════════════════════════════════════════════════════
-                
-                # Strong Buying: MFI > 60 + Accumulation + Price Up + Volume Up
                 if mfi > 60 and ad_trend == "Accumulation" and price_change_5d > 0:
                     if volume_ratio > 1.3:
                         signal = "Strong Buying"
@@ -17800,8 +18855,6 @@ async def money_flow_analysis():
                         signal = "Buying"
                         signal_strength = 70
                         action = "Accumulation visible"
-                
-                # Strong Selling: MFI < 40 + Distribution + Price Down + Volume Up
                 elif mfi < 40 and ad_trend == "Distribution" and price_change_5d < 0:
                     if volume_ratio > 1.3:
                         signal = "Strong Selling"
@@ -17811,37 +18864,28 @@ async def money_flow_analysis():
                         signal = "Selling"
                         signal_strength = 70
                         action = "Distribution visible"
-                
-                # Accumulation Phase: A/D rising but price flat/down (hidden bullish)
                 elif ad_trend == "Accumulation" and price_change_5d <= 0:
                     signal = "Accumulation"
                     signal_strength = 65
                     action = "Smart money building - watch for breakout"
-                
-                # Distribution Phase: A/D falling but price flat/up (hidden bearish)
                 elif ad_trend == "Distribution" and price_change_5d >= 0:
                     signal = "Distribution"
                     signal_strength = 65
                     action = "Smart money exiting - be cautious"
-                
-                # Bullish Divergence: MFI rising but price falling
                 elif mfi > 50 and price_change_5d < -2:
                     signal = "Bullish Divergence"
                     signal_strength = 55
                     action = "Potential reversal setup"
-                
-                # Bearish Divergence: MFI falling but price rising
                 elif mfi < 50 and price_change_5d > 2:
                     signal = "Bearish Divergence"
                     signal_strength = 55
                     action = "Momentum weakening"
-                
                 else:
                     signal = "Neutral"
                     signal_strength = 40
                     action = "No clear smart money signal"
                 
-                results.append({
+                return {
                     "symbol": clean_sym,
                     "price": current_price,
                     "change_5d": price_change_5d,
@@ -17857,10 +18901,19 @@ async def money_flow_analysis():
                     "signal": signal,
                     "signal_strength": signal_strength,
                     "action": action
-                })
+                }
             except Exception as e:
                 logging.debug(f"Error processing {symbol} for money flow: {e}")
-                continue
+                return None
+        
+        # Process in parallel using ThreadPoolExecutor
+        loop = asyncio.get_event_loop()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [loop.run_in_executor(pool, process_symbol, symbol) for symbol in FNO_STOCKS[:40]]
+            results_raw = await asyncio.gather(*futures)
+        
+        # Filter out None results
+        results = [r for r in results_raw if r is not None]
         
         # Categorize results
         strong_buying = [r for r in results if r["signal"] == "Strong Buying"]
@@ -17874,8 +18927,9 @@ async def money_flow_analysis():
         accumulation = sorted(accumulation, key=lambda x: -x["signal_strength"])
         distribution = sorted(distribution, key=lambda x: -x["signal_strength"])
         
-        return {
+        result = {
             "timestamp": datetime.now().isoformat(),
+            "from_cache": False,
             "methodology": {
                 "description": "Smart Money Flow Analysis using MFI, A/D Line, and Volume patterns",
                 "indicators": ["MFI (14)", "A/D Line", "Volume Ratio (5d/20d)"],
@@ -17894,6 +18948,12 @@ async def money_flow_analysis():
             "distribution": distribution[:10],
             "all_stocks": sorted(results, key=lambda x: -x["signal_strength"])
         }
+        
+        # Cache the result
+        TOOLS_CACHE[cache_key] = result
+        logging.info(f"Money flow analysis completed and cached: {len(results)} stocks")
+        
+        return result
     except Exception as e:
         logging.error(f"Money flow error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -18167,7 +19227,7 @@ async def execute_paper_trade(trade: PaperTrade):
 
 @api_router.get("/paper-trading/portfolio/{user_id}")
 async def get_paper_portfolio(user_id: str):
-    """Get paper trading portfolio"""
+    """Get paper trading portfolio - uses cache to minimize API calls"""
     try:
         portfolio = await db.paper_portfolios.find_one({"user_id": user_id})
         
@@ -18188,9 +19248,9 @@ async def get_paper_portfolio(user_id: str):
         
         for symbol, holding in portfolio.get("holdings", {}).items():
             try:
-                ticker = yf.Ticker(f"{symbol}.NS")
-                hist = ticker.history(period="1d")
-                current_price = hist['Close'].iloc[-1] if not hist.empty else holding["avg_price"]
+                # Use cache to get current price - avoids rate limiting
+                stock_data = await get_single_stock_from_cache(symbol)
+                current_price = stock_data.get("price", holding["avg_price"]) if stock_data else holding["avg_price"]
                 
                 invested = holding["quantity"] * holding["avg_price"]
                 current_value = holding["quantity"] * current_price
@@ -18275,14 +19335,13 @@ async def get_earnings_calendar(days: int = 30):
                     estimated_date = datetime(year, month, min(day, 28))
                     
                     if 0 <= (estimated_date - today).days <= days:
-                        # Get stock data for expected move calculation
-                        ticker = yf.Ticker(f"{symbol}.NS")
-                        hist = ticker.history(period="3mo")
+                        # Use cache to get stock data - avoids rate limiting
+                        stock_data = await get_single_stock_from_cache(symbol)
                         
-                        if not hist.empty:
-                            current_price = hist['Close'].iloc[-1]
-                            # Historical volatility around results
-                            avg_move = hist['Close'].pct_change().abs().mean() * 100 * 3  # 3x normal
+                        if stock_data:
+                            current_price = stock_data.get("price", 0)
+                            # Use cached change_pct * 3 as expected move estimate
+                            avg_move = abs(stock_data.get("change_pct", 0)) * 3 + 3  # Base 3% + 3x daily move
                             
                             results.append({
                                 "symbol": symbol,
@@ -18664,22 +19723,30 @@ async def get_delivery_data():
 # ---------- IV Skew Chart ----------
 @api_router.get("/options/iv-skew/{symbol}")
 async def get_iv_skew(symbol: str):
-    """Get IV skew data for options"""
+    """Get IV skew data for options - uses 30-second realtime cache"""
     try:
-        # This would need actual options data
-        # Simulating based on typical IV patterns
         clean_sym = symbol.replace('.NS', '')
-        ticker = yf.Ticker(f"{clean_sym}.NS" if '.NS' not in symbol else symbol)
-        hist = ticker.history(period="1mo")
+        cache_key = f"iv_skew:{clean_sym.upper()}"
         
-        if hist.empty:
-            raise HTTPException(status_code=404, detail="Symbol not found")
+        # Check realtime cache first (30-second cache)
+        if realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
         
-        spot_price = float(hist['Close'].iloc[-1])
+        # Get spot price from batch cache
+        stock_data = await get_single_stock_from_cache(clean_sym)
         
-        # Calculate ATM volatility
-        returns = np.log(hist['Close'] / hist['Close'].shift(1)).dropna()
-        atm_vol = float(returns.std() * np.sqrt(252) * 100)
+        if stock_data:
+            spot_price = float(stock_data.get("price", 0))
+            # Use cached data to estimate volatility
+            daily_change = abs(stock_data.get("change_pct", 2)) / 100
+            atm_vol = float(daily_change * np.sqrt(252) * 100)  # Annualized vol estimate
+            if atm_vol < 15:
+                atm_vol = 20  # Minimum 20% IV
+        else:
+            raise HTTPException(status_code=404, detail="Symbol not found in cache")
         
         # Generate strikes around ATM
         strike_step = 50 if spot_price > 1000 else 25 if spot_price > 500 else 10
@@ -18715,7 +19782,7 @@ async def get_iv_skew(symbol: str):
         put_skew = float(np.mean([s["put_iv"] - atm_skew["put_iv"] for s in skew_data[:5]]))
         call_skew = float(np.mean([s["call_iv"] - atm_skew["call_iv"] for s in skew_data[-5:]]))
         
-        return {
+        result = {
             "symbol": clean_sym,
             "spot_price": round(float(spot_price), 2),
             "atm_iv": round(float(atm_vol), 2),
@@ -18725,8 +19792,16 @@ async def get_iv_skew(symbol: str):
                 "call_skew": round(float(call_skew), 2),
                 "skew_direction": "Put Skew" if put_skew > call_skew else "Call Skew",
                 "interpretation": "Bearish sentiment" if put_skew > call_skew + 2 else "Bullish sentiment" if call_skew > put_skew + 2 else "Neutral"
-            }
+            },
+            "cache_type": "realtime_30sec",
+            "from_cache": False
         }
+        
+        # Store in realtime cache
+        if realtime_cache:
+            realtime_cache.set(cache_key, result)
+        
+        return result
     except Exception as e:
         logging.error(f"IV Skew error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -18735,9 +19810,17 @@ async def get_iv_skew(symbol: str):
 # ---------- Gamma Exposure (GEX) ----------
 @api_router.get("/options/gex/{symbol}")
 async def get_gamma_exposure(symbol: str):
-    """Calculate Gamma Exposure (GEX) for market maker positioning"""
+    """Calculate Gamma Exposure (GEX) for market maker positioning - uses 30-second realtime cache"""
     try:
         clean_sym = symbol.replace('.NS', '').upper()
+        cache_key = f"gex:{clean_sym}"
+        
+        # Check realtime cache first (30-second cache)
+        if realtime_cache:
+            cached_data = realtime_cache.get(cache_key)
+            if cached_data:
+                cached_data['from_cache'] = True
+                return cached_data
         
         # For indices, use index symbols
         if clean_sym in ["NIFTY", "BANKNIFTY"]:
@@ -18801,7 +19884,7 @@ async def get_gamma_exposure(symbol: str):
         # Zero GEX level (flip point)
         total_net_gex = total_call_gex + total_put_gex
         
-        return {
+        result = {
             "symbol": clean_sym,
             "spot_price": round(float(spot_price), 2),
             "atm_strike": int(atm_strike),
@@ -18816,8 +19899,16 @@ async def get_gamma_exposure(symbol: str):
                 "max_positive_gex_strike": int(max_positive_gex["strike"]),
                 "max_negative_gex_strike": int(max_negative_gex["strike"]),
                 "interpretation": f"Support at {max_positive_gex['strike']}, Resistance at {max_negative_gex['strike']}"
-            }
+            },
+            "cache_type": "realtime_30sec",
+            "from_cache": False
         }
+        
+        # Store in realtime cache
+        if realtime_cache:
+            realtime_cache.set(cache_key, result)
+        
+        return result
     except Exception as e:
         logging.error(f"GEX error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -18862,7 +19953,8 @@ async def get_unusual_options_activity():
                             
                             if vol_ratio > 0.5 or oi_change_pct > 30:
                                 # Calculate premium in crores (volume * premium * lot size)
-                                lot_size = 25 if symbol == "NIFTY" else 15  # NIFTY=25, BANKNIFTY=15
+                                # NSE Jan 2026 lot sizes: NIFTY=65, BANKNIFTY=30
+                                lot_size = 65 if symbol == "NIFTY" else 30  # NIFTY=65, BANKNIFTY=30
                                 premium_cr = round((ce_vol * ce_premium * lot_size) / 10000000, 2)
                                 
                                 activity_type = "Large Call Buying" if ce_oi_change > 0 and ce_data.get("change", 0) > 0 else \
@@ -19225,15 +20317,14 @@ async def get_index_contribution(index: str = "NIFTY50"):
         
         for symbol, weight in constituents:
             try:
-                ticker = yf.Ticker(f"{symbol}.NS")
-                hist = ticker.history(period="2d")
+                # Use cache to avoid rate limiting
+                stock_data = await get_single_stock_from_cache(symbol)
                 
-                if len(hist) < 2:
+                if not stock_data:
                     continue
                 
-                current = hist['Close'].iloc[-1]
-                prev = hist['Close'].iloc[-2]
-                change_pct = ((current - prev) / prev) * 100
+                current = stock_data.get("price", 0)
+                change_pct = stock_data.get("change_pct", 0)
                 
                 # Contribution = weight * stock change / 100
                 contribution = weight * change_pct / 100
@@ -19278,6 +20369,29 @@ async def get_index_contribution(index: str = "NIFTY50"):
         logging.error(f"Index contribution error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
+# ==================== DHAN API SCANNER ROUTES ====================
+# Import and include the new Dhan-powered scanner routes
+try:
+    from routes.scanner_routes import router as scanner_router
+    from routes.dhan_routes import router as dhan_router
+    api_router.include_router(scanner_router)
+    api_router.include_router(dhan_router)
+    logging.info("✅ Dhan API scanner routes loaded successfully")
+except ImportError as e:
+    logging.warning(f"⚠️ Dhan scanner routes not loaded: {e}")
+except Exception as e:
+    logging.error(f"❌ Error loading Dhan scanner routes: {e}")
+
+# ==================== DELTA NEUTRAL STRATEGY ROUTES ====================
+try:
+    from routes.strategy_routes import router as strategy_router
+    api_router.include_router(strategy_router)
+    logging.info("✅ Delta Neutral Strategy routes loaded successfully")
+except ImportError as e:
+    logging.warning(f"⚠️ Strategy routes not loaded: {e}")
+except Exception as e:
+    logging.error(f"❌ Error loading strategy routes: {e}")
 
 # Include the router in the main app (MUST be after all routes are defined)
 app.include_router(api_router)

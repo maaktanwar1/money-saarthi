@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { 
   TrendingUp, TrendingDown, Zap, Target, BarChart3, 
   PieChart, Lock, ChevronRight, Layers, ScanLine, Brain,
-  Sparkles, Rocket, Crown, ExternalLink, Users, BookOpen
+  Sparkles, Rocket, Crown, ExternalLink, Users, BookOpen,
+  Activity, Calculator, Star, Bell, Newspaper
 } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
 import StockChartModal from '../components/StockChartModal';
@@ -17,43 +18,51 @@ const hasAccess = (user) => {
   return user.is_paid && new Date(user.subscription_end) > new Date();
 };
 
+// Quick action buttons for mobile
+const quickActions = [
+  { icon: ScanLine, label: 'Scanners', path: '/scanners/gainers', color: 'emerald' },
+  { icon: Layers, label: 'Options', path: '/option-chain', color: 'violet' },
+  { icon: BarChart3, label: 'OI Data', path: '/oi-analytics', color: 'cyan' },
+  { icon: Calculator, label: 'Calculate', path: '/tools/margin', color: 'amber' },
+];
+
 // Main feature cards
 const features = [
   { 
     title: 'Option Chain', 
-    desc: 'Real-time Greeks, OI analysis, strike-wise data',
+    desc: 'Real-time Greeks, OI analysis',
     icon: Layers, 
     path: '/option-chain', 
     color: 'violet',
     premium: true 
   },
   { 
-    title: 'AI Trade Signals', 
-    desc: 'Smart buy/sell signals with ML predictions',
+    title: 'AI Signals', 
+    desc: 'Smart buy/sell signals',
     icon: Brain, 
     path: '/tools/trade-signals', 
     color: 'fuchsia',
     premium: true 
   },
   { 
-    title: 'FII / DII Data', 
-    desc: 'Track institutional investor activity',
+    title: 'FII / DII', 
+    desc: 'Institutional activity',
     icon: Users, 
     path: '/fii-dii', 
     color: 'cyan',
     premium: true 
   },
   { 
-    title: 'Market Scanners', 
-    desc: 'Find trading opportunities in real-time',
+    title: 'Scanners', 
+    desc: 'Find opportunities',
     icon: ScanLine, 
     path: '/scanners/gainers', 
     color: 'emerald',
     premium: true 
   },
   { 
-    title: 'Trading Journal', 
-    desc: 'Track trades, learn from mistakes',
+    title: 'Journal', 
+    desc: 'Track your trades',
     icon: BookOpen, 
     path: '/journal', 
     color: 'amber',
@@ -61,7 +70,7 @@ const features = [
   },
   { 
     title: 'OI Analytics', 
-    desc: 'Open Interest buildup & unwinding',
+    desc: 'OI buildup analysis',
     icon: BarChart3, 
     path: '/oi-analytics', 
     color: 'rose',
@@ -81,7 +90,7 @@ const colors = {
   blue: { bg: 'bg-blue-500/10', border: 'border-blue-500/30', text: 'text-blue-400', gradient: 'from-blue-600 to-indigo-700' },
 };
 
-// Feature Card Component
+// Feature Card Component - Compact for mobile
 const FeatureCard = memo(({ feature, isPremium, onClick }) => {
   const c = colors[feature.color];
   const Icon = feature.icon;
@@ -90,75 +99,135 @@ const FeatureCard = memo(({ feature, isPremium, onClick }) => {
   return (
     <div 
       onClick={() => onClick(locked ? '/pricing' : feature.path)}
-      className={`group relative p-5 rounded-2xl border ${c.border} ${c.bg} cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-xl hover:shadow-${feature.color}-500/10`}
+      className={`group relative p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border ${c.border} ${c.bg} cursor-pointer transition-all duration-200 active:scale-[0.98] sm:hover:scale-[1.02]`}
     >
-      {/* Gradient Background */}
-      <div className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${c.gradient} opacity-0 group-hover:opacity-10 transition-opacity`} />
-      
       {/* Lock Badge */}
       {locked && (
-        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40">
-          <Lock className="w-3 h-3 text-amber-400" />
-          <span className="text-[10px] text-amber-400 font-bold">PRO</span>
+        <div className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 flex items-center gap-0.5 px-1 sm:px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40">
+          <Lock className="w-2 h-2 sm:w-3 sm:h-3 text-amber-400" />
         </div>
       )}
 
       {/* Icon */}
-      <div className={`w-12 h-12 rounded-xl ${c.bg} border ${c.border} flex items-center justify-center mb-4`}>
-        <Icon className={`w-6 h-6 ${c.text}`} />
+      <div className={`w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl ${c.bg} border ${c.border} flex items-center justify-center mb-1.5 sm:mb-4`}>
+        <Icon className={`w-4 h-4 sm:w-6 sm:h-6 ${c.text}`} />
       </div>
 
       {/* Content */}
-      <h3 className="text-lg font-semibold text-white mb-1 group-hover:text-violet-300 transition-colors">
+      <h3 className="text-[11px] sm:text-lg font-semibold text-white mb-0.5 truncate">
         {feature.title}
       </h3>
-      <p className="text-sm text-gray-400 leading-relaxed">
+      <p className="text-[9px] sm:text-sm text-gray-400 leading-tight line-clamp-1 sm:line-clamp-2">
         {feature.desc}
       </p>
+    </div>
+  );
+});
 
-      {/* Arrow */}
-      <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-        <ChevronRight className={`w-5 h-5 ${c.text}`} />
+// Compact Market Stats for mobile header - Clickable to open TradingView
+const MobileMarketBar = memo(({ marketData }) => {
+  // Open TradingView app with symbol
+  const openTradingView = (symbol) => {
+    const tvSymbols = {
+      NIFTY: 'NSE:NIFTY',
+      BANKNIFTY: 'NSE:BANKNIFTY',
+      MIDCAP: 'NSE:NIFTY_MID_SELECT',
+      FINNIFTY: 'NSE:FINNIFTY',
+      VIX: 'NSE:INDIAVIX',
+      SENSEX: 'BSE:SENSEX'
+    };
+    const tvSymbol = tvSymbols[symbol] || `NSE:${symbol}`;
+    window.open(`https://www.tradingview.com/chart/?symbol=${tvSymbol}`, '_blank');
+  };
+  
+  // Compact index card for mobile
+  const IndexCard = ({ name, data, tvKey, isVix = false }) => (
+    <div 
+      onClick={() => openTradingView(tvKey)} 
+      className={`flex-shrink-0 px-2 py-1.5 rounded-lg border active:scale-95 transition-transform cursor-pointer min-w-[70px] ${isVix ? 'bg-amber-500/10 border-amber-500/30' : 'bg-white/5 border-white/10'}`}
+    >
+      <p className={`text-[7px] ${isVix ? 'text-amber-400' : 'text-gray-500'}`}>{name}</p>
+      <p className="text-[9px] font-semibold text-white truncate">{data.value}</p>
+      <div className="flex items-center gap-0.5">
+        <span className={`text-[8px] font-bold ${isVix ? (data.positive ? 'text-red-400' : 'text-emerald-400') : (data.positive ? 'text-emerald-400' : 'text-red-400')}`}>
+          {data.positive ? '+' : ''}{data.change}
+        </span>
+        <span className={`text-[7px] ${isVix ? (data.positive ? 'text-red-400' : 'text-emerald-400') : (data.positive ? 'text-emerald-400' : 'text-red-400')}`}>
+          ({data.percent})
+        </span>
+      </div>
+    </div>
+  );
+  
+  return (
+    <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-2 px-2">
+      <IndexCard name="NIFTY" data={marketData.nifty} tvKey="NIFTY" />
+      <IndexCard name="BANKNIFTY" data={marketData.bankNifty} tvKey="BANKNIFTY" />
+      <IndexCard name="FINNIFTY" data={marketData.finNifty} tvKey="FINNIFTY" />
+      <IndexCard name="MIDCAP" data={marketData.midcapNifty} tvKey="MIDCAP" />
+      <IndexCard name="VIX" data={marketData.vix} tvKey="VIX" isVix={true} />
+    </div>
+  );
+});
+
+// Quick Action Button for mobile
+const QuickActionBtn = memo(({ icon: Icon, label, path, color, onClick }) => (
+  <button 
+    onClick={() => onClick(path)}
+    className={`flex flex-col items-center gap-1 p-2 rounded-xl bg-${color}-500/10 border border-${color}-500/30 active:scale-95 transition-transform`}
+  >
+    <Icon className={`w-5 h-5 text-${color}-400`} />
+    <span className="text-[9px] text-gray-300 font-medium">{label}</span>
+  </button>
+));
+
+// Market Stats Card - Compact for mobile, clickable for TradingView
+const StatCard = memo(({ label, value, change, percent, positive, tvSymbol, isVix = false }) => {
+  const openTradingView = () => {
+    if (tvSymbol) {
+      window.open(`https://www.tradingview.com/chart/?symbol=${tvSymbol}`, '_blank');
+    }
+  };
+  
+  // For VIX, positive change is bad (red), negative is good (green)
+  const changeColor = isVix 
+    ? (positive ? 'text-red-400' : 'text-emerald-400')
+    : (positive ? 'text-emerald-400' : 'text-red-400');
+  
+  return (
+    <div 
+      onClick={openTradingView}
+      className={`p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/5 border border-white/10 ${tvSymbol ? 'cursor-pointer hover:bg-white/10 active:scale-[0.98] transition-all' : ''}`}
+    >
+      <p className="text-[9px] sm:text-xs text-gray-500 mb-0.5">{label}</p>
+      <p className="text-xs sm:text-lg font-bold text-white">{value}</p>
+      <div className="flex items-center gap-1 flex-wrap">
+        {change && (
+          <span className={`text-[9px] sm:text-sm font-semibold ${changeColor}`}>
+            {positive ? '+' : ''}{change}
+          </span>
+        )}
+        {percent && (
+          <span className={`text-[8px] sm:text-xs ${changeColor}`}>
+            ({positive ? '+' : ''}{percent})
+          </span>
+        )}
       </div>
     </div>
   );
 });
 
-// Market Stats Card
-const StatCard = memo(({ label, value, change, positive }) => (
-  <div className="p-3 sm:p-4 rounded-xl bg-white/5 border border-white/10 flex sm:block items-center justify-between sm:justify-start">
-    <p className="text-xs text-gray-500 sm:mb-1">{label}</p>
-    <div className="flex sm:block items-center gap-2 sm:gap-0">
-      <p className="text-base sm:text-xl font-bold text-white">{value}</p>
-      {change && (
-        <p className={`text-xs sm:text-sm font-medium ${positive ? 'text-emerald-400' : 'text-red-400'}`}>
-          {positive ? '+' : ''}{change}
-        </p>
-      )}
-    </div>
-  </div>
-));
-
-// FNO Stock Card Component - Clickable to open chart
+// FNO Stock Card Component - Super compact for mobile
 const FNOStockCard = memo(({ stock, isGainer, onClick }) => (
   <div 
     onClick={() => onClick(stock.symbol)}
-    className={`p-3 rounded-xl border ${isGainer ? 'border-emerald-500/30 bg-emerald-500/5 hover:border-emerald-400' : 'border-red-500/30 bg-red-500/5 hover:border-red-400'} hover:scale-[1.02] transition-all cursor-pointer group`}
+    className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl border ${isGainer ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'} active:scale-[0.98] transition-all cursor-pointer`}
   >
     <div className="flex items-center justify-between">
-      <div className="flex-1">
-        <div className="flex items-center gap-1">
-          <p className="font-semibold text-white text-sm group-hover:text-violet-300 transition-colors">{stock.symbol}</p>
-          <ExternalLink className="w-3 h-3 text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-        </div>
-        <p className="text-gray-400 text-xs">{stock.price}</p>
-      </div>
-      <div className={`text-right`}>
-        <p className={`font-bold text-sm ${isGainer ? 'text-emerald-400' : 'text-red-400'}`}>
-          {stock.change}
-        </p>
-        <p className="text-gray-500 text-xs">{stock.volume}</p>
-      </div>
+      <p className="font-semibold text-white text-[10px] sm:text-sm truncate flex-1">{stock.symbol}</p>
+      <p className={`font-bold text-[10px] sm:text-sm ${isGainer ? 'text-emerald-400' : 'text-red-400'}`}>
+        {stock.change}
+      </p>
     </div>
   </div>
 ));
@@ -170,6 +239,9 @@ export default function HomePage() {
     nifty: { value: '--', change: '--', percent: '--', positive: true },
     bankNifty: { value: '--', change: '--', percent: '--', positive: true },
     sensex: { value: '--', change: '--', percent: '--', positive: true },
+    midcapNifty: { value: '--', change: '--', percent: '--', positive: true },
+    finNifty: { value: '--', change: '--', percent: '--', positive: true },
+    vix: { value: '--', change: '--', percent: '--', positive: true },
   });
   const [fnoGainers, setFnoGainers] = useState([]);
   const [fnoLosers, setFnoLosers] = useState([]);
@@ -211,30 +283,58 @@ export default function HomePage() {
         if (res.ok) {
           const data = await res.json();
           
-          // Find NIFTY, BANKNIFTY, and SENSEX from ticker data
+          // Find all indices from ticker data
           const nifty = data.find(i => i.symbol === 'NIFTY');
           const bankNifty = data.find(i => i.symbol === 'BANKNIFTY');
           const sensex = data.find(i => i.symbol === 'SENSEX');
+          const midcapNifty = data.find(i => i.symbol === 'MIDCPNIFTY' || i.symbol === 'MIDCAP');
+          const finNifty = data.find(i => i.symbol === 'FINNIFTY');
+          const vix = data.find(i => i.symbol === 'INDIA_VIX' || i.symbol === 'INDIAVIX' || i.symbol === 'VIX');
+          
+          // Helper to calculate point change from price and percent
+          const calcPointChange = (price, percentChange) => {
+            const prevPrice = price / (1 + percentChange / 100);
+            const pointChange = price - prevPrice;
+            return pointChange.toFixed(2);
+          };
           
           setMarketData(prevData => ({
             nifty: nifty ? {
               value: Number(nifty.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-              change: '',
+              change: calcPointChange(nifty.price, nifty.change),
               percent: Number(nifty.change).toFixed(2) + '%',
               positive: nifty.is_positive
             } : prevData.nifty,
             bankNifty: bankNifty ? {
               value: Number(bankNifty.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-              change: '',
+              change: calcPointChange(bankNifty.price, bankNifty.change),
               percent: Number(bankNifty.change).toFixed(2) + '%',
               positive: bankNifty.is_positive
             } : prevData.bankNifty,
             sensex: sensex ? {
               value: Number(sensex.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-              change: '',
+              change: calcPointChange(sensex.price, sensex.change),
               percent: Number(sensex.change).toFixed(2) + '%',
               positive: sensex.is_positive
-            } : prevData.sensex
+            } : prevData.sensex,
+            midcapNifty: midcapNifty ? {
+              value: Number(midcapNifty.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              change: calcPointChange(midcapNifty.price, midcapNifty.change),
+              percent: Number(midcapNifty.change).toFixed(2) + '%',
+              positive: midcapNifty.is_positive
+            } : prevData.midcapNifty,
+            finNifty: finNifty ? {
+              value: Number(finNifty.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              change: calcPointChange(finNifty.price, finNifty.change),
+              percent: Number(finNifty.change).toFixed(2) + '%',
+              positive: finNifty.is_positive
+            } : prevData.finNifty,
+            vix: vix ? {
+              value: Number(vix.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              change: calcPointChange(vix.price, vix.change),
+              percent: Number(vix.change).toFixed(2) + '%',
+              positive: vix.is_positive
+            } : prevData.vix
           }));
         }
       } catch (e) {
@@ -307,37 +407,141 @@ export default function HomePage() {
 
   return (
     <PageLayout>
-      <div className="min-h-screen px-3 py-4 sm:p-4 md:p-6 lg:p-8">
+      {/* MOBILE VERSION - Completely different layout */}
+      <div className="sm:hidden">
+        <div className="px-2 py-2">
+          {/* Mobile Header - Welcome + Market Stats */}
+          <div className="mb-3">
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <p className="text-[10px] text-gray-500">Welcome back</p>
+                <p className="text-sm font-bold text-white">{user?.name?.split(' ')[0] || 'Trader'}</p>
+              </div>
+              {!isPremium && (
+                <Link to="/pricing" className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-[9px] font-semibold">
+                  <Crown className="w-3 h-3" />
+                  PRO
+                </Link>
+              )}
+            </div>
+            <MobileMarketBar marketData={marketData} />
+          </div>
+
+          {/* Quick Actions - 4 buttons */}
+          <div className="grid grid-cols-4 gap-2 mb-3">
+            {quickActions.map(action => (
+              <button 
+                key={action.label}
+                onClick={() => goTo(action.path)}
+                className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/5 border border-white/10 active:scale-95 transition-transform"
+              >
+                <action.icon className={`w-5 h-5 text-${action.color}-400`} />
+                <span className="text-[8px] text-gray-400 font-medium">{action.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* FNO Movers - Horizontal scroll */}
+          <div className="mb-3">
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-xs font-semibold text-white">🔥 FNO Movers</p>
+              <Link to="/fno-stocks" className="text-[9px] text-violet-400">View All →</Link>
+            </div>
+            
+            {/* Gainers Row */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1.5 scrollbar-hide -mx-2 px-2">
+              {fnoGainers.slice(0, 6).map(stock => (
+                <div 
+                  key={stock.symbol}
+                  onClick={() => openChart(stock.symbol)}
+                  className="flex-shrink-0 w-20 p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30"
+                >
+                  <p className="text-[9px] text-white font-semibold truncate">{stock.symbol}</p>
+                  <p className="text-[10px] text-emerald-400 font-bold">{stock.change}</p>
+                </div>
+              ))}
+            </div>
+            
+            {/* Losers Row */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-2 px-2 mt-1.5">
+              {fnoLosers.slice(0, 6).map(stock => (
+                <div 
+                  key={stock.symbol}
+                  onClick={() => openChart(stock.symbol)}
+                  className="flex-shrink-0 w-20 p-1.5 rounded-lg bg-red-500/10 border border-red-500/30"
+                >
+                  <p className="text-[9px] text-white font-semibold truncate">{stock.symbol}</p>
+                  <p className="text-[10px] text-red-400 font-bold">{stock.change}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Tools Grid - 3x2 */}
+          <div className="mb-3">
+            <p className="text-xs font-semibold text-white mb-1.5">Quick Tools</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {features.map(feature => (
+                <FeatureCard key={feature.title} feature={feature} isPremium={isPremium} onClick={goTo} />
+              ))}
+            </div>
+          </div>
+
+          {/* Bottom Quick Links */}
+          <div className="grid grid-cols-4 gap-1.5 pb-4">
+            <Link to="/watchlist" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
+              <Star className="w-4 h-4 text-amber-400" />
+              <span className="text-[8px] text-gray-400">Watchlist</span>
+            </Link>
+            <Link to="/alerts" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
+              <Bell className="w-4 h-4 text-violet-400" />
+              <span className="text-[8px] text-gray-400">Alerts</span>
+            </Link>
+            <Link to="/news" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
+              <Newspaper className="w-4 h-4 text-cyan-400" />
+              <span className="text-[8px] text-gray-400">News</span>
+            </Link>
+            <Link to="/tools" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
+              <Zap className="w-4 h-4 text-emerald-400" />
+              <span className="text-[8px] text-gray-400">All Tools</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* DESKTOP VERSION - Original layout */}
+      <div className="hidden sm:block min-h-screen px-4 md:p-6 lg:p-8">
         {/* Hero Section */}
         <section className="mb-8">
-          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 lg:p-10" style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.1) 50%, rgba(15, 15, 30, 0.95) 100%)' }}>
-            {/* Background Effects */}
+          <div className="relative overflow-hidden rounded-3xl p-6 md:p-8 lg:p-10" style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.1) 50%, rgba(15, 15, 30, 0.95) 100%)' }}>
             <div className="absolute top-0 right-0 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl" />
             <div className="absolute bottom-0 left-0 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl" />
             
             <div className="relative z-10">
-              {/* Greeting */}
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles className="w-5 h-5 text-violet-400" />
                 <span className="text-violet-300 text-sm font-medium">
-                  {user ? `Welcome back, ${user.name?.split(' ')[0]}!` : 'Welcome to Money Saarthi'}
+                  {user ? `Welcome, ${user.name?.split(' ')[0]}!` : 'Money Saarthi'}
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-2 sm:mb-3">
-                Your Trading 
+              <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3">
+                Trading 
                 <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent"> Command Center</span>
               </h1>
 
-              <p className="text-gray-400 text-sm sm:text-lg max-w-2xl mb-4 sm:mb-6">
+              <p className="text-gray-400 text-lg max-w-2xl mb-6">
                 Powerful tools for options trading, market analysis, and smart investment decisions.
               </p>
 
-              {/* Market Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 max-w-lg">
-                <StatCard label="NIFTY 50" value={marketData.nifty.value} change={marketData.nifty.percent} positive={marketData.nifty.positive} />
-                <StatCard label="BANK NIFTY" value={marketData.bankNifty.value} change={marketData.bankNifty.percent} positive={marketData.bankNifty.positive} />
-                <StatCard label="SENSEX" value={marketData.sensex.value} change={marketData.sensex.percent} positive={marketData.sensex.positive} />
+              {/* Market Indices - 6 cards */}
+              <div className="grid grid-cols-3 md:grid-cols-6 gap-2 max-w-5xl">
+                <StatCard label="NIFTY 50" value={marketData.nifty.value} change={marketData.nifty.change} percent={marketData.nifty.percent} positive={marketData.nifty.positive} tvSymbol="NSE:NIFTY" />
+                <StatCard label="BANK NIFTY" value={marketData.bankNifty.value} change={marketData.bankNifty.change} percent={marketData.bankNifty.percent} positive={marketData.bankNifty.positive} tvSymbol="NSE:BANKNIFTY" />
+                <StatCard label="FIN NIFTY" value={marketData.finNifty.value} change={marketData.finNifty.change} percent={marketData.finNifty.percent} positive={marketData.finNifty.positive} tvSymbol="NSE:FINNIFTY" />
+                <StatCard label="MIDCAP" value={marketData.midcapNifty.value} change={marketData.midcapNifty.change} percent={marketData.midcapNifty.percent} positive={marketData.midcapNifty.positive} tvSymbol="NSE:NIFTY_MID_SELECT" />
+                <StatCard label="SENSEX" value={marketData.sensex.value} change={marketData.sensex.change} percent={marketData.sensex.percent} positive={marketData.sensex.positive} tvSymbol="BSE:SENSEX" />
+                <StatCard label="INDIA VIX" value={marketData.vix.value} change={marketData.vix.change} percent={marketData.vix.percent} positive={marketData.vix.positive} tvSymbol="NSE:INDIAVIX" isVix={true} />
               </div>
             </div>
           </div>
@@ -351,7 +555,7 @@ export default function HomePage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-emerald-400" />
-                  <h3 className="text-lg font-semibold text-white">FNO Top Gainers</h3>
+                  <h3 className="text-lg font-semibold text-white">Top Gainers</h3>
                 </div>
                 <Link to="/fno-stocks?tab=gainers" className="text-xs text-emerald-400 hover:text-emerald-300">
                   View All →
@@ -362,13 +566,10 @@ export default function HomePage() {
                   <div className="w-6 h-6 border-2 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {fnoGainers.map(stock => (
+                <div className="grid grid-cols-2 gap-2">
+                  {fnoGainers.slice(0, 10).map(stock => (
                     <FNOStockCard key={stock.symbol} stock={stock} isGainer={true} onClick={openChart} />
                   ))}
-                  {fnoGainers.length === 0 && (
-                    <p className="text-gray-500 text-sm col-span-2 text-center py-4">No gainers data available</p>
-                  )}
                 </div>
               )}
             </div>
@@ -378,7 +579,7 @@ export default function HomePage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <TrendingDown className="w-5 h-5 text-red-400" />
-                  <h3 className="text-lg font-semibold text-white">FNO Top Losers</h3>
+                  <h3 className="text-lg font-semibold text-white">Top Losers</h3>
                 </div>
                 <Link to="/fno-stocks?tab=losers" className="text-xs text-red-400 hover:text-red-300">
                   View All →
@@ -389,13 +590,10 @@ export default function HomePage() {
                   <div className="w-6 h-6 border-2 border-red-500/30 border-t-red-500 rounded-full animate-spin" />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {fnoLosers.map(stock => (
+                <div className="grid grid-cols-2 gap-2">
+                  {fnoLosers.slice(0, 10).map(stock => (
                     <FNOStockCard key={stock.symbol} stock={stock} isGainer={false} onClick={openChart} />
                   ))}
-                  {fnoLosers.length === 0 && (
-                    <p className="text-gray-500 text-sm col-span-2 text-center py-4">No losers data available</p>
-                  )}
                 </div>
               )}
             </div>
@@ -405,15 +603,15 @@ export default function HomePage() {
         {/* Main Features */}
         <section className="mb-8">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-white">Powerful Tools</h2>
+            <h2 className="text-lg font-semibold text-white">Quick Tools</h2>
             {!isPremium && (
-              <Link to="/pricing" className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-semibold hover:shadow-lg hover:shadow-violet-500/25 transition-all">
+              <Link to="/pricing" className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-semibold">
                 <Crown className="w-3.5 h-3.5" />
                 Upgrade to Pro
               </Link>
             )}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {features.map(feature => (
               <FeatureCard key={feature.title} feature={feature} isPremium={isPremium} onClick={goTo} />
             ))}

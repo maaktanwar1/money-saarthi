@@ -48,10 +48,10 @@ function CorrelationMatrix() {
 
   const getCorrelationColor = (value) => {
     if (value >= 0.7) return 'bg-green-600 text-white';
-    if (value >= 0.4) return 'bg-green-400';
-    if (value >= 0) return 'bg-green-100';
-    if (value >= -0.4) return 'bg-red-100';
-    if (value >= -0.7) return 'bg-red-400';
+    if (value >= 0.4) return 'bg-green-500/60 text-white';
+    if (value >= 0) return 'bg-green-500/20 text-green-300';
+    if (value >= -0.4) return 'bg-red-500/20 text-red-300';
+    if (value >= -0.7) return 'bg-red-500/60 text-white';
     return 'bg-red-600 text-white';
   };
 

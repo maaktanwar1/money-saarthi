@@ -57,16 +57,20 @@ export default function HighVolume() {
     try {
       setLoading(true);
       const response = await axios.get(`${API}/scanners/high-volume`);
-      setData(response.data);
+      // API returns object with all_high_volume array
+      const stocks = response.data?.all_high_volume || response.data || [];
+      setData(Array.isArray(stocks) ? stocks : []);
     } catch (error) {
       console.error('Error fetching high volume:', error);
+      setData([]);
     } finally {
       setLoading(false);
     }
   };
 
-  // Filter and sort data
-  const filteredData = data
+  // Filter and sort data - ensure data is always an array
+  const safeData = Array.isArray(data) ? data : [];
+  const filteredData = safeData
     .filter(stock => {
       if (filter === 'all') return true;
       if (filter === 'accumulation') return stock.signal === 'ACCUMULATION';
@@ -75,8 +79,8 @@ export default function HighVolume() {
     })
     .sort((a, b) => (b.volume_ratio || 0) - (a.volume_ratio || 0));
 
-  const accumCount = data.filter(s => s.signal === 'ACCUMULATION').length;
-  const distCount = data.filter(s => s.signal === 'DISTRIBUTION').length;
+  const accumCount = safeData.filter(s => s.signal === 'ACCUMULATION').length;
+  const distCount = safeData.filter(s => s.signal === 'DISTRIBUTION').length;
 
   return (
     <PageLayout>

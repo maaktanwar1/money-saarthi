@@ -7,23 +7,23 @@ import AdvancedStockChart from '../../components/AdvancedStockChart';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
 
-// Color scale for heatmap
+// Color scale for heatmap - Dark theme compatible
 const getColor = (value, type) => {
   if (type === 'price' || type === 'oi') {
     if (value >= 3) return { bg: '#166534', text: '#fff' };      // Dark green
     if (value >= 2) return { bg: '#22c55e', text: '#fff' };      // Green
-    if (value >= 1) return { bg: '#86efac', text: '#166534' };   // Light green
-    if (value >= 0) return { bg: '#dcfce7', text: '#166534' };   // Very light green
-    if (value >= -1) return { bg: '#fee2e2', text: '#991b1b' };  // Very light red
-    if (value >= -2) return { bg: '#fca5a5', text: '#991b1b' };  // Light red
+    if (value >= 1) return { bg: 'rgba(34, 197, 94, 0.4)', text: '#22c55e' };   // Green transparent
+    if (value >= 0) return { bg: 'rgba(34, 197, 94, 0.2)', text: '#4ade80' };   // Light green transparent
+    if (value >= -1) return { bg: 'rgba(239, 68, 68, 0.2)', text: '#f87171' };  // Light red transparent
+    if (value >= -2) return { bg: 'rgba(239, 68, 68, 0.4)', text: '#ef4444' };  // Red transparent
     if (value >= -3) return { bg: '#ef4444', text: '#fff' };     // Red
     return { bg: '#991b1b', text: '#fff' };                       // Dark red
   }
-  // Volume - always shades of blue/purple
+  // Volume - always shades of purple
   if (value >= 100) return { bg: '#7c3aed', text: '#fff' };
-  if (value >= 50) return { bg: '#8b5cf6', text: '#fff' };
-  if (value >= 20) return { bg: '#a78bfa', text: '#fff' };
-  return { bg: '#ddd6fe', text: '#5b21b6' };
+  if (value >= 50) return { bg: 'rgba(139, 92, 246, 0.7)', text: '#fff' };
+  if (value >= 20) return { bg: 'rgba(167, 139, 250, 0.5)', text: '#a78bfa' };
+  return { bg: 'rgba(167, 139, 250, 0.2)', text: '#c4b5fd' };
 };
 
 export default function FNOHeatmap() {
@@ -146,23 +146,23 @@ export default function FNOHeatmap() {
         )}
 
         {/* Legend */}
-        <div className="mt-6 p-4 rounded-xl bg-white/5 border border-white/10">
+        <div className="mt-6 p-4 rounded-xl bg-slate-800/50 border border-white/10">
           <div className="flex items-center justify-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-green-400" />
               <div className="flex gap-1">
                 <span className="w-6 h-4 rounded" style={{ backgroundColor: '#166534' }}></span>
                 <span className="w-6 h-4 rounded" style={{ backgroundColor: '#22c55e' }}></span>
-                <span className="w-6 h-4 rounded" style={{ backgroundColor: '#86efac' }}></span>
-                <span className="w-6 h-4 rounded" style={{ backgroundColor: '#dcfce7' }}></span>
+                <span className="w-6 h-4 rounded" style={{ backgroundColor: 'rgba(34, 197, 94, 0.4)' }}></span>
+                <span className="w-6 h-4 rounded" style={{ backgroundColor: 'rgba(34, 197, 94, 0.2)' }}></span>
               </div>
               <span className="text-xs text-gray-400">Positive</span>
             </div>
             <div className="flex items-center gap-2">
               <TrendingDown className="w-4 h-4 text-red-400" />
               <div className="flex gap-1">
-                <span className="w-6 h-4 rounded" style={{ backgroundColor: '#fee2e2' }}></span>
-                <span className="w-6 h-4 rounded" style={{ backgroundColor: '#fca5a5' }}></span>
+                <span className="w-6 h-4 rounded" style={{ backgroundColor: 'rgba(239, 68, 68, 0.2)' }}></span>
+                <span className="w-6 h-4 rounded" style={{ backgroundColor: 'rgba(239, 68, 68, 0.4)' }}></span>
                 <span className="w-6 h-4 rounded" style={{ backgroundColor: '#ef4444' }}></span>
                 <span className="w-6 h-4 rounded" style={{ backgroundColor: '#991b1b' }}></span>
               </div>

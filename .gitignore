@@ -52,3 +52,6 @@ dump.rdb
 # Cache
 .cache/
 .ipynb_checkpoints/
+
+# Local Netlify folder
+.netlify

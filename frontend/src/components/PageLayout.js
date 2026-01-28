@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Sidebar from './Sidebar';
 import MarketTicker from './MarketTicker';
-import { Menu } from 'lucide-react';
+import { Menu, ChevronLeft } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
 const API = `${BACKEND_URL}/api`;
@@ -12,7 +12,8 @@ export default function PageLayout({ children }) {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Start sidebar closed on mobile, open on desktop
+  const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 1024);
 
   useEffect(() => {
     // Check localStorage first for mobile compatibility
@@ -79,10 +80,21 @@ export default function PageLayout({ children }) {
   return (
     <div className="min-h-screen text-white" style={{ backgroundColor: 'var(--theme-background, #0f172a)' }}>
       {/* Sidebar */}
-      <Sidebar user={user} onLogout={handleLogout} isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
+      <Sidebar user={user} onLogout={handleLogout} isOpen={sidebarOpen} setIsOpen={setSidebarOpen} isCollapsed={!sidebarOpen} />
       
-      {/* Main Content Area */}
-      <div className="lg:pl-64 transition-all">
+      {/* Desktop Sidebar Toggle - Smaller, hover-only visible */}
+      <button
+        onClick={() => setSidebarOpen(!sidebarOpen)}
+        className={`hidden lg:flex fixed top-1/2 -translate-y-1/2 z-[9998] items-center justify-center w-3 h-8 bg-slate-700/80 hover:bg-violet-600 rounded-r-md shadow-md transition-all duration-300 opacity-0 hover:opacity-100 group-hover:opacity-100 ${sidebarOpen ? 'left-64' : 'left-16'}`}
+        style={{ opacity: 0 }}
+        onMouseEnter={(e) => e.target.style.opacity = 1}
+        onMouseLeave={(e) => e.target.style.opacity = 0}
+      >
+        <ChevronLeft className={`w-3 h-3 text-white transition-transform duration-300 ${sidebarOpen ? '' : 'rotate-180'}`} />
+      </button>
+
+      {/* Main Content Area - Always leave space for collapsed sidebar (icons) */}
+      <div className={`transition-all duration-300 ${sidebarOpen ? 'lg:pl-64' : 'lg:pl-16'}`}>
         {/* Top Bar with Menu Button + Ticker */}
         <div className="sticky top-0 z-30">
           <div className="flex items-center gap-3 px-3 py-2 border-b border-white/10 lg:hidden" style={{ backgroundColor: 'var(--theme-background, #0f172a)' }}>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { BarChart3, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
+import { BarChart3, RefreshCw, TrendingUp, TrendingDown, AlertCircle, PieChart } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
@@ -9,6 +9,7 @@ const API = `${BACKEND_URL}/api`;
 export default function SectorRotation() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -17,10 +18,14 @@ export default function SectorRotation() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await axios.get(`${API}/scanners/sector-rotation`);
-      setData(response.data);
+      // Handle both array and object responses
+      const sectorData = Array.isArray(response.data) ? response.data : (response.data?.sectors || []);
+      setData(sectorData);
     } catch (error) {
       console.error('Error fetching sector rotation:', error);
+      setError('Failed to load sector rotation data. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -52,12 +57,20 @@ export default function SectorRotation() {
           </button>
         </div>
 
+        {/* Error State */}
+        {error && (
+          <div className="mb-6 p-4 rounded-xl border border-red-500/20 bg-red-500/10 flex items-center gap-3">
+            <AlertCircle className="w-5 h-5 text-red-400" />
+            <span className="text-red-300">{error}</span>
+          </div>
+        )}
+
         {/* Sector Cards */}
         {loading ? (
           <div className="flex items-center justify-center p-12">
             <RefreshCw className="w-8 h-8 animate-spin" style={{ color: 'var(--theme-primary, #8b5cf6)' }} />
           </div>
-        ) : (
+        ) : data.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {data.map((sector, idx) => {
               // Handle both string and number formats for change
@@ -111,9 +124,11 @@ export default function SectorRotation() {
           </div>
         )}
 
-        {!loading && data.length === 0 && (
-          <div className="p-12 text-center text-gray-400 rounded-2xl border border-white/10" style={{ backgroundColor: 'var(--theme-card-bg, rgba(255, 255, 255, 0.08))' }}>
-            No sector data available
+        {!loading && data.length === 0 && !error && (
+          <div className="p-12 text-center rounded-2xl border border-white/10" style={{ backgroundColor: 'var(--theme-card-bg, rgba(255, 255, 255, 0.08))' }}>
+            <PieChart className="w-12 h-12 mx-auto mb-4 text-gray-500" />
+            <p className="text-gray-400">No sector data available</p>
+            <p className="text-gray-500 text-sm mt-2">Click refresh to fetch sector rotation data</p>
           </div>
         )}
       </div>

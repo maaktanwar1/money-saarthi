@@ -17,6 +17,215 @@ code {
         source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
 }
 
+/* ========================================
+   MOBILE-FIRST COMPACT STYLES
+   ======================================== */
+
+/* Reduce padding on mobile */
+@media (max-width: 640px) {
+  .mobile-compact {
+    padding: 0.5rem !important;
+  }
+  
+  .mobile-compact-py {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+  }
+  
+  .mobile-compact-px {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+  
+  /* Reduce gaps on mobile */
+  .mobile-gap-sm {
+    gap: 0.375rem !important;
+  }
+  
+  /* Smaller text on mobile */
+  .mobile-text-xs {
+    font-size: 0.65rem !important;
+    line-height: 1rem !important;
+  }
+  
+  .mobile-text-sm {
+    font-size: 0.75rem !important;
+    line-height: 1.1rem !important;
+  }
+  
+  /* Compact cards for mobile */
+  .mobile-card {
+    padding: 0.5rem !important;
+    border-radius: 0.75rem !important;
+  }
+  
+  /* Hide on mobile */
+  .mobile-hide {
+    display: none !important;
+  }
+  
+  /* Horizontal scroll container */
+  .mobile-scroll-x {
+    display: flex !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  
+  .mobile-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-scroll-x > * {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+  
+  /* Grid adjustments */
+  .mobile-grid-2 {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.375rem !important;
+  }
+  
+  .mobile-grid-3 {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0.375rem !important;
+  }
+  
+  /* Compact table cells */
+  .mobile-table-compact td,
+  .mobile-table-compact th {
+    padding: 0.25rem 0.375rem !important;
+    font-size: 0.7rem !important;
+  }
+  
+  /* Limit visible items */
+  .mobile-limit-3 > *:nth-child(n+4) {
+    display: none !important;
+  }
+  
+  .mobile-limit-5 > *:nth-child(n+6) {
+    display: none !important;
+  }
+  
+  /* Smaller rounded corners on mobile */
+  .mobile-rounded-lg {
+    border-radius: 0.75rem !important;
+  }
+  
+  /* Icon sizes */
+  .mobile-icon-sm {
+    width: 1rem !important;
+    height: 1rem !important;
+  }
+  
+  .mobile-icon-xs {
+    width: 0.75rem !important;
+    height: 0.75rem !important;
+  }
+  
+  /* Sticky compact header */
+  .mobile-sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(12px);
+    padding: 0.5rem !important;
+  }
+  
+  /* Swipeable tabs */
+  .mobile-tabs {
+    display: flex;
+    overflow-x: auto;
+    gap: 0.375rem;
+    padding-bottom: 0.5rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  
+  .mobile-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-tab {
+    flex-shrink: 0;
+    padding: 0.375rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    white-space: nowrap;
+  }
+  
+  /* Bottom action bar */
+  .mobile-bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    padding: 0.5rem;
+    backdrop-filter: blur(12px);
+  }
+  
+  /* Collapsible sections */
+  .mobile-collapsible {
+    max-height: 200px;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+  }
+  
+  .mobile-collapsible.expanded {
+    max-height: 2000px;
+  }
+}
+
+/* ========================================
+   TOUCH-FRIENDLY ELEMENTS
+   ======================================== */
+
+@media (max-width: 640px) {
+  /* Minimum tap target size */
+  button, a, [role="button"] {
+    min-height: 36px;
+  }
+  
+  /* Pull-to-refresh style indicator */
+  .pull-indicator {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* ========================================
+   SWIPE GESTURES & ANIMATIONS  
+   ======================================== */
+
+.swipe-card {
+  transition: transform 0.2s ease;
+}
+
+.swipe-left {
+  transform: translateX(-100%);
+}
+
+.swipe-right {
+  transform: translateX(100%);
+}
+
+/* Quick action reveal on swipe */
+.swipe-actions {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.3));
+}
+
 @layer base {
     :root {
         --background: 0 0% 100%;

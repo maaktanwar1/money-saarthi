@@ -186,49 +186,49 @@ function LandingPage() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="pt-24 pb-12 px-4">
+      {/* Hero Section - Compact on mobile */}
+      <section className="pt-20 sm:pt-24 pb-6 sm:pb-12 px-3 sm:px-4">
         <div className="container mx-auto text-center max-w-4xl">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-6 text-sm"
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full mb-4 sm:mb-6 text-xs sm:text-sm"
             style={{ backgroundColor: 'var(--theme-primary-alpha)', color: 'var(--theme-primary)' }}>
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-3 h-3 sm:w-4 sm:h-4" />
             India's No.1 Trade Finder
           </div>
           
-          <h1 className="text-4xl md:text-6xl font-bold mb-6" style={{ color: 'var(--theme-text)' }}>
+          <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold mb-4 sm:mb-6" style={{ color: 'var(--theme-text)' }}>
             Money Saarthi
           </h1>
           
-          <div className="space-y-3 mb-8">
-            <p className="text-xl md:text-2xl flex items-center justify-center gap-2" style={{ color: 'var(--theme-text-secondary)' }}>
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+          <div className="space-y-2 sm:space-y-3 mb-6 sm:mb-8">
+            <p className="text-sm sm:text-xl md:text-2xl flex items-center justify-center gap-1.5 sm:gap-2" style={{ color: 'var(--theme-text-secondary)' }}>
+              <CheckCircle2 className="w-4 h-4 sm:w-6 sm:h-6 text-emerald-500" />
               Find Best Trades In Live Market
             </p>
-            <p className="text-xl md:text-2xl flex items-center justify-center gap-2" style={{ color: 'var(--theme-text-secondary)' }}>
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+            <p className="text-sm sm:text-xl md:text-2xl flex items-center justify-center gap-1.5 sm:gap-2" style={{ color: 'var(--theme-text-secondary)' }}>
+              <CheckCircle2 className="w-4 h-4 sm:w-6 sm:h-6 text-emerald-500" />
               Properly Entry & Exit Trade
             </p>
-            <p className="text-xl md:text-2xl flex items-center justify-center gap-2" style={{ color: 'var(--theme-text-secondary)' }}>
-              <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+            <p className="text-sm sm:text-xl md:text-2xl flex items-center justify-center gap-1.5 sm:gap-2" style={{ color: 'var(--theme-text-secondary)' }}>
+              <CheckCircle2 className="w-4 h-4 sm:w-6 sm:h-6 text-emerald-500" />
               Use Small Capital Efficiently
             </p>
           </div>
 
-          {/* Auth Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8">
+          {/* Auth Buttons - Compact on mobile */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-6 sm:mb-8">
             <div id="google-signin-button"></div>
             
             <Button 
               size="lg"
-              className="bg-gradient-to-r from-emerald-500 to-green-600 text-white px-8 h-12"
+              className="bg-gradient-to-r from-emerald-500 to-green-600 text-white px-6 sm:px-8 h-10 sm:h-12 text-sm sm:text-base"
               onClick={() => navigate('/pricing')}
             >
-              Buy Now <ArrowRight className="ml-2 w-5 h-5" />
+              Buy Now <ArrowRight className="ml-1.5 sm:ml-2 w-4 h-4 sm:w-5 sm:h-5" />
             </Button>
           </div>
           
           {/* Quick Access - Skip login for demo */}
-          <div className="flex items-center justify-center gap-2 text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
+          <div className="flex items-center justify-center gap-2 text-xs sm:text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
             <span>or</span>
             <button 
               onClick={() => navigate('/')}
@@ -240,10 +240,45 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* Main Features Grid */}
-      <section className="py-12 px-4">
+      {/* Main Features Grid - Horizontal scroll on mobile */}
+      <section className="py-6 sm:py-12 px-3 sm:px-4">
         <div className="container mx-auto max-w-6xl">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* Mobile: Horizontal scroll */}
+          <div className="flex sm:hidden overflow-x-auto gap-3 pb-4 -mx-3 px-3 snap-x snap-mandatory scrollbar-hide">
+            {mainFeatures.map((feature) => (
+              <Card 
+                key={feature.id}
+                className="group cursor-pointer overflow-hidden transition-all duration-300 min-w-[200px] snap-start"
+                style={{ backgroundColor: 'var(--theme-surface)', borderColor: 'var(--theme-border)' }}
+                onClick={() => navigate(feature.path)}
+              >
+                <CardContent className="p-4">
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${feature.color} flex items-center justify-center mb-3`}>
+                    <feature.icon className="w-5 h-5 text-white" />
+                  </div>
+                  
+                  <h3 className="text-sm font-bold mb-1" style={{ color: 'var(--theme-text)' }}>
+                    {feature.name}
+                  </h3>
+                  <p className="text-[10px] mb-2" style={{ color: 'var(--theme-text-secondary)' }}>
+                    {feature.tagline}
+                  </p>
+                  
+                  <ul className="space-y-1">
+                    {feature.points.slice(0, 2).map((point, idx) => (
+                      <li key={idx} className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--theme-text)' }}>
+                        <CheckCircle2 className="w-3 h-3 text-emerald-500 flex-shrink-0" />
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          
+          {/* Desktop: Grid */}
+          <div className="hidden sm:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {mainFeatures.map((feature) => (
               <Card 
                 key={feature.id}
@@ -282,41 +317,41 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* Utility Features */}
-      <section className="py-12 px-4" style={{ backgroundColor: 'var(--theme-surface)' }}>
+      {/* Utility Features - Compact on mobile */}
+      <section className="py-6 sm:py-12 px-3 sm:px-4" style={{ backgroundColor: 'var(--theme-surface)' }}>
         <div className="container mx-auto max-w-6xl">
-          <h2 className="text-2xl font-bold text-center mb-8" style={{ color: 'var(--theme-text)' }}>
+          <h2 className="text-lg sm:text-2xl font-bold text-center mb-4 sm:mb-8" style={{ color: 'var(--theme-text)' }}>
             Unlock Everything
           </h2>
           
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4">
             {utilityFeatures.map((feature, idx) => (
               <div 
                 key={idx}
-                className="p-4 rounded-xl text-center transition-all duration-300 hover:scale-105"
+                className="p-2 sm:p-4 rounded-lg sm:rounded-xl text-center transition-all duration-300 hover:scale-105"
                 style={{ backgroundColor: 'var(--theme-background)', border: '1px solid var(--theme-border)' }}
               >
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                  <feature.icon className="w-6 h-6 text-primary" />
+                <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-1.5 sm:mb-3">
+                  <feature.icon className="w-4 h-4 sm:w-6 sm:h-6 text-primary" />
                 </div>
-                <p className="text-sm font-medium" style={{ color: 'var(--theme-text)' }}>{feature.name}</p>
+                <p className="text-[10px] sm:text-sm font-medium" style={{ color: 'var(--theme-text)' }}>{feature.name}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-16 px-4">
+      {/* CTA Section - Hidden on mobile */}
+      <section className="py-8 sm:py-16 px-3 sm:px-4 hidden sm:block">
         <div className="container mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold mb-4" style={{ color: 'var(--theme-text)' }}>
+          <h2 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4" style={{ color: 'var(--theme-text)' }}>
             Start Trading Smarter Today
           </h2>
-          <p className="text-lg mb-8" style={{ color: 'var(--theme-text-secondary)' }}>
+          <p className="text-sm sm:text-lg mb-6 sm:mb-8" style={{ color: 'var(--theme-text-secondary)' }}>
             Join thousands of traders who use Money Saarthi to find the best trades in live market
           </p>
           
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
             <Button 
               size="lg"
               variant="outline"
@@ -336,23 +371,23 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="py-8 px-4 border-t" style={{ borderColor: 'var(--theme-border)' }}>
+      {/* Footer - Compact on mobile */}
+      <footer className="py-4 sm:py-8 px-3 sm:px-4 border-t" style={{ borderColor: 'var(--theme-border)' }}>
         <div className="container mx-auto">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-2">
               <MoneySaarthiLogo size="xs" showText={true} />
             </div>
             
-            <div className="flex flex-wrap items-center gap-4 text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10px] sm:text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
               <Link to="/legal/disclaimer" className="hover:text-primary">Disclaimer</Link>
-              <Link to="/legal/privacy" className="hover:text-primary">Privacy Policy</Link>
-              <Link to="/legal/terms" className="hover:text-primary">Terms & Conditions</Link>
-              <Link to="/legal/refund" className="hover:text-primary">Refund Policy</Link>
+              <Link to="/legal/privacy" className="hover:text-primary">Privacy</Link>
+              <Link to="/legal/terms" className="hover:text-primary">Terms</Link>
+              <Link to="/legal/refund" className="hover:text-primary">Refund</Link>
             </div>
             
-            <p className="text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
-              © 2026 Money Saarthi. All Rights Reserved
+            <p className="text-[10px] sm:text-sm" style={{ color: 'var(--theme-text-secondary)' }}>
+              © 2026 Money Saarthi
             </p>
           </div>
         </div>

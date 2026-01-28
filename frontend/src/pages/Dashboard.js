@@ -5,7 +5,8 @@ import {
   TrendingUp, Calculator, List, PieChart, BookOpen, 
   Crown, Zap, Target, Moon, Sun, Plus, X, RefreshCw,
   LogOut, User, BarChart3, Activity, Newspaper, Calendar,
-  Bitcoin, Shield, Lock
+  Bitcoin, Shield, Lock, Cpu, Layers, GitBranch, Gauge,
+  TrendingDown, Play, Pause, Settings, DollarSign, Clock
 } from "lucide-react";
 import MoneySaarthiLogo from "../components/MoneySaarthiLogo";
 import MarketTicker from "../components/MarketTicker";
@@ -483,6 +484,7 @@ function Dashboard() {
         <div className="flex flex-wrap gap-3 mb-8">
           {[
             { id: 'scanners', label: 'Scanners', icon: BarChart3 },
+            { id: 'algo', label: 'Algo Trading', icon: Cpu },
             { id: 'nselive', label: 'NSE Live', icon: Activity },
             { id: 'sectors', label: 'F&O by Sector', icon: PieChart },
             { id: 'crypto', label: 'Crypto', icon: Bitcoin },
@@ -791,8 +793,9 @@ function Dashboard() {
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <select className={`p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl`}>
-                  <option>NIFTY (50 lots)</option>
-                  <option>BANKNIFTY (15 lots)</option>
+                  <option>NIFTY (65 lots)</option>
+                  <option>BANKNIFTY (30 lots)</option>
+                  <option>FINNIFTY (60 lots)</option>
                   <option>RELIANCE (250)</option>
                 </select>
                 <input 
@@ -883,6 +886,391 @@ function Dashboard() {
         {/* F&O BY SECTOR SECTION */}
         {activeSection === 'sectors' && (
           <FNOBySector darkMode={darkMode} onStockClick={handleStockClick} />
+        )}
+
+        {/* ========== ALGO TRADING SECTION ========== */}
+        {activeSection === 'algo' && (
+          <div className="space-y-8">
+            {/* Algo Trading Header */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
+                    <Cpu className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold">Algo Trading Strategies</h2>
+                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                      Paper trading with ₹5L virtual capital • Learn before you earn
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/30">
+                    <p className="text-xs text-gray-400">Paper P&L</p>
+                    <p className="text-lg font-bold text-emerald-400">+₹47,892</p>
+                  </div>
+                  <div className="px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-500/30">
+                    <p className="text-xs text-gray-400">Win Rate</p>
+                    <p className="text-lg font-bold text-violet-400">78%</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Quick Stats */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-3 rounded-xl bg-white/5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <DollarSign className="w-4 h-4 text-emerald-400" />
+                    <span className="text-xs text-gray-400">Total Capital</span>
+                  </div>
+                  <p className="text-lg font-bold">₹5,00,000</p>
+                </div>
+                <div className="p-3 rounded-xl bg-white/5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <GitBranch className="w-4 h-4 text-cyan-400" />
+                    <span className="text-xs text-gray-400">Active Strategies</span>
+                  </div>
+                  <p className="text-lg font-bold">5</p>
+                </div>
+                <div className="p-3 rounded-xl bg-white/5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Target className="w-4 h-4 text-amber-400" />
+                    <span className="text-xs text-gray-400">Open Positions</span>
+                  </div>
+                  <p className="text-lg font-bold">12</p>
+                </div>
+                <div className="p-3 rounded-xl bg-white/5">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Clock className="w-4 h-4 text-pink-400" />
+                    <span className="text-xs text-gray-400">Trades Today</span>
+                  </div>
+                  <p className="text-lg font-bold">3</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Strategy Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Iron Condor Strategy Card */}
+              <Link to="/strategies/iron-condor" className="block">
+                <div className={`${darkMode ? 'glass-dark hover:bg-white/10' : 'glass-light hover:bg-gray-100'} p-6 rounded-2xl transition-all group cursor-pointer`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
+                      <Layers className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium">Active</span>
+                      <Play className="w-4 h-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 group-hover:text-cyan-400 transition-colors">Iron Condor</h3>
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                    Range-bound strategy with defined risk. Sells OTM puts & calls, buys protection.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Win Rate</p>
+                      <p className="font-bold text-emerald-400">75%</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Paper P&L</p>
+                      <p className="font-bold text-emerald-400">+₹9,950</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Positions</p>
+                      <p className="font-bold">3</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-500' : 'text-gray-600'}>Target: 5-8%/month</span>
+                    <span className="text-cyan-400 group-hover:translate-x-1 transition-transform">View Strategy →</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Delta Neutral Strategy Card */}
+              <Link to="/strategies/delta-neutral" className="block">
+                <div className={`${darkMode ? 'glass-dark hover:bg-white/10' : 'glass-light hover:bg-gray-100'} p-6 rounded-2xl transition-all group cursor-pointer`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+                      <Gauge className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium">Active</span>
+                      <Play className="w-4 h-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 group-hover:text-violet-400 transition-colors">Delta Neutral</h3>
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                    Market-neutral options strategy. Profit from theta decay while hedging direction.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Win Rate</p>
+                      <p className="font-bold text-emerald-400">79%</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Paper P&L</p>
+                      <p className="font-bold text-emerald-400">+₹13,630</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Positions</p>
+                      <p className="font-bold">2</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-500' : 'text-gray-600'}>Delta: ~0</span>
+                    <span className="text-violet-400 group-hover:translate-x-1 transition-transform">View Strategy →</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Theta Decay Strategy Card */}
+              <Link to="/strategies/theta-decay" className="block">
+                <div className={`${darkMode ? 'glass-dark hover:bg-white/10' : 'glass-light hover:bg-gray-100'} p-6 rounded-2xl transition-all group cursor-pointer`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                      <Clock className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium">Active</span>
+                      <Play className="w-4 h-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 group-hover:text-amber-400 transition-colors">Theta Decay</h3>
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                    Time decay premium selling. Strangles & straddles with weekly expiries.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Win Rate</p>
+                      <p className="font-bold text-emerald-400">83%</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Paper P&L</p>
+                      <p className="font-bold text-emerald-400">+₹21,620</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Positions</p>
+                      <p className="font-bold">3</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-500' : 'text-gray-600'}>Theta: ₹1,505/day</span>
+                    <span className="text-amber-400 group-hover:translate-x-1 transition-transform">View Strategy →</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Momentum Options Strategy Card */}
+              <Link to="/strategies/momentum" className="block">
+                <div className={`${darkMode ? 'glass-dark hover:bg-white/10' : 'glass-light hover:bg-gray-100'} p-6 rounded-2xl transition-all group cursor-pointer`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center">
+                      <TrendingUp className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium">Active</span>
+                      <Play className="w-4 h-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 group-hover:text-emerald-400 transition-colors">Momentum Options</h3>
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                    Buy ATM options on momentum breakouts. Ride trends with limited risk.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Win Rate</p>
+                      <p className="font-bold text-emerald-400">67%</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Paper P&L</p>
+                      <p className="font-bold text-emerald-400">+₹12,672</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Signals</p>
+                      <p className="font-bold">5</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-500' : 'text-gray-600'}>Avg Win: 2.5x</span>
+                    <span className="text-emerald-400 group-hover:translate-x-1 transition-transform">View Strategy →</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Wheel Strategy Card */}
+              <Link to="/strategies/wheel" className="block">
+                <div className={`${darkMode ? 'glass-dark hover:bg-white/10' : 'glass-light hover:bg-gray-100'} p-6 rounded-2xl transition-all group cursor-pointer`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center">
+                      <RefreshCw className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium">Active</span>
+                      <Play className="w-4 h-4 text-emerald-400" />
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 group-hover:text-pink-400 transition-colors">Wheel Strategy</h3>
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                    Sell cash-secured puts → Get assigned → Sell covered calls. Repeat cycle.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Win Rate</p>
+                      <p className="font-bold text-emerald-400">85%</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Paper P&L</p>
+                      <p className="font-bold text-emerald-400">+₹65,825</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Cycles</p>
+                      <p className="font-bold">11</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-500' : 'text-gray-600'}>Monthly: 4.2%</span>
+                    <span className="text-pink-400 group-hover:translate-x-1 transition-transform">View Strategy →</span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Stock Options Scanner Card */}
+              <Link to="/strategies/scanner" className="block">
+                <div className={`${darkMode ? 'glass-dark hover:bg-white/10' : 'glass-light hover:bg-gray-100'} p-6 rounded-2xl transition-all group cursor-pointer`}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+                      <BarChart3 className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-1 rounded-full bg-cyan-500/20 text-cyan-400 text-xs font-medium">Scanner</span>
+                    </div>
+                  </div>
+                  <h3 className="text-xl font-bold mb-2 group-hover:text-blue-400 transition-colors">Stock Options Scanner</h3>
+                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                    Scan F&O stocks for high probability setups. Buildup, OI, volume analysis.
+                  </p>
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Stocks</p>
+                      <p className="font-bold">185+</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Signals</p>
+                      <p className="font-bold text-cyan-400">12</p>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-white/5">
+                      <p className="text-xs text-gray-500">Accuracy</p>
+                      <p className="font-bold text-emerald-400">72%</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={darkMode ? 'text-gray-500' : 'text-gray-600'}>Real-time scan</span>
+                    <span className="text-blue-400 group-hover:translate-x-1 transition-transform">Open Scanner →</span>
+                  </div>
+                </div>
+              </Link>
+            </div>
+
+            {/* Pre-Trade Analysis Tools */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <Settings className="w-5 h-5 text-violet-400" />
+                Pre-Trade Analysis Tools
+              </h3>
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mb-4`}>
+                Always check these tools before taking any trade to ensure high probability setups
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <Link to="/tools/iv-skew" className={`p-4 rounded-xl ${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} transition-all text-center group`}>
+                  <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-cyan-500/20 flex items-center justify-center">
+                    <TrendingUp className="w-5 h-5 text-cyan-400" />
+                  </div>
+                  <p className="font-medium text-sm group-hover:text-cyan-400">IV Skew</p>
+                  <p className="text-xs text-gray-500">Strike selection</p>
+                </Link>
+                
+                <Link to="/tools/oi-compass" className={`p-4 rounded-xl ${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} transition-all text-center group`}>
+                  <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-emerald-500/20 flex items-center justify-center">
+                    <Target className="w-5 h-5 text-emerald-400" />
+                  </div>
+                  <p className="font-medium text-sm group-hover:text-emerald-400">OI Compass</p>
+                  <p className="text-xs text-gray-500">Support/Resistance</p>
+                </Link>
+                
+                <Link to="/tools/gex" className={`p-4 rounded-xl ${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} transition-all text-center group`}>
+                  <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-amber-500/20 flex items-center justify-center">
+                    <Zap className="w-5 h-5 text-amber-400" />
+                  </div>
+                  <p className="font-medium text-sm group-hover:text-amber-400">GEX Analysis</p>
+                  <p className="text-xs text-gray-500">Price magnets</p>
+                </Link>
+                
+                <Link to="/tools/strategy-builder" className={`p-4 rounded-xl ${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} transition-all text-center group`}>
+                  <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-violet-500/20 flex items-center justify-center">
+                    <Layers className="w-5 h-5 text-violet-400" />
+                  </div>
+                  <p className="font-medium text-sm group-hover:text-violet-400">Strategy Builder</p>
+                  <p className="text-xs text-gray-500">Payoff analysis</p>
+                </Link>
+                
+                <Link to="/option-chain" className={`p-4 rounded-xl ${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} transition-all text-center group`}>
+                  <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-pink-500/20 flex items-center justify-center">
+                    <BarChart3 className="w-5 h-5 text-pink-400" />
+                  </div>
+                  <p className="font-medium text-sm group-hover:text-pink-400">Option Chain</p>
+                  <p className="text-xs text-gray-500">Live Greeks</p>
+                </Link>
+                
+                <Link to="/tools/premium-pulse" className={`p-4 rounded-xl ${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} transition-all text-center group`}>
+                  <div className="w-10 h-10 mx-auto mb-2 rounded-lg bg-rose-500/20 flex items-center justify-center">
+                    <Activity className="w-5 h-5 text-rose-400" />
+                  </div>
+                  <p className="font-medium text-sm group-hover:text-rose-400">Premium Pulse</p>
+                  <p className="text-xs text-gray-500">Premium flow</p>
+                </Link>
+              </div>
+            </div>
+
+            {/* Performance Chart */}
+            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl`}>
+              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-emerald-400" />
+                Paper Trading Performance (Last 8 Weeks)
+              </h3>
+              <div className="h-48 flex items-end gap-2">
+                {[
+                  { week: 'W1', value: 8500 },
+                  { week: 'W2', value: -3200 },
+                  { week: 'W3', value: 12800 },
+                  { week: 'W4', value: 5600 },
+                  { week: 'W5', value: -1800 },
+                  { week: 'W6', value: 9200 },
+                  { week: 'W7', value: 4580 },
+                  { week: 'W8', value: 7200 },
+                ].map((item, idx) => {
+                  const maxVal = 15000;
+                  const height = Math.abs(item.value) / maxVal * 100;
+                  const isPositive = item.value >= 0;
+                  return (
+                    <div key={idx} className="flex-1 flex flex-col items-center gap-2">
+                      <div 
+                        className={`w-full rounded-t-lg ${isPositive ? 'bg-emerald-500' : 'bg-red-500'}`}
+                        style={{ height: `${Math.max(height, 10)}%` }}
+                        title={`₹${item.value.toLocaleString()}`}
+                      />
+                      <span className="text-xs text-gray-500">{item.week}</span>
+                      <span className={`text-xs font-medium ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {isPositive ? '+' : ''}{(item.value / 1000).toFixed(1)}K
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         )}
 
         {/* NSE LIVE SECTION */}

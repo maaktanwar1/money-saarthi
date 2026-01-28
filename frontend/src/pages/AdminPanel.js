@@ -4,7 +4,9 @@ import axios from 'axios';
 import { 
   Users, Shield, Ban, CheckCircle, XCircle, Trash2, 
   Gift, DollarSign, BarChart3, ArrowLeft, Search,
-  Crown, UserX, UserCheck, RefreshCw, Settings, Palette
+  Crown, UserX, UserCheck, RefreshCw, Settings, Palette,
+  Zap, TrendingUp, Target, Activity, Play, Clock, Layers,
+  TrendingDown, Percent, Flame, CircleDollarSign
 } from 'lucide-react';
 import MoneySaarthiLogo from '../components/MoneySaarthiLogo';
 import AdminSettings from '../components/AdminSettings';
@@ -245,6 +247,18 @@ export default function AdminPanel() {
           <Palette className="w-5 h-5" />
           Theme & Settings
         </button>
+        <button
+          onClick={() => setActiveTab('strategy')}
+          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
+            activeTab === 'strategy'
+              ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-white'
+              : 'bg-white/10 hover:bg-white/20'
+          }`}
+          data-testid="admin-tab-strategy"
+        >
+          <Zap className="w-5 h-5" />
+          Algo Trading
+        </button>
       </div>
 
       {/* Users Tab */}
@@ -439,6 +453,293 @@ export default function AdminPanel() {
       {/* Settings Tab */}
       {activeTab === 'settings' && (
         <AdminSettings onThemeChange={handleThemeChange} />
+      )}
+
+      {/* Strategy Tab */}
+      {activeTab === 'strategy' && (
+        <div className="space-y-6">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-white mb-2">Algo Trading Strategies</h2>
+            <p className="text-gray-400">Automated trading strategies with risk management for Index & Stock Options</p>
+          </div>
+
+          {/* Index Options Section */}
+          <div className="mb-8">
+            <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+              <Layers className="w-5 h-5 text-violet-400" />
+              Index Options (NIFTY, BANKNIFTY, FINNIFTY)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Delta Neutral Strategy Card */}
+              <div 
+                onClick={() => navigate('/admin/delta-neutral')}
+                className="group p-6 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-cyan-600/10 border border-emerald-500/30 cursor-pointer hover:border-emerald-400/50 transition-all hover:scale-[1.02]"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-emerald-500/20">
+                    <Shield className="w-8 h-8 text-emerald-400" />
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium">
+                    LIVE
+                  </span>
+                </div>
+                
+                <h3 className="text-lg font-bold text-white mb-2">Delta Neutral Strategy</h3>
+                <p className="text-gray-400 text-sm mb-4">
+                  Auto-adjusting straddle/strangle selling at 15-20 delta
+                </p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Target Return</p>
+                    <p className="text-sm font-semibold text-emerald-400">3-4%/month</p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Risk Level</p>
+                    <p className="text-sm font-semibold text-amber-400">Medium</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <Activity className="w-3 h-3" />
+                    Dhan & Upstox
+                  </div>
+                  <div className="flex items-center gap-1 text-emerald-400 text-sm font-medium group-hover:gap-2 transition-all">
+                    Open <Play className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Theta Decay Strategy */}
+              <div 
+                onClick={() => navigate('/admin/theta-decay')}
+                className="group p-6 rounded-2xl bg-gradient-to-br from-violet-500/20 to-purple-600/10 border border-violet-500/30 cursor-pointer hover:border-violet-400/50 transition-all hover:scale-[1.02]"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-violet-500/20">
+                    <Clock className="w-8 h-8 text-violet-400" />
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-violet-500/20 text-violet-400 text-xs font-medium">
+                    LIVE
+                  </span>
+                </div>
+                
+                <h3 className="text-lg font-bold text-white mb-2">Theta Decay Strategy</h3>
+                <p className="text-gray-400 text-sm mb-4">
+                  Weekly option selling to capture maximum time decay
+                </p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Target Return</p>
+                    <p className="text-sm font-semibold text-violet-400">2-3%/week</p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Risk Level</p>
+                    <p className="text-sm font-semibold text-amber-400">Medium</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <Activity className="w-3 h-3" />
+                    Weekly Expiry Focus
+                  </div>
+                  <div className="flex items-center gap-1 text-violet-400 text-sm font-medium group-hover:gap-2 transition-all">
+                    Open <Play className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Iron Condor Strategy */}
+              <div 
+                onClick={() => navigate('/admin/iron-condor')}
+                className="group p-6 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-blue-600/10 border border-cyan-500/30 cursor-pointer hover:border-cyan-400/50 transition-all hover:scale-[1.02]"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-cyan-500/20">
+                    <Layers className="w-8 h-8 text-cyan-400" />
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-400 text-xs font-medium">
+                    LIVE
+                  </span>
+                </div>
+                
+                <h3 className="text-lg font-bold text-white mb-2">Iron Condor Strategy</h3>
+                <p className="text-gray-400 text-sm mb-4">
+                  Range-bound strategy with defined max risk & reward
+                </p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Target Return</p>
+                    <p className="text-sm font-semibold text-cyan-400">5-8%/month</p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Risk Level</p>
+                    <p className="text-sm font-semibold text-emerald-400">Low</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <Target className="w-3 h-3" />
+                    Defined Risk
+                  </div>
+                  <div className="flex items-center gap-1 text-cyan-400 text-sm font-medium group-hover:gap-2 transition-all">
+                    Open <Play className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Stock Options Section */}
+          <div className="mb-8">
+            <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+              <CircleDollarSign className="w-5 h-5 text-amber-400" />
+              Stock Options (F&O Stocks)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Stock Options Scanner */}
+              <div 
+                onClick={() => navigate('/admin/stock-options-scanner')}
+                className="group p-6 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-600/10 border border-amber-500/30 cursor-pointer hover:border-amber-400/50 transition-all hover:scale-[1.02]"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-amber-500/20">
+                    <Flame className="w-8 h-8 text-amber-400" />
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 text-xs font-medium">
+                    LIVE
+                  </span>
+                </div>
+                
+                <h3 className="text-lg font-bold text-white mb-2">Stock Options Scanner</h3>
+                <p className="text-gray-400 text-sm mb-4">
+                  Find best stock options with high IV, momentum & OI buildup
+                </p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Scans</p>
+                    <p className="text-sm font-semibold text-amber-400">180+ Stocks</p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Signals</p>
+                    <p className="text-sm font-semibold text-white">Real-time</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <BarChart3 className="w-3 h-3" />
+                    IV + OI Analysis
+                  </div>
+                  <div className="flex items-center gap-1 text-amber-400 text-sm font-medium group-hover:gap-2 transition-all">
+                    Open <Play className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Momentum Options Strategy */}
+              <div 
+                onClick={() => navigate('/admin/momentum-options')}
+                className="group p-6 rounded-2xl bg-gradient-to-br from-rose-500/20 to-pink-600/10 border border-rose-500/30 cursor-pointer hover:border-rose-400/50 transition-all hover:scale-[1.02]"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-rose-500/20">
+                    <TrendingUp className="w-8 h-8 text-rose-400" />
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 text-xs font-medium">
+                    LIVE
+                  </span>
+                </div>
+                
+                <h3 className="text-lg font-bold text-white mb-2">Momentum Options</h3>
+                <p className="text-gray-400 text-sm mb-4">
+                  Buy options on stocks with strong momentum & breakouts
+                </p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Target Return</p>
+                    <p className="text-sm font-semibold text-rose-400">20-50%/trade</p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Risk Level</p>
+                    <p className="text-sm font-semibold text-red-400">High</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <Zap className="w-3 h-3" />
+                    Breakout Trades
+                  </div>
+                  <div className="flex items-center gap-1 text-rose-400 text-sm font-medium group-hover:gap-2 transition-all">
+                    Open <Play className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Covered Call / Cash Secured Put */}
+              <div 
+                onClick={() => navigate('/admin/wheel-strategy')}
+                className="group p-6 rounded-2xl bg-gradient-to-br from-green-500/20 to-teal-600/10 border border-green-500/30 cursor-pointer hover:border-green-400/50 transition-all hover:scale-[1.02]"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 rounded-xl bg-green-500/20">
+                    <Percent className="w-8 h-8 text-green-400" />
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-green-500/20 text-green-400 text-xs font-medium">
+                    LIVE
+                  </span>
+                </div>
+                
+                <h3 className="text-lg font-bold text-white mb-2">Wheel Strategy</h3>
+                <p className="text-gray-400 text-sm mb-4">
+                  Sell puts → Get assigned → Sell calls → Repeat
+                </p>
+                
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Target Return</p>
+                    <p className="text-sm font-semibold text-green-400">2-4%/month</p>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white/5">
+                    <p className="text-[10px] text-gray-500">Risk Level</p>
+                    <p className="text-sm font-semibold text-emerald-400">Low</p>
+                  </div>
+                </div>
+                
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="flex items-center gap-1 text-xs text-gray-500">
+                    <DollarSign className="w-3 h-3" />
+                    Income Strategy
+                  </div>
+                  <div className="flex items-center gap-1 text-green-400 text-sm font-medium group-hover:gap-2 transition-all">
+                    Open <Play className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Info Box */}
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <div className="flex items-start gap-3">
+              <Shield className="w-5 h-5 text-amber-400 mt-0.5" />
+              <div>
+                <p className="text-amber-400 font-medium">Admin Only Access</p>
+                <p className="text-amber-400/70 text-sm">
+                  These strategies execute real trades. Ensure broker credentials are configured and capital is allocated properly before starting any strategy.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
