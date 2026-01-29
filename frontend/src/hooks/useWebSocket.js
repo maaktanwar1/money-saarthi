@@ -1,7 +1,30 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-const BASE_WS_URL = process.env.REACT_APP_WS_URL || 'ws://localhost:8001';
+// Derive WebSocket URL from backend URL if not explicitly set
+const getWebSocketUrl = () => {
+  // First check for explicit WS URL
+  if (process.env.REACT_APP_WS_URL) {
+    return process.env.REACT_APP_WS_URL;
+  }
+  
+  // Derive from backend URL
+  const backendUrl = process.env.REACT_APP_BACKEND_URL;
+  if (backendUrl) {
+    // Convert http(s):// to ws(s)://
+    return backendUrl.replace(/^http/, 'ws');
+  }
+  
+  // Fallback for local development
+  return 'ws://localhost:8001';
+};
+
+const BASE_WS_URL = getWebSocketUrl();
 const WS_URL = `${BASE_WS_URL}/ws/prices`;
+
+// Debug log for production troubleshooting
+if (process.env.NODE_ENV === 'production') {
+  console.log('WebSocket URL:', WS_URL);
+}
 
 export const ConnectionStatus = {
   CONNECTING: 'connecting',

@@ -1,31 +1,84 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { useState, useCallback, useMemo } from 'react';
 import { Compass, TrendingUp, TrendingDown, RefreshCw, Target, BarChart2, Layers, ArrowUp, ArrowDown, Activity } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
-const API = `${BACKEND_URL}/api`;
+import { useOICompass } from '../../hooks/useScannerDataEnhanced';
+import { CardSkeleton, TableSkeleton, ChartSkeleton } from '../../components/skeletons';
+import { VirtualTable } from '../../components/VirtualList';
 
 export default function OICompass() {
   const [index, setIndex] = useState('NIFTY');
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [autoRefresh, setAutoRefresh] = useState(false);
 
-  useEffect(() => {
-    fetchData();
-  }, [index]);
+  const { data, isLoading, isFetching, refetch, error } = useOICompass({
+    symbol: index,
+    autoRefresh,
+  });
 
-  const fetchData = async () => {
-    try {
-      setLoading(true);
-      const response = await axios.get(`${API}/tools/oi-compass?index=${index}`);
-      setData(response.data);
-    } catch (error) {
-      console.error('Error fetching OI compass data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Memoize expensive computations
+  const maxOI = useMemo(() => {
+    if (!data?.strikes) return 1;
+    return Math.max(...data.strikes.map(s => Math.max(s.call_oi || 0, s.put_oi || 0)));
+  }, [data?.strikes]);
+
+  // Table columns for VirtualTable
+  const columns = useMemo(() => [
+    { 
+      key: 'call_oi', 
+      header: 'Call OI', 
+      width: '100px',
+      render: (val) => <span className="text-green-400">{(val/1000).toFixed(0)}K</span>
+    },
+    { 
+      key: 'call_oi_change', 
+      header: 'Call Chg', 
+      width: '90px',
+      render: (val) => (
+        <span className={val > 0 ? 'text-green-400' : 'text-red-400'}>
+          {val > 0 ? '+' : ''}{(val/1000).toFixed(1)}K
+        </span>
+      )
+    },
+    { 
+      key: 'strike', 
+      header: 'STRIKE', 
+      width: '100px',
+      align: 'center',
+      render: (val, row) => (
+        <span className={`font-bold ${val === data?.atm_strike ? 'text-yellow-400' : 'text-white'}`}>
+          {val} {val === data?.atm_strike && <span className="text-xs">ATM</span>}
+        </span>
+      )
+    },
+    { 
+      key: 'put_oi_change', 
+      header: 'Put Chg', 
+      width: '90px',
+      align: 'right',
+      render: (val) => (
+        <span className={val > 0 ? 'text-green-400' : 'text-red-400'}>
+          {val > 0 ? '+' : ''}{(val/1000).toFixed(1)}K
+        </span>
+      )
+    },
+    { 
+      key: 'put_oi', 
+      header: 'Put OI', 
+      width: '100px',
+      align: 'right',
+      render: (val) => <span className="text-red-400">{(val/1000).toFixed(0)}K</span>
+    },
+    { 
+      key: 'pcr_strike', 
+      header: 'PCR', 
+      width: '80px',
+      align: 'right',
+      render: (val) => <span className="text-purple-400">{val}</span>
+    },
+  ], [data?.atm_strike]);
+
+  const handleRefresh = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   return (
     <PageLayout>
@@ -41,14 +94,25 @@ export default function OICompass() {
               <p className="text-gray-400 text-sm">Navigate Market Direction with Open Interest Analysis</p>
             </div>
           </div>
-          <button
-            onClick={fetchData}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={autoRefresh}
+                onChange={(e) => setAutoRefresh(e.target.checked)}
+                className="rounded"
+              />
+              Auto Refresh
+            </label>
+            <button
+              onClick={handleRefresh}
+              disabled={isFetching}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors"
+            >
+              <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Index Selection */}
@@ -68,9 +132,23 @@ export default function OICompass() {
           ))}
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center p-12">
-            <RefreshCw className="w-8 h-8 animate-spin text-amber-400" />
+        {/* Error State */}
+        {error && (
+          <div className="p-4 mb-6 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400">
+            Error loading data: {error.message}
+            <button onClick={handleRefresh} className="ml-4 underline">Retry</button>
+          </div>
+        )}
+
+        {isLoading ? (
+          /* Skeleton Loading State */
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[1,2,3,4].map(i => <CardSkeleton key={i} />)}
+            </div>
+            <CardSkeleton showChart />
+            <ChartSkeleton height={200} />
+            <TableSkeleton rows={10} columns={6} />
           </div>
         ) : data && (
           <div className="space-y-6">
@@ -287,53 +365,25 @@ export default function OICompass() {
               </div>
             </div>
 
-            {/* OI Data Table */}
+            {/* OI Data Table - Virtualized */}
             <div className="rounded-2xl border border-white/10 overflow-hidden" style={{ backgroundColor: 'var(--theme-card-bg, rgba(255, 255, 255, 0.08))' }}>
               <div className="p-4 border-b border-white/10">
                 <h3 className="font-bold flex items-center gap-2">
                   <Layers className="w-5 h-5 text-amber-400" />
-                  Detailed OI Data
+                  Detailed OI Data ({data.strikes?.length || 0} strikes)
                 </h3>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-white/10 bg-white/5">
-                      <th className="p-3 text-left text-xs font-medium text-green-400">Call OI</th>
-                      <th className="p-3 text-left text-xs font-medium text-green-400">Call Chg</th>
-                      <th className="p-3 text-center text-xs font-medium text-yellow-400">STRIKE</th>
-                      <th className="p-3 text-right text-xs font-medium text-red-400">Put Chg</th>
-                      <th className="p-3 text-right text-xs font-medium text-red-400">Put OI</th>
-                      <th className="p-3 text-right text-xs font-medium text-purple-400">PCR</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {data.strikes?.map((strike, idx) => {
-                      const isATM = strike.strike === data.atm_strike;
-                      return (
-                        <tr 
-                          key={idx} 
-                          className={`hover:bg-white/5 transition-colors ${isATM ? 'bg-yellow-500/10' : ''}`}
-                        >
-                          <td className="p-3 text-green-400">{(strike.call_oi/1000).toFixed(0)}K</td>
-                          <td className={`p-3 ${strike.call_oi_change > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {strike.call_oi_change > 0 ? '+' : ''}{(strike.call_oi_change/1000).toFixed(1)}K
-                          </td>
-                          <td className={`p-3 text-center font-bold ${isATM ? 'text-yellow-400' : 'text-white'}`}>
-                            {strike.strike}
-                            {isATM && <span className="ml-1 text-xs">ATM</span>}
-                          </td>
-                          <td className={`p-3 text-right ${strike.put_oi_change > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {strike.put_oi_change > 0 ? '+' : ''}{(strike.put_oi_change/1000).toFixed(1)}K
-                          </td>
-                          <td className="p-3 text-right text-red-400">{(strike.put_oi/1000).toFixed(0)}K</td>
-                          <td className="p-3 text-right text-purple-400">{strike.pcr_strike}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              {data.strikes && data.strikes.length > 0 ? (
+                <VirtualTable
+                  items={data.strikes}
+                  columns={columns}
+                  rowHeight={48}
+                  containerHeight={400}
+                  emptyMessage="No strike data available"
+                />
+              ) : (
+                <div className="p-8 text-center text-gray-400">No strike data available</div>
+              )}
             </div>
           </div>
         )}

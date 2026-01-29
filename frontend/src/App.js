@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ProtectedRoute, { PremiumRoute } from './components/ProtectedRoute';
 import { ThemeProvider } from './components/ThemeProvider';
 import { WebSocketProvider } from './context/WebSocketContext';
+import { DataProvider } from './store/DataProvider';
 import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
 
@@ -132,7 +133,7 @@ const SecuritySettings = lazy(() => import('./pages/SecuritySettings'));
 import { SEBIDisclaimerPage, PrivacyPolicyPage, TermsOfServicePage } from './pages/LegalPages';
 import UpstoxCallback from './pages/UpstoxCallback';
 
-// AuthenticatedHome - Shows LandingPage for guests, HomePage for logged-in users
+// AuthenticatedHome - Shows Login for guests, HomePage for logged-in users
 function AuthenticatedHome() {
   const storedUser = localStorage.getItem('user');
   
@@ -148,8 +149,8 @@ function AuthenticatedHome() {
     }
   }
   
-  // Otherwise show LandingPage (no sidebar)
-  return <LandingPage />;
+  // Otherwise show Login page
+  return <Login />;
 }
 
 function AppRouter() {
@@ -277,11 +278,13 @@ function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <WebSocketProvider autoConnect={true}>
-            <BrowserRouter>
-              <AppRouter />
-            </BrowserRouter>
-          </WebSocketProvider>
+          <DataProvider>
+            <WebSocketProvider autoConnect={true}>
+              <BrowserRouter>
+                <AppRouter />
+              </BrowserRouter>
+            </WebSocketProvider>
+          </DataProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>

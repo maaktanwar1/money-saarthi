@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import axios from "axios";
 import { 
@@ -16,6 +16,25 @@ import CryptoSection from "../components/CryptoSection";
 import MarketNews from "../components/MarketNews";
 import MarketCalendar from "../components/MarketCalendar";
 import { useTheme } from "../components/ThemeProvider";
+// Performance: Import enhanced hooks with Zustand sync
+import { 
+  useAllScannersQuery,
+  usePositionalBuildups,
+  useMarketStats,
+  useFnoStocks,
+  useSectorInsights
+} from "../hooks/useScannerDataEnhanced";
+// Performance: Import skeleton loaders
+import { 
+  CardSkeleton, 
+  StatsCardSkeleton, 
+  DashboardSkeleton,
+  StockListSkeleton 
+} from "../components/skeletons";
+// Performance: Import VirtualList for large lists
+import { VirtualList } from "../components/VirtualList";
+// Performance: Use data store for visibility management
+import useDataStore from "../store/useDataStore";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -25,7 +44,6 @@ function Dashboard() {
   const location = useLocation();
   const { theme, isDark } = useTheme();
   
-  const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(location.state?.user || null);
   const [showProfileForm, setShowProfileForm] = useState(location.state?.showProfileForm || false);
   const [subscriptionStatus, setSubscriptionStatus] = useState(null);
@@ -37,21 +55,10 @@ function Dashboard() {
   const [yearsTrading, setYearsTrading] = useState(0);
   const [preferredStyle, setPreferredStyle] = useState("Intraday");
   
-  // Scanner data
-  const [marketStats, setMarketStats] = useState(null);
-  const [dayGainers, setDayGainers] = useState([]);
-  const [dayLosers, setDayLosers] = useState([]);
-  const [swingScanner, setSwingScanner] = useState([]);
-  const [optionApex, setOptionApex] = useState([]);
-  const [highVolume, setHighVolume] = useState([]);
-  const [sectorRotation, setSectorRotation] = useState([]);
-  const [positionalBuildups, setPositionalBuildups] = useState([]);
+  // Buildup type for positional scanner
   const [buildupType, setBuildupType] = useState("long_buildup");
-  const [watchlist, setWatchlist] = useState([]);
-  const [sectorInsights, setSectorInsights] = useState([]);
-  const [fnoStocks, setFnoStocks] = useState([]);
   
-  // NSE Live Data
+  // NSE Live Data (still direct fetch - can be migrated later)
   const [nseSectorPerformance, setNseSectorPerformance] = useState([]);
   const [nseGainersLosers, setNseGainersLosers] = useState({ gainers: [], losers: [] });
   const [nse52WeekData, setNse52WeekData] = useState({ near_52_week_high: [], near_52_week_low: [] });
@@ -62,10 +69,69 @@ function Dashboard() {
   const [darkMode, setDarkMode] = useState(isDark);
   const [showAddSymbol, setShowAddSymbol] = useState(false);
   const [newSymbol, setNewSymbol] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [activeSection, setActiveSection] = useState('scanners');
   const [selectedStock, setSelectedStock] = useState(null);
+  
+  // Performance: Get visibility state from store
+  const isTabVisible = useDataStore(state => state.ui.isTabVisible);
+
+  // ============ PERFORMANCE: Use React Query hooks with Zustand sync ============
+  
+  // Market Stats hook
+  const { 
+    data: marketStats, 
+    isLoading: marketStatsLoading 
+  } = useMarketStats({ 
+    autoRefresh: autoRefresh && isTabVisible 
+  });
+  
+  // All scanners combined hook (7 scanners in one)
+  const {
+    dayGainers,
+    dayLosers,
+    swingScanner,
+    optionApex,
+    highVolume,
+    sectorRotation,
+    isLoading: scannersLoading,
+    isFetching: scannersFetching,
+    refetchAll
+  } = useAllScannersQuery({ 
+    enabled: !showProfileForm && autoRefresh && isTabVisible 
+  });
+  
+  // Positional buildups with dynamic type
+  const { 
+    data: positionalBuildups = [], 
+    isLoading: buildupsLoading 
+  } = usePositionalBuildups(buildupType, { 
+    enabled: !showProfileForm && autoRefresh && isTabVisible 
+  });
+  
+  // FNO stocks list
+  const { 
+    data: fnoStocks = [], 
+    isLoading: fnoLoading 
+  } = useFnoStocks({ 
+    enabled: !showProfileForm 
+  });
+  
+  // Sector insights
+  const { 
+    data: sectorInsights = [], 
+    isLoading: sectorInsightsLoading 
+  } = useSectorInsights({ 
+    enabled: !showProfileForm 
+  });
+  
+  // Watchlist (still direct fetch for auth)
+  const [watchlist, setWatchlist] = useState([]);
+  const [watchlistLoading, setWatchlistLoading] = useState(true);
+  
+  // Combined loading state
+  const loading = scannersLoading && marketStatsLoading;
+  const refreshing = scannersFetching;
 
   // Sync darkMode with theme
   useEffect(() => {
@@ -104,50 +170,29 @@ function Dashboard() {
     checkSubscription();
   }, []);
 
-  // Fetch all data
-  const fetchAllData = async () => {
-    try {
-      setRefreshing(true);
-      const [stats, gainers, losers, swing, options, volume, rotation, buildups, watch, sectors, fnoList] = await Promise.all([
-        axios.get(`${API}/market-stats`),
-        axios.get(`${API}/scanners/day-gainers`),
-        axios.get(`${API}/scanners/day-losers`),
-        axios.get(`${API}/scanners/swing`),
-        axios.get(`${API}/scanners/option-apex`),
-        axios.get(`${API}/scanners/high-volume`),
-        axios.get(`${API}/scanners/sector-rotation`),
-        axios.get(`${API}/scanners/positional-buildups?buildup_type=${buildupType}`),
-        axios.get(`${API}/watchlist`, { withCredentials: true }).catch(() => ({ data: [] })),
-        axios.get(`${API}/sector-insights`),
-        axios.get(`${API}/scanners/fno-stocks`)
-      ]);
-
-      setMarketStats(stats.data);
-      setDayGainers(gainers.data);
-      setDayLosers(losers.data);
-      setSwingScanner(swing.data);
-      setOptionApex(options.data);
-      setHighVolume(volume.data);
-      setSectorRotation(rotation.data);
-      setPositionalBuildups(buildups.data);
-      setWatchlist(watch.data);
-      setSectorInsights(sectors.data);
-      setFnoStocks(fnoList.data);
-      
-      // Fetch NSE live data
-      fetchNSEData();
-      
-      setLoading(false);
-      setRefreshing(false);
-    } catch (error) {
-      console.error("Error fetching data:", error);
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  // Performance: Manual refetch all scanners (uses React Query under the hood)
+  const handleRefresh = useCallback(() => {
+    refetchAll();
+    fetchWatchlist();
+    fetchNSEData();
+  }, [refetchAll]);
   
-  // Fetch NSE live data
-  const fetchNSEData = async () => {
+  // Fetch watchlist (needs auth cookies)
+  const fetchWatchlist = useCallback(async () => {
+    try {
+      setWatchlistLoading(true);
+      const response = await axios.get(`${API}/watchlist`, { withCredentials: true });
+      setWatchlist(response.data || []);
+    } catch (error) {
+      console.error("Error fetching watchlist:", error);
+      setWatchlist([]);
+    } finally {
+      setWatchlistLoading(false);
+    }
+  }, []);
+  
+  // Fetch NSE live data (still direct - could migrate to hook later)
+  const fetchNSEData = useCallback(async () => {
     try {
       const [sectorPerf, gainersLosers, week52, status] = await Promise.all([
         axios.get(`${API}/nse/sector-performance`).catch(() => ({ data: { sectors: [] } })),
@@ -163,42 +208,18 @@ function Dashboard() {
     } catch (error) {
       console.error("Error fetching NSE data:", error);
     }
-  };
+  }, []);
 
-  // Initial data fetch
+  // Initial data fetch - watchlist and NSE data only (scanners handled by hooks)
   useEffect(() => {
     if (!showProfileForm) {
-      fetchAllData();
-    } else {
-      setLoading(false);
+      fetchWatchlist();
+      fetchNSEData();
     }
-  }, [showProfileForm]);
+  }, [showProfileForm, fetchWatchlist, fetchNSEData]);
 
-  // Auto-refresh every 30 seconds
-  useEffect(() => {
-    if (!autoRefresh || showProfileForm) return;
-    
-    const interval = setInterval(() => {
-      fetchAllData();
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, [autoRefresh, showProfileForm, buildupType]);
-
-  // Fetch positional buildups when type changes
-  useEffect(() => {
-    if (!showProfileForm && buildupType) {
-      const fetchBuildups = async () => {
-        try {
-          const response = await axios.get(`${API}/scanners/positional-buildups?buildup_type=${buildupType}`);
-          setPositionalBuildups(response.data);
-        } catch (error) {
-          console.error("Error fetching buildups:", error);
-        }
-      };
-      fetchBuildups();
-    }
-  }, [buildupType, showProfileForm]);
+  // Note: Auto-refresh now handled by React Query refetchInterval in hooks
+  // Note: Buildup type changes trigger automatic refetch via hook dependency
 
   // Calculate margin
   const calculateMargin = async () => {
@@ -225,7 +246,7 @@ function Dashboard() {
       );
       setNewSymbol("");
       setShowAddSymbol(false);
-      fetchAllData();
+      fetchWatchlist(); // Only refetch watchlist, not all data
     } catch (error) {
       console.error("Error adding to watchlist:", error);
       alert("Could not add symbol. Please check if it's a valid F&O stock.");
@@ -236,7 +257,7 @@ function Dashboard() {
   const removeFromWatchlist = async (itemId) => {
     try {
       await axios.delete(`${API}/watchlist/${itemId}`, { withCredentials: true });
-      fetchAllData();
+      fetchWatchlist(); // Only refetch watchlist, not all data
     } catch (error) {
       console.error("Error removing from watchlist:", error);
     }
@@ -260,7 +281,7 @@ function Dashboard() {
       
       setUser(response.data);
       setShowProfileForm(false);
-      fetchAllData();
+      // Profile updated - hooks will start fetching automatically
     } catch (error) {
       console.error("Error updating profile:", error);
       alert("Failed to update profile. Please try again.");
@@ -400,17 +421,8 @@ function Dashboard() {
   }
 
   if (loading) {
-    return (
-      <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-24 h-24 mx-auto mb-8 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-2xl animate-pulse">
-            <Zap className="w-12 h-12 text-white" />
-          </div>
-          <h1 className="text-3xl font-bold mb-2 text-white">Money Saarthi</h1>
-          <p className="text-gray-400">Loading LIVE F&O Data...</p>
-        </div>
-      </div>
-    );
+    // Performance: Use skeleton loader instead of blank screen
+    return <DashboardSkeleton darkMode={isDark} />;
   }
 
   return (
@@ -426,6 +438,12 @@ function Dashboard() {
           <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="flex items-center space-x-4">
               <MoneySaarthiLogo size="md" showText={true} />
+              {/* Performance: Show background refresh indicator */}
+              {refreshing && (
+                <span className="text-xs px-2 py-1 bg-blue-500/20 text-blue-400 rounded-full">
+                  Updating...
+                </span>
+              )}
             </div>
             <div className="flex items-center space-x-4 flex-wrap justify-center">
               {user && (
@@ -435,8 +453,9 @@ function Dashboard() {
                 </div>
               )}
               <button
-                onClick={() => fetchAllData()}
-                className={`p-3 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all ${refreshing ? 'animate-spin' : ''}`}
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className={`p-3 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all ${refreshing ? 'animate-spin opacity-50' : ''}`}
                 data-testid="refresh-button"
               >
                 <RefreshCw className="w-5 h-5" />

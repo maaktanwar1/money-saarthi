@@ -150,7 +150,7 @@ const StrategyCard = ({ strategy, signal, onClick, selected }) => {
 
   return (
     <Card 
-      className={`cursor-pointer transition-all duration-300 hover:shadow-lg hover:-translate-y-1 
+      className={`cursor-pointer transition-all duration-300 hover:shadow-lg hover:-translate-y-1 bg-slate-900/80 border-slate-700/50
         ${selected ? 'ring-2 ring-purple-500 shadow-purple-500/20' : 'hover:border-purple-500/50'}`}
       onClick={onClick}
     >
@@ -203,7 +203,7 @@ const SignalDetail = ({ signal, strategyName }) => {
   const riskReward = signal.risk_reward || 0;
 
   return (
-    <Card className="border-purple-500/30">
+    <Card className="border-purple-500/30 bg-slate-900/80">
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
@@ -286,7 +286,7 @@ const BacktestResults = ({ results }) => {
   if (!results) return null;
 
   return (
-    <Card>
+    <Card className="bg-slate-900/80 border-slate-700/50">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Calculator className="w-5 h-5" />
@@ -371,10 +371,10 @@ const CombinedRecommendation = ({ recommendation }) => {
   const { overall_direction, confidence, total_strategies, bullish_count, bearish_count, reason } = recommendation;
 
   return (
-    <Card className={`border-2 ${
-      overall_direction === 'BUY' ? 'border-green-500/50 bg-green-500/5' :
-      overall_direction === 'SELL' ? 'border-red-500/50 bg-red-500/5' :
-      'border-gray-500/50 bg-gray-500/5'
+    <Card className={`border-2 bg-slate-900/80 ${
+      overall_direction === 'BUY' ? 'border-green-500/50' :
+      overall_direction === 'SELL' ? 'border-red-500/50' :
+      'border-gray-500/50'
     }`}>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between">
@@ -664,7 +664,7 @@ function NiftyStrategies() {
         )}
 
         {/* Strategy Info Cards */}
-        <Card>
+        <Card className="bg-slate-900/80 border-slate-700/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="w-5 h-5" />

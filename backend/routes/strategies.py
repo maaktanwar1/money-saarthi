@@ -265,6 +265,38 @@ async def get_all_signals(request: PriceDataRequest):
     Provide OHLCV candles and optionally previous day data for CPR.
     Returns signals from all strategies with combined recommendation.
     """
+    import math
+    import json
+    from starlette.responses import Response
+    
+    def sanitize_for_json(obj):
+        """Recursively sanitize values for JSON compatibility"""
+        if obj is None:
+            return None
+        if isinstance(obj, dict):
+            return {k: sanitize_for_json(v) for k, v in obj.items()}
+        if isinstance(obj, (list, tuple)):
+            return [sanitize_for_json(item) for item in obj]
+        if isinstance(obj, bool):
+            return obj
+        if isinstance(obj, str):
+            return obj
+        if hasattr(obj, 'item'):  # numpy scalar
+            obj = obj.item()
+        if isinstance(obj, float):
+            if math.isnan(obj) or math.isinf(obj):
+                return 0.0
+            return obj
+        if isinstance(obj, int):
+            return obj
+        try:
+            f = float(obj)
+            if math.isnan(f) or math.isinf(f):
+                return 0.0
+            return f
+        except:
+            return str(obj) if obj is not None else None
+    
     try:
         # Convert candles to DataFrame
         df = pd.DataFrame([c.dict() for c in request.candles])
@@ -281,10 +313,10 @@ async def get_all_signals(request: PriceDataRequest):
         # Get all signals
         signals = strategy_engine.get_all_signals(df, request.prev_day)
         
-        # Convert to response format
+        # Convert to response format with sanitization
         signals_response = {}
         for name, signal in signals.items():
-            signals_response[name] = {
+            signals_response[name] = sanitize_for_json({
                 "strategy": signal.strategy,
                 "signal": signal.signal.value,
                 "entry_price": signal.entry_price,
@@ -296,18 +328,40 @@ async def get_all_signals(request: PriceDataRequest):
                 "reason": signal.reason,
                 "timestamp": signal.timestamp,
                 "additional_data": signal.additional_data
-            }
+            })
         
         # Get combined recommendation
         recommendation = strategy_engine.get_combined_recommendation(signals)
+        recommendation = sanitize_for_json(recommendation)
         
-        return {
+        current_price = float(df.iloc[-1]['close']) if len(df) > 0 else 0.0
+        if math.isnan(current_price) or math.isinf(current_price):
+            current_price = 0.0
+        
+        response_data = {
             "symbol": request.symbol,
-            "current_price": df.iloc[-1]['close'],
+            "current_price": current_price,
             "signals": signals_response,
             "recommendation": recommendation,
             "timestamp": datetime.now().isoformat()
         }
+        
+        # Use json.dumps with custom encoder as safety net
+        class SafeEncoder(json.JSONEncoder):
+            def encode(self, o):
+                def _sanitize(v):
+                    if isinstance(v, dict):
+                        return {k: _sanitize(val) for k, val in v.items()}
+                    if isinstance(v, (list, tuple)):
+                        return [_sanitize(item) for item in v]
+                    if isinstance(v, float):
+                        if math.isnan(v) or math.isinf(v):
+                            return 0.0
+                    return v
+                return super().encode(_sanitize(o))
+        
+        json_str = json.dumps(response_data, cls=SafeEncoder)
+        return Response(content=json_str, media_type="application/json")
     
     except Exception as e:
         logger.error(f"Error getting signals: {e}")

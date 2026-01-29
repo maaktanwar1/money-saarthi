@@ -1,12 +1,15 @@
 // frontend/src/pages/scanners/DayGainersPage.jsx
 /**
- * Day Gainers Scanner Page
+ * Day Gainers Scanner Page - Optimized
  * 70%+ Win Rate - Identifies intraday momentum stocks
+ * Uses central store, virtualization, and skeletons
  */
 
-import React, { useState, useCallback } from 'react';
-import { useDayGainersScanner } from '../../hooks/useScannerData';
+import React, { useState, useCallback, useMemo } from 'react';
+import { useDayGainersScanner } from '../../hooks/useScannerDataEnhanced';
 import { ScannerCard, ScannerTable, ScannerFilters } from '../../components/scanners';
+import { CardSkeleton, TableSkeleton } from '../../components/skeletons';
+import { VirtualTable, VirtualGrid } from '../../components/VirtualList';
 
 const DayGainersPage = () => {
   const [viewMode, setViewMode] = useState('cards'); // 'cards' or 'table'
@@ -17,17 +20,44 @@ const DayGainersPage = () => {
     limit: 50,
   });
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useDayGainersScanner(filters);
+  // Use enhanced hook with store sync
+  const { data, stocks, count, isLoading, isError, error, refetch, isFetching, cached } = useDayGainersScanner(filters);
+
+  // Table columns for VirtualTable
+  const tableColumns = useMemo(() => [
+    { key: 'symbol', header: 'Symbol', width: '120px', render: (val) => <span className="font-bold">{val}</span> },
+    { key: 'price', header: 'Price', width: '100px', align: 'right', render: (val) => `₹${val?.toLocaleString()}` },
+    { key: 'change', header: 'Change', width: '100px', align: 'right', render: (val) => (
+      <span className={val > 0 ? 'text-green-400' : 'text-red-400'}>{val > 0 ? '+' : ''}{val?.toFixed(2)}%</span>
+    )},
+    { key: 'volume', header: 'Volume', width: '120px', align: 'right', render: (val) => (val / 100000).toFixed(2) + 'L' },
+    { key: 'score', header: 'Score', width: '80px', align: 'center', render: (val) => (
+      <span className={`px-2 py-1 rounded text-xs font-bold ${val >= 80 ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
+        {val}
+      </span>
+    )},
+  ], []);
 
   const handleViewDetails = useCallback((stock) => {
     // Navigate to stock details or open modal
-    console.log('View details:', stock.symbol);
+    window.open(`/chart/${stock.symbol}`, '_blank');
   }, []);
 
   const handleAddToWatchlist = useCallback((stock) => {
-    // Add to watchlist
+    // Add to watchlist - could use useWatchlist hook
     console.log('Add to watchlist:', stock.symbol);
   }, []);
+
+  // Render card for VirtualGrid
+  const renderStockCard = useCallback((stock, index) => (
+    <ScannerCard
+      key={stock.symbol}
+      stock={stock}
+      onViewDetails={handleViewDetails}
+      onAddToWatchlist={handleAddToWatchlist}
+      showScoreBreakdown
+    />
+  ), [handleViewDetails, handleAddToWatchlist]);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -96,21 +126,26 @@ const DayGainersPage = () => {
         />
 
         {/* Stats Bar */}
-        {data && (
+        {(stocks.length > 0 || cached) && (
           <div className="flex flex-wrap gap-4 mb-6 p-4 bg-white dark:bg-gray-800 rounded-lg shadow">
             <div className="text-sm">
               <span className="text-gray-500 dark:text-gray-400">Results: </span>
-              <span className="font-semibold text-gray-900 dark:text-white">{data.count}</span>
+              <span className="font-semibold text-gray-900 dark:text-white">{count}</span>
             </div>
             <div className="text-sm">
               <span className="text-gray-500 dark:text-gray-400">Last Updated: </span>
               <span className="font-semibold text-gray-900 dark:text-white">
-                {new Date(data.timestamp).toLocaleTimeString()}
+                {data?.timestamp ? new Date(data.timestamp).toLocaleTimeString() : 'N/A'}
               </span>
             </div>
-            {data.cached && (
+            {cached && (
               <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-medium">
                 Cached
+              </span>
+            )}
+            {isFetching && !isLoading && (
+              <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-medium animate-pulse">
+                Updating...
               </span>
             )}
           </div>
@@ -135,40 +170,54 @@ const DayGainersPage = () => {
         {viewMode === 'cards' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {isLoading ? (
-              // Loading skeletons
-              [...Array(6)].map((_, i) => (
-                <div key={i} className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-4 animate-pulse">
-                  <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/3 mb-3"></div>
-                  <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mb-3"></div>
-                  <div className="h-16 bg-gray-200 dark:bg-gray-700 rounded mb-3"></div>
-                  <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
+              // Skeleton loading state
+              [...Array(6)].map((_, i) => <CardSkeleton key={i} />)
+            ) : stocks.length > 0 ? (
+              // Use VirtualGrid for many items, regular grid for few
+              stocks.length > 20 ? (
+                <div className="col-span-full">
+                  <VirtualGrid
+                    items={stocks}
+                    columns={3}
+                    rowHeight={200}
+                    containerHeight={800}
+                    gap={16}
+                    renderItem={renderStockCard}
+                  />
                 </div>
-              ))
-            ) : (
-              data?.data?.map((stock) => (
-                <ScannerCard
-                  key={stock.symbol}
-                  stock={stock}
-                  onViewDetails={handleViewDetails}
-                  onAddToWatchlist={handleAddToWatchlist}
-                  showScoreBreakdown
-                />
-              ))
-            )}
+              ) : (
+                stocks.map((stock) => (
+                  <ScannerCard
+                    key={stock.symbol}
+                    stock={stock}
+                    onViewDetails={handleViewDetails}
+                    onAddToWatchlist={handleAddToWatchlist}
+                    showScoreBreakdown
+                  />
+                ))
+              )
+            ) : null}
           </div>
         ) : (
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
-            <ScannerTable
-              data={data?.data || []}
-              loading={isLoading}
-              onRowClick={handleViewDetails}
-              emptyMessage="No day gainers found matching your criteria"
-            />
+            {isLoading ? (
+              <TableSkeleton rows={10} columns={5} />
+            ) : stocks.length > 0 ? (
+              // Use VirtualTable for performance
+              <VirtualTable
+                items={stocks}
+                columns={tableColumns}
+                rowHeight={52}
+                containerHeight={600}
+                onRowClick={handleViewDetails}
+                emptyMessage="No day gainers found matching your criteria"
+              />
+            ) : null}
           </div>
         )}
 
         {/* Empty State */}
-        {!isLoading && data?.data?.length === 0 && (
+        {!isLoading && stocks.length === 0 && (
           <div className="text-center py-12">
             <p className="text-gray-500 dark:text-gray-400 mb-4">
               No day gainers found matching your criteria

@@ -136,11 +136,24 @@ api_router = APIRouter(prefix="/api")
 # Global exception handler to prevent crashes
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    import math
     logging.error(f"Unhandled exception: {exc}", exc_info=True)
-    return JSONResponse(
-        status_code=500,
-        content={"error": "Internal server error", "detail": str(exc)}
-    )
+    
+    # Sanitize exception message for JSON
+    exc_str = str(exc)
+    
+    # If the exception itself contains NaN/Inf info, sanitize it
+    try:
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Internal server error", "detail": exc_str}
+        )
+    except ValueError:
+        # If JSONResponse fails, return a safe error
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Internal server error", "detail": "An error occurred processing your request"}
+        )
 
 # Health check endpoint (root level)
 @app.get("/")
@@ -4531,6 +4544,639 @@ async def delete_strategy(
     return {"message": "Strategy deleted successfully"}
 
 
+# ==================== NIFTY STRATEGIES TOOL ====================
+# These endpoints are for the /tools/nifty-strategies algorithmic trading tool
+
+NIFTY_STRATEGY_LIST = [
+    "supertrend", "orb_breakout", "rsi_reversal", "ema_crossover", 
+    "bollinger_squeeze", "cpr_pivot", "vwap_strategy", "momentum", 
+    "nine_twenty", "open_high_low"
+]
+
+def safe_float(val, default=0.0):
+    """Convert to float, handling NaN/Inf"""
+    import math
+    try:
+        f = float(val)
+        if math.isnan(f) or math.isinf(f):
+            return default
+        return f
+    except:
+        return default
+
+def calculate_supertrend(df, period=10, multiplier=3):
+    """Calculate Supertrend indicator"""
+    if len(df) < period:
+        # Not enough data, return neutral
+        return True, df['close'].iloc[-1] * 0.99, df['close'].iloc[-1] * 1.01
+    
+    hl2 = (df['high'].astype(float) + df['low'].astype(float)) / 2
+    atr = df['high'].astype(float).rolling(period).max() - df['low'].astype(float).rolling(period).min()
+    atr = atr.rolling(period).mean().fillna(method='bfill')
+    
+    upperband = hl2 + (multiplier * atr)
+    lowerband = hl2 - (multiplier * atr)
+    
+    supertrend = [True] * len(df)  # True = bullish
+    for i in range(1, len(df)):
+        close_val = float(df['close'].iloc[i])
+        upper_prev = float(upperband.iloc[i-1]) if not pd.isna(upperband.iloc[i-1]) else close_val * 1.01
+        lower_prev = float(lowerband.iloc[i-1]) if not pd.isna(lowerband.iloc[i-1]) else close_val * 0.99
+        
+        if close_val > upper_prev:
+            supertrend[i] = True
+        elif close_val < lower_prev:
+            supertrend[i] = False
+        else:
+            supertrend[i] = supertrend[i-1]
+    
+    final_lower = float(lowerband.iloc[-1]) if not pd.isna(lowerband.iloc[-1]) else float(df['close'].iloc[-1]) * 0.99
+    final_upper = float(upperband.iloc[-1]) if not pd.isna(upperband.iloc[-1]) else float(df['close'].iloc[-1]) * 1.01
+    
+    return supertrend[-1], final_lower, final_upper
+
+def generate_strategy_signal(strategy_name: str, candles: List[Dict]) -> Dict:
+    """Generate signal for a specific strategy based on candle data"""
+    import numpy as np
+    
+    if len(candles) < 5:
+        return {"signal": "NEUTRAL", "confidence": 0, "reason": "Insufficient data", "timestamp": datetime.now().isoformat(), "additional_data": {}}
+    
+    df = pd.DataFrame(candles)
+    df.columns = [c.lower() for c in df.columns]
+    
+    close = df['close'].astype(float).values
+    high = df['high'].astype(float).values
+    low = df['low'].astype(float).values
+    open_price = df['open'].astype(float).values
+    volume = df['volume'].astype(float).values if 'volume' in df.columns else np.zeros(len(df))
+    
+    current_price = float(close[-1])
+    
+    result = {
+        "signal": "NEUTRAL",
+        "confidence": 0.5,
+        "entry_price": current_price,
+        "stop_loss": current_price * 0.99,
+        "target1": current_price * 1.01,
+        "target2": current_price * 1.02,
+        "risk_reward": 1.0,
+        "reason": "",
+        "timestamp": datetime.now().isoformat(),
+        "additional_data": {}
+    }
+    
+    try:
+        if strategy_name == "supertrend":
+            is_bullish, support, resistance = calculate_supertrend(df)
+            is_bullish = bool(is_bullish)  # Convert numpy.bool_ to Python bool
+            support = float(support)
+            resistance = float(resistance)
+            if is_bullish:
+                result["signal"] = "BUY"
+                result["stop_loss"] = support
+                result["target1"] = current_price + (current_price - support)
+                result["target2"] = current_price + 2 * (current_price - support)
+                result["confidence"] = 0.7
+                result["reason"] = "Supertrend is bullish, price above support band"
+            else:
+                result["signal"] = "SELL"
+                result["stop_loss"] = resistance
+                result["target1"] = current_price - (resistance - current_price)
+                result["target2"] = current_price - 2 * (resistance - current_price)
+                result["confidence"] = 0.7
+                result["reason"] = "Supertrend is bearish, price below resistance band"
+            result["additional_data"] = {"support": support, "resistance": resistance}
+        
+        elif strategy_name == "orb_breakout":
+            # Opening Range Breakout (first 6 candles = 30 min if 5-min candles)
+            orb_high = max(high[:6]) if len(high) >= 6 else max(high)
+            orb_low = min(low[:6]) if len(low) >= 6 else min(low)
+            
+            if current_price > orb_high:
+                result["signal"] = "BUY"
+                result["stop_loss"] = orb_low
+                result["target1"] = current_price + (orb_high - orb_low)
+                result["target2"] = current_price + 1.5 * (orb_high - orb_low)
+                result["confidence"] = 0.65
+                result["reason"] = f"Price broke above ORB high ({orb_high:.2f})"
+            elif current_price < orb_low:
+                result["signal"] = "SELL"
+                result["stop_loss"] = orb_high
+                result["target1"] = current_price - (orb_high - orb_low)
+                result["target2"] = current_price - 1.5 * (orb_high - orb_low)
+                result["confidence"] = 0.65
+                result["reason"] = f"Price broke below ORB low ({orb_low:.2f})"
+            else:
+                result["reason"] = "Price within opening range, waiting for breakout"
+            result["additional_data"] = {"orb_high": float(orb_high), "orb_low": float(orb_low)}
+        
+        elif strategy_name == "rsi_reversal":
+            # Calculate RSI with NaN handling
+            if len(close) < 15:
+                result["reason"] = "Not enough data for RSI calculation"
+            else:
+                delta = pd.Series(close).diff()
+                gain = delta.where(delta > 0, 0).rolling(14).mean()
+                loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
+                loss = loss.replace(0, 0.0001)  # Avoid division by zero
+                rs = gain / loss
+                rsi = 100 - (100 / (1 + rs))
+                current_rsi = safe_float(rsi.iloc[-1], 50)
+                
+                if current_rsi < 30:
+                    result["signal"] = "BUY"
+                    result["confidence"] = min(0.8, (30 - current_rsi) / 30 + 0.5)
+                    result["reason"] = f"RSI oversold at {current_rsi:.1f}, potential reversal"
+                    result["stop_loss"] = low[-1] * 0.99
+                    result["target1"] = current_price * 1.02
+                    result["target2"] = current_price * 1.04
+                elif current_rsi > 70:
+                    result["signal"] = "SELL"
+                    result["confidence"] = min(0.8, (current_rsi - 70) / 30 + 0.5)
+                    result["reason"] = f"RSI overbought at {current_rsi:.1f}, potential reversal"
+                    result["stop_loss"] = high[-1] * 1.01
+                    result["target1"] = current_price * 0.98
+                    result["target2"] = current_price * 0.96
+                else:
+                    result["reason"] = f"RSI neutral at {current_rsi:.1f}"
+            result["additional_data"] = {"rsi": current_rsi}
+        
+        elif strategy_name == "ema_crossover":
+            ema9 = pd.Series(close).ewm(span=9, min_periods=1).mean()
+            ema21 = pd.Series(close).ewm(span=21, min_periods=1).mean()
+            ema55 = pd.Series(close).ewm(span=55, min_periods=1).mean()
+            
+            ema9_val = safe_float(ema9.iloc[-1], current_price)
+            ema21_val = safe_float(ema21.iloc[-1], current_price)
+            ema55_val = safe_float(ema55.iloc[-1], current_price)
+            
+            if ema9_val > ema21_val > ema55_val:
+                result["signal"] = "BUY"
+                result["confidence"] = 0.75
+                result["reason"] = "Strong bullish: 9 EMA > 21 EMA > 55 EMA"
+                result["stop_loss"] = ema21_val
+                result["target1"] = current_price + (current_price - ema21_val)
+            elif ema9_val < ema21_val < ema55_val:
+                result["signal"] = "SELL"
+                result["confidence"] = 0.75
+                result["reason"] = "Strong bearish: 9 EMA < 21 EMA < 55 EMA"
+                result["stop_loss"] = ema21_val
+                result["target1"] = current_price - (ema21_val - current_price)
+            else:
+                result["reason"] = "EMAs not aligned, no clear trend"
+            result["additional_data"] = {"ema9": ema9_val, "ema21": ema21_val, "ema55": ema55_val}
+        
+        elif strategy_name == "bollinger_squeeze":
+            if len(close) < 20:
+                result["reason"] = "Not enough data for Bollinger calculation"
+            else:
+                sma20 = pd.Series(close).rolling(20, min_periods=5).mean()
+                std20 = pd.Series(close).rolling(20, min_periods=5).std()
+                upper_band = sma20 + 2 * std20
+                lower_band = sma20 - 2 * std20
+                sma20_val = safe_float(sma20.iloc[-1], current_price)
+                band_width = (upper_band - lower_band) / sma20.replace(0, 1)
+                
+                bw_val = safe_float(band_width.iloc[-1], 0.1)
+                bw_mean = safe_float(band_width.rolling(20, min_periods=5).mean().iloc[-1], 0.1)
+                is_squeeze = bw_val < bw_mean * 0.75
+                
+                upper_val = safe_float(upper_band.iloc[-1], current_price * 1.02)
+                lower_val = safe_float(lower_band.iloc[-1], current_price * 0.98)
+                
+                if is_squeeze and current_price > sma20_val:
+                    result["signal"] = "BUY"
+                    result["confidence"] = 0.65
+                    result["reason"] = "Bollinger squeeze with bullish bias"
+                    result["stop_loss"] = lower_val
+                    result["target1"] = upper_val
+                elif is_squeeze and current_price < sma20_val:
+                    result["signal"] = "SELL"
+                    result["confidence"] = 0.65
+                    result["reason"] = "Bollinger squeeze with bearish bias"
+                    result["stop_loss"] = upper_val
+                    result["target1"] = lower_val
+                else:
+                    result["reason"] = "No squeeze detected"
+                result["additional_data"] = {"upper_band": upper_val, "lower_band": lower_val, "squeeze": bool(is_squeeze)}
+        
+        elif strategy_name == "cpr_pivot":
+            prev_high, prev_low, prev_close = float(high[-2]), float(low[-2]), float(close[-2])
+            pivot = (prev_high + prev_low + prev_close) / 3
+            bc = (prev_high + prev_low) / 2
+            tc = 2 * pivot - bc
+            
+            r1 = 2 * pivot - prev_low
+            s1 = 2 * pivot - prev_high
+            
+            if current_price > tc:
+                result["signal"] = "BUY"
+                result["confidence"] = 0.6
+                result["reason"] = f"Price above CPR top ({tc:.2f})"
+                result["stop_loss"] = pivot
+                result["target1"] = r1
+            elif current_price < bc:
+                result["signal"] = "SELL"
+                result["confidence"] = 0.6
+                result["reason"] = f"Price below CPR bottom ({bc:.2f})"
+                result["stop_loss"] = pivot
+                result["target1"] = s1
+            else:
+                result["reason"] = "Price within CPR range"
+            result["additional_data"] = {"pivot": pivot, "tc": tc, "bc": bc, "r1": r1, "s1": s1}
+        
+        elif strategy_name == "vwap_strategy":
+            typical_price = (high + low + close) / 3
+            vol_sum = np.sum(volume)
+            if vol_sum > 0:
+                vwap = np.cumsum(typical_price * volume) / np.cumsum(volume)
+                current_vwap = safe_float(vwap[-1], current_price)
+            else:
+                current_vwap = current_price
+            
+            if current_price > current_vwap * 1.005:
+                result["signal"] = "BUY"
+                result["confidence"] = 0.6
+                result["reason"] = f"Price above VWAP ({current_vwap:.2f})"
+                result["stop_loss"] = current_vwap
+                result["target1"] = current_price + (current_price - current_vwap)
+            elif current_price < current_vwap * 0.995:
+                result["signal"] = "SELL"
+                result["confidence"] = 0.6
+                result["reason"] = f"Price below VWAP ({current_vwap:.2f})"
+                result["stop_loss"] = current_vwap
+                result["target1"] = current_price - (current_vwap - current_price)
+            else:
+                result["reason"] = "Price near VWAP"
+            result["additional_data"] = {"vwap": current_vwap}
+        
+        elif strategy_name == "momentum":
+            mom_10 = safe_float((close[-1] / close[-min(11, len(close))] - 1) * 100 if len(close) > 1 else 0, 0)
+            avg_vol = safe_float(np.mean(volume[-min(20, len(volume)):]) if len(volume) > 0 else 1, 1)
+            vol_ratio = safe_float(volume[-1] / avg_vol if avg_vol > 0 else 1, 1)
+            
+            if mom_10 > 2 and vol_ratio > 1.2:
+                result["signal"] = "BUY"
+                result["confidence"] = min(0.8, 0.5 + mom_10 / 20)
+                result["reason"] = f"Strong momentum ({mom_10:.1f}%) with high volume ({vol_ratio:.1f}x)"
+            elif mom_10 < -2 and vol_ratio > 1.2:
+                result["signal"] = "SELL"
+                result["confidence"] = min(0.8, 0.5 + abs(mom_10) / 20)
+                result["reason"] = f"Negative momentum ({mom_10:.1f}%) with high volume ({vol_ratio:.1f}x)"
+            else:
+                result["reason"] = f"Momentum: {mom_10:.1f}%, Volume ratio: {vol_ratio:.1f}x"
+            result["additional_data"] = {"momentum_10d": mom_10, "volume_ratio": vol_ratio}
+        
+        elif strategy_name == "nine_twenty":
+            first_candle_high = float(high[0])
+            first_candle_low = float(low[0])
+            
+            if current_price > first_candle_high:
+                result["signal"] = "BUY"
+                result["confidence"] = 0.65
+                result["reason"] = f"Price broke 9:20 candle high ({first_candle_high:.2f})"
+                result["stop_loss"] = first_candle_low
+                result["target1"] = current_price + (first_candle_high - first_candle_low)
+            elif current_price < first_candle_low:
+                result["signal"] = "SELL"
+                result["confidence"] = 0.65
+                result["reason"] = f"Price broke 9:20 candle low ({first_candle_low:.2f})"
+                result["stop_loss"] = first_candle_high
+                result["target1"] = current_price - (first_candle_high - first_candle_low)
+            else:
+                result["reason"] = "Within 9:20 candle range"
+            result["additional_data"] = {"candle_high": safe_float(first_candle_high), "candle_low": safe_float(first_candle_low)}
+        
+        elif strategy_name == "open_high_low":
+            today_open = safe_float(open_price[-1])
+            today_high = safe_float(max(high[-min(6, len(high)):]) if len(high) > 0 else current_price)
+            today_low = safe_float(min(low[-min(6, len(low)):]) if len(low) > 0 else current_price)
+            price_range = today_high - today_low
+            
+            if price_range > 0 and abs(today_open - today_high) < price_range * 0.05:
+                result["signal"] = "SELL"
+                result["confidence"] = 0.7
+                result["reason"] = "Open = High pattern detected (bearish)"
+                result["stop_loss"] = today_high * 1.005
+                result["target1"] = today_low
+            elif price_range > 0 and abs(today_open - today_low) < price_range * 0.05:
+                result["signal"] = "BUY"
+                result["confidence"] = 0.7
+                result["reason"] = "Open = Low pattern detected (bullish)"
+                result["stop_loss"] = today_low * 0.995
+                result["target1"] = today_high
+            else:
+                result["reason"] = "No Open=High/Low pattern"
+            result["additional_data"] = {"open": today_open, "high": today_high, "low": today_low}
+        
+        # Calculate risk reward
+        if result["signal"] != "NEUTRAL":
+            risk = abs(current_price - result["stop_loss"])
+            reward = abs(result["target1"] - current_price)
+            result["risk_reward"] = reward / risk if risk > 0 else 0
+        
+    except Exception as e:
+        logging.error(f"Error generating signal for {strategy_name}: {e}")
+        result["reason"] = f"Error: {str(e)}"
+    
+    # Sanitize all values in result to ensure JSON compatibility
+    for key in ["entry_price", "stop_loss", "target1", "target2", "confidence", "risk_reward"]:
+        if key in result:
+            result[key] = safe_float(result[key], 0.0)
+    
+    # Sanitize additional_data
+    if "additional_data" in result and result["additional_data"]:
+        sanitized_data = {}
+        for k, v in result["additional_data"].items():
+            if isinstance(v, bool):
+                sanitized_data[k] = v
+            elif hasattr(v, 'item'):  # numpy scalar
+                sanitized_data[k] = safe_float(v.item(), 0.0)
+            else:
+                sanitized_data[k] = safe_float(v, 0.0) if isinstance(v, (int, float)) else v
+        result["additional_data"] = sanitized_data
+    
+    return result
+
+@api_router.get("/strategies/")
+async def get_nifty_strategy_list():
+    """Get list of available Nifty trading strategies"""
+    return {"strategies": NIFTY_STRATEGY_LIST}
+
+class StrategySignalsRequest(BaseModel):
+    symbol: str = "NIFTY"
+    candles: List[Dict]
+
+from starlette.responses import Response
+
+@api_router.post("/strategies/signals", response_class=Response)
+async def get_strategy_signals(request: StrategySignalsRequest):
+    """Generate signals for all strategies based on provided candle data"""
+    import math
+    import json
+    
+    logging.info(f"Strategy signals called with {len(request.candles)} candles")
+    
+    def sanitize_for_json(obj):
+        """Recursively sanitize all values for JSON compatibility"""
+        if obj is None:
+            return None
+        if isinstance(obj, dict):
+            return {k: sanitize_for_json(v) for k, v in obj.items()}
+        if isinstance(obj, (list, tuple)):
+            return [sanitize_for_json(item) for item in obj]
+        if isinstance(obj, bool):
+            return obj
+        if isinstance(obj, str):
+            return obj
+        # Handle numpy types first
+        if hasattr(obj, 'item'):
+            obj = obj.item()
+        # Handle floats
+        if isinstance(obj, float):
+            if math.isnan(obj) or math.isinf(obj):
+                return 0.0
+            return obj
+        if isinstance(obj, int):
+            return obj
+        # Try to convert to float
+        try:
+            f = float(obj)
+            if math.isnan(f) or math.isinf(f):
+                return 0.0
+            return f
+        except:
+            return str(obj) if obj is not None else None
+    
+    try:
+        signals = {}
+        bullish = 0
+        bearish = 0
+        
+        logging.info("Starting strategy signal generation...")
+        
+        for strategy in NIFTY_STRATEGY_LIST:
+            try:
+                logging.info(f"Generating signal for {strategy}...")
+                signal = generate_strategy_signal(strategy, request.candles)
+                logging.info(f"Signal for {strategy}: {signal.get('signal', 'UNKNOWN')}")
+                # Sanitize each signal immediately
+                signal = sanitize_for_json(signal)
+                signals[strategy] = signal
+                if signal.get("signal") == "BUY":
+                    bullish += 1
+                elif signal.get("signal") == "SELL":
+                    bearish += 1
+            except Exception as strat_e:
+                logging.error(f"Error in strategy {strategy}: {strat_e}")
+                signals[strategy] = {
+                    "signal": "NEUTRAL",
+                    "confidence": 0,
+                    "reason": f"Error: {str(strat_e)}",
+                    "timestamp": datetime.now().isoformat(),
+                    "additional_data": {}
+                }
+        
+        total = len(NIFTY_STRATEGY_LIST)
+        
+        # Combined recommendation
+        if bullish > bearish * 1.5:
+            direction = "BUY"
+            confidence = bullish / total
+        elif bearish > bullish * 1.5:
+            direction = "SELL"
+            confidence = bearish / total
+        else:
+            direction = "NEUTRAL"
+            confidence = 0.5
+        
+        recommendation = {
+            "overall_direction": direction,
+            "confidence": float(confidence),
+            "total_strategies": int(total),
+            "bullish_count": int(bullish),
+            "bearish_count": int(bearish),
+            "reason": f"{bullish} strategies bullish, {bearish} bearish, {total - bullish - bearish} neutral"
+        }
+        
+        # Signals are already sanitized, sanitize recommendation as well
+        recommendation = sanitize_for_json(recommendation)
+        
+        response_data = {"signals": signals, "recommendation": recommendation}
+        
+        # Use json.dumps with custom encoder as final safety net
+        class SafeJSONEncoder(json.JSONEncoder):
+            def default(self, obj):
+                if hasattr(obj, 'item'):
+                    return self.default(obj.item())
+                try:
+                    f = float(obj)
+                    if math.isnan(f) or math.isinf(f):
+                        return 0.0
+                    return f
+                except:
+                    return str(obj)
+            
+            def encode(self, o):
+                def _sanitize(v):
+                    if isinstance(v, dict):
+                        return {k: _sanitize(val) for k, val in v.items()}
+                    if isinstance(v, (list, tuple)):
+                        return [_sanitize(item) for item in v]
+                    if isinstance(v, float):
+                        if math.isnan(v) or math.isinf(v):
+                            return 0.0
+                    return v
+                return super().encode(_sanitize(o))
+        
+        json_str = json.dumps(response_data, cls=SafeJSONEncoder)
+        # Use Response directly with application/json to avoid re-serialization issues
+        return Response(content=json_str, media_type="application/json")
+    
+    except Exception as e:
+        import traceback
+        tb_str = traceback.format_exc()
+        logging.error(f"Error generating strategy signals: {e}")
+        logging.error(f"Traceback: {tb_str}")
+        # Return a JSON error response instead of raising HTTPException
+        return JSONResponse(
+            status_code=500, 
+            content={"error": "Strategy signal generation failed", "detail": str(e)[:500]}
+        )
+
+class StrategyBacktestRequest(BaseModel):
+    strategy: str
+    symbol: str = "NIFTY"
+    candles: List[Dict]
+    capital: float = 100000
+    lot_size: int = 50
+
+@api_router.post("/strategies/backtest")
+async def backtest_strategy(request: StrategyBacktestRequest):
+    """Run backtest for a specific strategy"""
+    try:
+        if request.strategy not in NIFTY_STRATEGY_LIST:
+            raise HTTPException(status_code=400, detail=f"Unknown strategy: {request.strategy}")
+        
+        df = pd.DataFrame(request.candles)
+        df.columns = [c.lower() for c in df.columns]
+        
+        capital = request.capital
+        lot_size = request.lot_size
+        position = 0
+        trades = []
+        wins = 0
+        losses = 0
+        total_profit = 0
+        total_loss = 0
+        max_equity = capital
+        max_drawdown = 0
+        
+        # Sliding window backtest
+        window_size = 50
+        for i in range(window_size, len(df) - 5):
+            candles_window = df.iloc[i-window_size:i].to_dict('records')
+            signal = generate_strategy_signal(request.strategy, candles_window)
+            
+            current_price = df['close'].iloc[i]
+            
+            if signal["signal"] == "BUY" and position == 0:
+                entry_price = current_price
+                stop_loss = signal["stop_loss"]
+                target = signal["target1"]
+                position = 1
+                trades.append({"type": "BUY", "price": entry_price, "index": i})
+            
+            elif signal["signal"] == "SELL" and position == 0:
+                entry_price = current_price
+                stop_loss = signal["stop_loss"]
+                target = signal["target1"]
+                position = -1
+                trades.append({"type": "SELL", "price": entry_price, "index": i})
+            
+            elif position != 0:
+                # Check exit conditions
+                exit_trade = False
+                exit_reason = ""
+                
+                if position == 1:
+                    if current_price <= stop_loss:
+                        exit_trade = True
+                        exit_reason = "Stop Loss"
+                    elif current_price >= target:
+                        exit_trade = True
+                        exit_reason = "Target"
+                elif position == -1:
+                    if current_price >= stop_loss:
+                        exit_trade = True
+                        exit_reason = "Stop Loss"
+                    elif current_price <= target:
+                        exit_trade = True
+                        exit_reason = "Target"
+                
+                if exit_trade:
+                    pnl = (current_price - entry_price) * lot_size * position
+                    capital += pnl
+                    
+                    if pnl > 0:
+                        wins += 1
+                        total_profit += pnl
+                    else:
+                        losses += 1
+                        total_loss += abs(pnl)
+                    
+                    trades[-1]["exit_price"] = current_price
+                    trades[-1]["pnl"] = pnl
+                    trades[-1]["exit_reason"] = exit_reason
+                    position = 0
+                    
+                    # Track drawdown
+                    if capital > max_equity:
+                        max_equity = capital
+                    drawdown = (max_equity - capital) / max_equity * 100
+                    if drawdown > max_drawdown:
+                        max_drawdown = drawdown
+        
+        # Calculate metrics
+        total_trades = wins + losses
+        win_rate = (wins / total_trades * 100) if total_trades > 0 else 0
+        profit_factor = (total_profit / total_loss) if total_loss > 0 else total_profit
+        avg_profit = total_profit / wins if wins > 0 else 0
+        avg_loss = total_loss / losses if losses > 0 else 0
+        
+        # Generate recommendation
+        if win_rate >= 55 and profit_factor >= 1.5:
+            rec = "HIGHLY RECOMMENDED - Strong historical performance"
+        elif win_rate >= 50 and profit_factor >= 1.0:
+            rec = "MODERATE - Acceptable performance, use with caution"
+        else:
+            rec = "NOT RECOMMENDED - Poor historical performance"
+        
+        return {
+            "strategy": request.strategy,
+            "symbol": request.symbol,
+            "period": f"{len(df)} candles",
+            "results": {
+                "total_trades": total_trades,
+                "winning_trades": wins,
+                "losing_trades": losses,
+                "win_rate": win_rate,
+                "total_pnl": capital - request.capital,
+                "profit_factor": profit_factor,
+                "avg_profit": avg_profit,
+                "avg_loss": avg_loss,
+                "max_drawdown": max_drawdown,
+                "sharpe_ratio": (capital - request.capital) / (max_drawdown + 1) * 0.1
+            },
+            "recommendation": rec
+        }
+    
+    except Exception as e:
+        logging.error(f"Backtest error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ==================== ADVANCED TECHNICAL ANALYSIS ====================
 
 def calculate_technical_indicators(hist: pd.DataFrame) -> Dict:
@@ -5195,10 +5841,22 @@ async def get_ticker_data():
                 indices_found = set()
                 
                 for idx in nse_indices:
+                    # NSE raw API uses "indexSymbol" field (e.g., "NIFTY FIN SERVICE")
+                    # Also check "index" field (e.g., "NIFTY 50", "INDIA VIX")
+                    idx_symbol = idx.get("indexSymbol", "")
                     idx_name = idx.get("index", "")
-                    if idx_name in key_indices:
-                        display_name = key_indices[idx_name]
-                        change_val = float(idx.get("percentChange", 0) or 0)
+                    
+                    # Check both indexSymbol and index fields for matching
+                    matched_key = None
+                    if idx_symbol in key_indices:
+                        matched_key = idx_symbol
+                    elif idx_name in key_indices:
+                        matched_key = idx_name
+                    
+                    if matched_key:
+                        display_name = key_indices[matched_key]
+                        # NSE API uses "percentChange" for percent change
+                        change_val = float(idx.get("percentChange", idx.get("pChange", 0)) or 0)
                         ticker_data.append({
                             "symbol": display_name,
                             "price": float(idx.get("last", 0) or 0),
