@@ -23,6 +23,249 @@ code {
 
 /* Reduce padding on mobile */
 @media (max-width: 640px) {
+  /* ========================================
+     MOBILE CARD ENHANCEMENTS - BIGGER & BETTER
+     ======================================== */
+  
+  /* Main container padding */
+  .mobile-container {
+    padding: 0.75rem !important;
+  }
+  
+  /* Large touch-friendly cards */
+  .mobile-card-lg {
+    padding: 1rem !important;
+    border-radius: 1rem !important;
+    margin-bottom: 0.75rem;
+  }
+  
+  /* Stock item cards - bigger and more prominent */
+  .mobile-stock-card {
+    padding: 1rem 1.25rem !important;
+    border-radius: 1rem !important;
+    margin-bottom: 0.75rem;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+  }
+  
+  /* Mobile stock card content */
+  .mobile-stock-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+  }
+  
+  /* Symbol name - bigger text */
+  .mobile-symbol {
+    font-size: 1.125rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.025em;
+  }
+  
+  /* Price text - prominent */
+  .mobile-price {
+    font-size: 1.25rem !important;
+    font-weight: 700 !important;
+  }
+  
+  /* Change percentage - larger */
+  .mobile-change {
+    font-size: 1rem !important;
+    font-weight: 700 !important;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.5rem;
+  }
+  
+  /* Subtext - readable */
+  .mobile-subtext {
+    font-size: 0.8rem !important;
+    margin-top: 0.25rem;
+    opacity: 0.8;
+  }
+  
+  /* Section headers */
+  .mobile-section-header {
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  
+  .mobile-section-header svg {
+    width: 1.75rem !important;
+    height: 1.75rem !important;
+  }
+  
+  /* Market stats grid - bigger cards */
+  .mobile-stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.75rem !important;
+  }
+  
+  .mobile-stat-card {
+    padding: 1rem !important;
+    border-radius: 1rem !important;
+    text-align: center;
+  }
+  
+  .mobile-stat-label {
+    font-size: 0.75rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.7;
+    margin-bottom: 0.25rem;
+  }
+  
+  .mobile-stat-value {
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2;
+  }
+  
+  .mobile-stat-change {
+    font-size: 0.875rem !important;
+    font-weight: 600;
+    margin-top: 0.25rem;
+  }
+  
+  /* Navigation tabs - bigger touch targets */
+  .mobile-nav-tabs {
+    display: flex;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  
+  .mobile-nav-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-nav-tab {
+    flex-shrink: 0;
+    padding: 0.75rem 1.25rem !important;
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    border-radius: 0.75rem !important;
+    white-space: nowrap;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  
+  .mobile-nav-tab svg {
+    width: 1.25rem !important;
+    height: 1.25rem !important;
+  }
+  
+  /* Scanner section cards - full width */
+  .mobile-scanner-section {
+    background: var(--theme-card-bg);
+    border-radius: 1.25rem !important;
+    padding: 1.25rem !important;
+    margin-bottom: 1rem;
+  }
+  
+  /* Horizontal scroll for scanners */
+  .mobile-scanner-scroll {
+    display: flex;
+    overflow-x: auto;
+    gap: 0.75rem;
+    padding-bottom: 0.5rem;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  
+  .mobile-scanner-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-scanner-scroll > .mobile-stock-card {
+    min-width: 280px;
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+  
+  /* Header adjustments */
+  .mobile-header {
+    padding: 0.75rem !important;
+    border-radius: 1rem !important;
+    margin-bottom: 1rem;
+  }
+  
+  .mobile-header-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  
+  .mobile-header-btn {
+    padding: 0.625rem 1rem !important;
+    font-size: 0.8rem !important;
+    border-radius: 0.75rem !important;
+    min-height: 44px;
+  }
+  
+  /* Floating action button */
+  .mobile-fab {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    z-index: 50;
+  }
+  
+  /* Improve button touch targets */
+  .mobile-btn {
+    min-height: 48px !important;
+    min-width: 48px !important;
+    padding: 0.75rem 1.25rem !important;
+    font-size: 0.9rem !important;
+    border-radius: 0.75rem !important;
+  }
+  
+  .mobile-btn-icon {
+    width: 48px !important;
+    height: 48px !important;
+    padding: 0.75rem !important;
+    border-radius: 0.75rem !important;
+  }
+  
+  /* Card shadows for depth */
+  .mobile-shadow {
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  }
+  
+  /* Pulse animation for live data */
+  .mobile-live-indicator {
+    width: 8px;
+    height: 8px;
+    background: #22c55e;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.2); }
+  }
+  
+  /* Legacy compact styles - keep for backward compat */
   .mobile-compact {
     padding: 0.5rem !important;
   }
@@ -62,6 +305,11 @@ code {
   /* Hide on mobile */
   .mobile-hide {
     display: none !important;
+  }
+  
+  /* Show only on mobile */
+  .mobile-only {
+    display: block !important;
   }
   
   /* Horizontal scroll container */
