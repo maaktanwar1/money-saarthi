@@ -290,61 +290,41 @@ export default function OptionChain() {
             </TabsList>
           </Tabs>
 
-          {/* Option Chain Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          {/* Option Chain Table - Fixed Layout */}
+          <div className="overflow-x-auto rounded-xl border border-gray-700">
+            <table className="w-full text-xs border-collapse" style={{ tableLayout: 'fixed', minWidth: '900px' }}>
               <thead>
-                <tr className="border-b border-gray-700">
+                <tr className="border-b border-gray-600">
                   {/* CALLS Header */}
-                  <th colSpan={viewMode === 'greeks' ? 7 : viewMode === 'oi' ? 5 : 9} 
-                      className="bg-green-900/20 text-green-400 py-3 px-2 text-center border-r border-gray-700">
-                    CALLS
+                  <th colSpan={5} className="bg-green-900/30 text-green-400 py-3 text-center font-bold text-sm border-r-2 border-gray-600">
+                    📈 CALLS
                   </th>
                   {/* Strike Header */}
-                  <th className="bg-gray-800 text-yellow-400 py-3 px-4 text-center">
+                  <th className="bg-yellow-500/20 text-yellow-400 py-3 text-center font-bold text-sm w-20">
                     STRIKE
                   </th>
                   {/* PUTS Header */}
-                  <th colSpan={viewMode === 'greeks' ? 7 : viewMode === 'oi' ? 5 : 9} 
-                      className="bg-red-900/20 text-red-400 py-3 px-2 text-center border-l border-gray-700">
-                    PUTS
+                  <th colSpan={5} className="bg-red-900/30 text-red-400 py-3 text-center font-bold text-sm border-l-2 border-gray-600">
+                    📉 PUTS
                   </th>
                 </tr>
-                <tr className="border-b border-gray-700 text-xs text-gray-400">
-                  {/* Call columns */}
-                  {viewMode !== 'greeks' && <th className="py-2 px-1 text-right">OI</th>}
-                  {viewMode !== 'greeks' && <th className="py-2 px-1 text-right">Chg</th>}
-                  {viewMode !== 'oi' && <th className="py-2 px-1 text-right">Vol</th>}
-                  {viewMode !== 'oi' && <th className="py-2 px-1 text-right">IV</th>}
-                  <th className="py-2 px-1 text-right">LTP</th>
-                  {viewMode !== 'oi' && (
-                    <>
-                      <th className="py-2 px-1 text-right">Δ</th>
-                      <th className="py-2 px-1 text-right">Γ</th>
-                      <th className="py-2 px-1 text-right">Θ</th>
-                      <th className="py-2 px-1 text-right border-r border-gray-700">V</th>
-                    </>
-                  )}
-                  {viewMode === 'oi' && <th className="py-2 px-1 text-right border-r border-gray-700">Chg%</th>}
+                <tr className="border-b border-gray-700 bg-gray-800/50 text-gray-400">
+                  {/* Call columns - Right aligned */}
+                  <th className="py-2 px-2 text-center w-[80px]">OI</th>
+                  <th className="py-2 px-2 text-center w-[65px]">Chg</th>
+                  <th className="py-2 px-2 text-center w-[50px]">IV%</th>
+                  <th className="py-2 px-2 text-center w-[70px]">LTP</th>
+                  <th className="py-2 px-2 text-center w-[50px] border-r-2 border-gray-600">Δ</th>
                   
                   {/* Strike column */}
-                  <th className="py-2 px-4 text-center bg-gray-800">Strike</th>
+                  <th className="py-2 px-2 text-center bg-yellow-500/10 w-20">Strike</th>
                   
-                  {/* Put columns */}
-                  {viewMode === 'oi' && <th className="py-2 px-1 text-left border-l border-gray-700">Chg%</th>}
-                  {viewMode !== 'oi' && (
-                    <>
-                      <th className="py-2 px-1 text-left border-l border-gray-700">V</th>
-                      <th className="py-2 px-1 text-left">Θ</th>
-                      <th className="py-2 px-1 text-left">Γ</th>
-                      <th className="py-2 px-1 text-left">Δ</th>
-                    </>
-                  )}
-                  <th className="py-2 px-1 text-left">LTP</th>
-                  {viewMode !== 'oi' && <th className="py-2 px-1 text-left">IV</th>}
-                  {viewMode !== 'oi' && <th className="py-2 px-1 text-left">Vol</th>}
-                  {viewMode !== 'greeks' && <th className="py-2 px-1 text-left">Chg</th>}
-                  {viewMode !== 'greeks' && <th className="py-2 px-1 text-left">OI</th>}
+                  {/* Put columns - Left aligned */}
+                  <th className="py-2 px-2 text-center w-[50px] border-l-2 border-gray-600">Δ</th>
+                  <th className="py-2 px-2 text-center w-[70px]">LTP</th>
+                  <th className="py-2 px-2 text-center w-[50px]">IV%</th>
+                  <th className="py-2 px-2 text-center w-[65px]">Chg</th>
+                  <th className="py-2 px-2 text-center w-[80px]">OI</th>
                 </tr>
               </thead>
               <tbody>
@@ -358,101 +338,78 @@ export default function OptionChain() {
                       key={row.strikePrice}
                       className={`
                         border-b border-gray-800 hover:bg-gray-700/30 transition-colors
-                        ${isATM && highlightATM ? 'bg-yellow-500/10 border-yellow-500/30' : ''}
+                        ${isATM && highlightATM ? 'bg-yellow-500/15 border-yellow-500/50' : ''}
                       `}
                     >
-                      {/* Call side */}
-                      <td colSpan={viewMode === 'greeks' ? 7 : viewMode === 'oi' ? 5 : 9}
-                          className={`
-                            ${callITM ? 'bg-green-900/10' : ''}
-                            border-r border-gray-700
-                          `}>
-                        <div className="flex items-center justify-end gap-1 py-2 px-1">
-                          {viewMode !== 'greeks' && (
-                            <>
-                              <span className="w-16 text-right text-gray-300">{formatNumber(row.CE?.openInterest)}</span>
-                              <span className={`w-14 text-right flex items-center justify-end gap-0.5 ${row.CE?.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                                {getOIChangeIcon(row.CE?.oiChange)}
-                                {formatNumber(Math.abs(row.CE?.oiChange || 0))}
-                              </span>
-                            </>
-                          )}
-                          {viewMode !== 'oi' && (
-                            <>
-                              <span className="w-12 text-right text-gray-400">{formatNumber(row.CE?.volume)}</span>
-                              <span className="w-10 text-right text-cyan-400">{row.CE?.iv}%</span>
-                            </>
-                          )}
-                          <span className={`w-14 text-right font-medium ${row.CE?.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {row.CE?.ltp?.toFixed(2)}
-                          </span>
-                          {viewMode !== 'oi' && (
-                            <>
-                              <span className={`w-10 text-right ${getGreekColor(row.CE?.delta, 'delta')}`}>{row.CE?.delta}</span>
-                              <span className="w-12 text-right text-gray-400">{row.CE?.gamma}</span>
-                              <span className={`w-10 text-right ${getGreekColor(row.CE?.theta, 'theta')}`}>{row.CE?.theta}</span>
-                              <span className="w-10 text-right text-purple-400">{row.CE?.vega}</span>
-                            </>
-                          )}
-                          {viewMode === 'oi' && (
-                            <span className={`w-12 text-right ${row.CE?.oiChangePct > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                              {row.CE?.oiChangePct > 0 ? '+' : ''}{row.CE?.oiChangePct}%
-                            </span>
-                          )}
+                      {/* Call OI */}
+                      <td className={`py-2 px-2 text-center ${callITM ? 'bg-green-900/20' : ''}`}>
+                        <span className="text-gray-300 font-medium">{formatNumber(row.CE?.openInterest)}</span>
+                      </td>
+                      
+                      {/* Call OI Change */}
+                      <td className={`py-2 px-2 text-center ${callITM ? 'bg-green-900/20' : ''}`}>
+                        <div className={`flex items-center justify-center gap-0.5 ${row.CE?.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {getOIChangeIcon(row.CE?.oiChange)}
+                          <span>{formatNumber(Math.abs(row.CE?.oiChange || 0))}</span>
                         </div>
+                      </td>
+                      
+                      {/* Call IV */}
+                      <td className={`py-2 px-2 text-center ${callITM ? 'bg-green-900/20' : ''}`}>
+                        <span className="text-cyan-400">{row.CE?.iv}%</span>
+                      </td>
+                      
+                      {/* Call LTP */}
+                      <td className={`py-2 px-2 text-center ${callITM ? 'bg-green-900/20' : ''}`}>
+                        <span className={`font-bold ${row.CE?.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {row.CE?.ltp?.toFixed(2)}
+                        </span>
+                      </td>
+                      
+                      {/* Call Delta */}
+                      <td className={`py-2 px-2 text-center border-r-2 border-gray-600 ${callITM ? 'bg-green-900/20' : ''}`}>
+                        <span className={getGreekColor(row.CE?.delta, 'delta')}>{row.CE?.delta}</span>
                       </td>
                       
                       {/* Strike */}
                       <td className={`
-                        py-2 px-4 text-center font-bold
-                        ${isATM ? 'bg-yellow-500/20 text-yellow-300' : 'bg-gray-800 text-white'}
+                        py-2 px-2 text-center font-bold
+                        ${isATM ? 'bg-yellow-500/30 text-yellow-300' : 'bg-gray-800/80 text-white'}
                       `}>
                         <div className="flex flex-col items-center">
-                          <span>{row.strikePrice}</span>
-                          {isATM && <Badge className="mt-0.5 text-[10px] bg-yellow-500/30">ATM</Badge>}
-                          <span className="text-[10px] text-gray-500">PCR: {row.strikePCR}</span>
+                          <span className="text-sm">{row.strikePrice}</span>
+                          {isATM && <Badge className="mt-0.5 text-[8px] bg-yellow-500/50 px-1">ATM</Badge>}
                         </div>
                       </td>
                       
-                      {/* Put side */}
-                      <td colSpan={viewMode === 'greeks' ? 7 : viewMode === 'oi' ? 5 : 9}
-                          className={`
-                            ${putITM ? 'bg-red-900/10' : ''}
-                            border-l border-gray-700
-                          `}>
-                        <div className="flex items-center gap-1 py-2 px-1">
-                          {viewMode === 'oi' && (
-                            <span className={`w-12 text-left ${row.PE?.oiChangePct > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                              {row.PE?.oiChangePct > 0 ? '+' : ''}{row.PE?.oiChangePct}%
-                            </span>
-                          )}
-                          {viewMode !== 'oi' && (
-                            <>
-                              <span className="w-10 text-left text-purple-400">{row.PE?.vega}</span>
-                              <span className={`w-10 text-left ${getGreekColor(row.PE?.theta, 'theta')}`}>{row.PE?.theta}</span>
-                              <span className="w-12 text-left text-gray-400">{row.PE?.gamma}</span>
-                              <span className={`w-10 text-left ${getGreekColor(row.PE?.delta, 'delta')}`}>{row.PE?.delta}</span>
-                            </>
-                          )}
-                          <span className={`w-14 text-left font-medium ${row.PE?.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {row.PE?.ltp?.toFixed(2)}
-                          </span>
-                          {viewMode !== 'oi' && (
-                            <>
-                              <span className="w-10 text-left text-cyan-400">{row.PE?.iv}%</span>
-                              <span className="w-12 text-left text-gray-400">{formatNumber(row.PE?.volume)}</span>
-                            </>
-                          )}
-                          {viewMode !== 'greeks' && (
-                            <>
-                              <span className={`w-14 text-left flex items-center gap-0.5 ${row.PE?.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                                {getOIChangeIcon(row.PE?.oiChange)}
-                                {formatNumber(Math.abs(row.PE?.oiChange || 0))}
-                              </span>
-                              <span className="w-16 text-left text-gray-300">{formatNumber(row.PE?.openInterest)}</span>
-                            </>
-                          )}
+                      {/* Put Delta */}
+                      <td className={`py-2 px-2 text-center border-l-2 border-gray-600 ${putITM ? 'bg-red-900/20' : ''}`}>
+                        <span className={getGreekColor(row.PE?.delta, 'delta')}>{row.PE?.delta}</span>
+                      </td>
+                      
+                      {/* Put LTP */}
+                      <td className={`py-2 px-2 text-center ${putITM ? 'bg-red-900/20' : ''}`}>
+                        <span className={`font-bold ${row.PE?.change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {row.PE?.ltp?.toFixed(2)}
+                        </span>
+                      </td>
+                      
+                      {/* Put IV */}
+                      <td className={`py-2 px-2 text-center ${putITM ? 'bg-red-900/20' : ''}`}>
+                        <span className="text-cyan-400">{row.PE?.iv}%</span>
+                      </td>
+                      
+                      {/* Put OI Change */}
+                      <td className={`py-2 px-2 text-center ${putITM ? 'bg-red-900/20' : ''}`}>
+                        <div className={`flex items-center justify-center gap-0.5 ${row.PE?.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {getOIChangeIcon(row.PE?.oiChange)}
+                          <span>{formatNumber(Math.abs(row.PE?.oiChange || 0))}</span>
                         </div>
+                      </td>
+                      
+                      {/* Put OI */}
+                      <td className={`py-2 px-2 text-center ${putITM ? 'bg-red-900/20' : ''}`}>
+                        <span className="text-gray-300 font-medium">{formatNumber(row.PE?.openInterest)}</span>
                       </td>
                     </tr>
                   );

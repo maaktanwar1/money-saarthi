@@ -76,22 +76,22 @@ const MoneyFlowPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <div className="bg-white dark:bg-gray-800 shadow">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="min-h-screen bg-slate-900">
+      <div className="bg-slate-800/50 backdrop-blur-xl border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-6 py-6">
           <div className="flex justify-between items-center">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+              <h1 className="text-2xl font-bold text-white">
                 Money Flow Tool
               </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-sm text-gray-400 mt-1">
                 72%+ Win Rate • Track institutional (smart money) activity
               </p>
             </div>
             <button
               onClick={() => refetch()}
               disabled={isFetching}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg text-sm font-medium"
+              className="px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white rounded-lg text-sm font-medium"
             >
               {isFetching ? 'Loading...' : 'Refresh'}
             </button>
@@ -107,54 +107,54 @@ const MoneyFlowPage = () => {
         />
 
         {/* MFI Legend */}
-        <div className="mb-6 p-4 bg-white dark:bg-gray-800 rounded-lg shadow">
-          <h3 className="font-semibold text-gray-900 dark:text-white mb-3">
+        <div className="mb-6 p-4 bg-white/5 border border-white/10 rounded-xl">
+          <h3 className="font-semibold text-white mb-3">
             Money Flow Index (MFI) Signals
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded">
-              <span className="font-medium text-green-800 dark:text-green-300">MFI {'>'} 80</span>
-              <p className="text-green-600 dark:text-green-400">Strong Accumulation (BUY)</p>
+            <div className="p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
+              <span className="font-medium text-green-400">MFI {'>'} 80</span>
+              <p className="text-green-400/80">Strong Accumulation (BUY)</p>
             </div>
-            <div className="p-3 bg-green-50/50 dark:bg-green-900/10 rounded">
-              <span className="font-medium text-green-700 dark:text-green-400">MFI 60-80</span>
-              <p className="text-green-600 dark:text-green-400">Quiet Buying</p>
+            <div className="p-3 bg-green-500/5 border border-green-500/20 rounded-lg">
+              <span className="font-medium text-green-400/80">MFI 60-80</span>
+              <p className="text-green-400/70">Quiet Buying</p>
             </div>
-            <div className="p-3 bg-red-50/50 dark:bg-red-900/10 rounded">
-              <span className="font-medium text-red-700 dark:text-red-400">MFI 20-40</span>
-              <p className="text-red-600 dark:text-red-400">Quiet Selling</p>
+            <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-lg">
+              <span className="font-medium text-red-400/80">MFI 20-40</span>
+              <p className="text-red-400/70">Quiet Selling</p>
             </div>
-            <div className="p-3 bg-red-50 dark:bg-red-900/20 rounded">
-              <span className="font-medium text-red-800 dark:text-red-300">MFI {'<'} 20</span>
-              <p className="text-red-600 dark:text-red-400">Strong Selling (SHORT)</p>
+            <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
+              <span className="font-medium text-red-400">MFI {'<'} 20</span>
+              <p className="text-red-400/80">Strong Selling (SHORT)</p>
             </div>
           </div>
         </div>
 
         {/* Divergence Info */}
-        <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-          <h3 className="font-semibold text-blue-800 dark:text-blue-300 mb-2">
+        <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+          <h3 className="font-semibold text-blue-400 mb-2">
             Divergence Signals (High Probability)
           </h3>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <span className="font-medium text-blue-700 dark:text-blue-400">Bullish Divergence</span>
-              <p className="text-blue-600 dark:text-blue-400">Price makes lower low, MFI makes higher low → BUY</p>
+              <span className="font-medium text-blue-300">Bullish Divergence</span>
+              <p className="text-blue-400/80">Price makes lower low, MFI makes higher low → BUY</p>
             </div>
             <div>
-              <span className="font-medium text-blue-700 dark:text-blue-400">Bearish Divergence</span>
-              <p className="text-blue-600 dark:text-blue-400">Price makes higher high, MFI makes lower high → SHORT</p>
+              <span className="font-medium text-blue-300">Bearish Divergence</span>
+              <p className="text-blue-400/80">Price makes higher high, MFI makes lower high → SHORT</p>
             </div>
           </div>
         </div>
 
         {isError && (
-          <div className="p-4 bg-red-50 dark:bg-red-900/20 rounded-lg mb-6">
-            <p className="text-red-600">Error: {error?.message}</p>
+          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl mb-6">
+            <p className="text-red-400">Error: {error?.message}</p>
           </div>
         )}
 
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+        <div className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
           <ScannerTable
             data={data?.data || []}
             columns={columns}

@@ -18,412 +18,997 @@ code {
 }
 
 /* ========================================
-   MOBILE-FIRST COMPACT STYLES
+   🎨 BEAUTIFUL MOBILE-FIRST DESIGN SYSTEM
+   Money Saarthi - Premium Trading Experience
    ======================================== */
 
-/* Reduce padding on mobile */
-@media (max-width: 640px) {
+/* Mobile Detection */
+@media (max-width: 768px) {
   /* ========================================
-     MOBILE CARD ENHANCEMENTS - BIGGER & BETTER
+     📱 MOBILE LAYOUT FOUNDATION
      ======================================== */
   
-  /* Main container padding */
-  .mobile-container {
-    padding: 0.75rem !important;
+  /* Hide desktop sidebar on mobile */
+  .desktop-sidebar {
+    display: none !important;
   }
   
-  /* Large touch-friendly cards */
-  .mobile-card-lg {
-    padding: 1rem !important;
-    border-radius: 1rem !important;
-    margin-bottom: 0.75rem;
+  /* Show mobile bottom nav */
+  .mobile-bottom-nav {
+    display: flex !important;
   }
   
-  /* Stock item cards - bigger and more prominent */
-  .mobile-stock-card {
-    padding: 1rem 1.25rem !important;
-    border-radius: 1rem !important;
-    margin-bottom: 0.75rem;
-    min-height: 80px;
-    display: flex;
-    align-items: center;
+  /* Remove desktop sidebar padding */
+  .mobile-no-sidebar-padding {
+    padding-left: 0 !important;
+    margin-left: 0 !important;
   }
+
+  /* ========================================
+     🎯 PREMIUM MOBILE HEADER
+     ======================================== */
   
-  /* Mobile stock card content */
-  .mobile-stock-content {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-  }
-  
-  /* Symbol name - bigger text */
-  .mobile-symbol {
-    font-size: 1.125rem !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.025em;
-  }
-  
-  /* Price text - prominent */
-  .mobile-price {
-    font-size: 1.25rem !important;
-    font-weight: 700 !important;
-  }
-  
-  /* Change percentage - larger */
-  .mobile-change {
-    font-size: 1rem !important;
-    font-weight: 700 !important;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.5rem;
-  }
-  
-  /* Subtext - readable */
-  .mobile-subtext {
-    font-size: 0.8rem !important;
-    margin-top: 0.25rem;
-    opacity: 0.8;
-  }
-  
-  /* Section headers */
-  .mobile-section-header {
-    font-size: 1.5rem !important;
-    font-weight: 700 !important;
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  
-  .mobile-section-header svg {
-    width: 1.75rem !important;
-    height: 1.75rem !important;
-  }
-  
-  /* Market stats grid - bigger cards */
-  .mobile-stats-grid {
-    display: grid !important;
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 0.75rem !important;
-  }
-  
-  .mobile-stat-card {
-    padding: 1rem !important;
-    border-radius: 1rem !important;
-    text-align: center;
-  }
-  
-  .mobile-stat-label {
-    font-size: 0.75rem !important;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    opacity: 0.7;
-    margin-bottom: 0.25rem;
-  }
-  
-  .mobile-stat-value {
-    font-size: 1.5rem !important;
-    font-weight: 700 !important;
-    line-height: 1.2;
-  }
-  
-  .mobile-stat-change {
-    font-size: 0.875rem !important;
-    font-weight: 600;
-    margin-top: 0.25rem;
-  }
-  
-  /* Navigation tabs - bigger touch targets */
-  .mobile-nav-tabs {
-    display: flex;
-    overflow-x: auto;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  
-  .mobile-nav-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  
-  .mobile-nav-tab {
-    flex-shrink: 0;
-    padding: 0.75rem 1.25rem !important;
-    font-size: 0.875rem !important;
-    font-weight: 600 !important;
-    border-radius: 0.75rem !important;
-    white-space: nowrap;
-    min-height: 48px;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  
-  .mobile-nav-tab svg {
-    width: 1.25rem !important;
-    height: 1.25rem !important;
-  }
-  
-  /* Scanner section cards - full width */
-  .mobile-scanner-section {
-    background: var(--theme-card-bg);
-    border-radius: 1.25rem !important;
-    padding: 1.25rem !important;
-    margin-bottom: 1rem;
-  }
-  
-  /* Horizontal scroll for scanners */
-  .mobile-scanner-scroll {
-    display: flex;
-    overflow-x: auto;
-    gap: 0.75rem;
-    padding-bottom: 0.5rem;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  
-  .mobile-scanner-scroll::-webkit-scrollbar {
-    display: none;
-  }
-  
-  .mobile-scanner-scroll > .mobile-stock-card {
-    min-width: 280px;
-    flex-shrink: 0;
-    scroll-snap-align: start;
-  }
-  
-  /* Header adjustments */
   .mobile-header {
-    padding: 0.75rem !important;
-    border-radius: 1rem !important;
-    margin-bottom: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: linear-gradient(180deg, rgba(15, 15, 30, 0.98) 0%, rgba(15, 15, 30, 0.95) 100%);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 12px 16px;
+  }
+  
+  .mobile-header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  
+  .mobile-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  .mobile-logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+  }
+  
+  .mobile-logo-text {
+    font-size: 18px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #8b5cf6, #ec4899);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
   }
   
   .mobile-header-actions {
     display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    justify-content: center;
+    align-items: center;
+    gap: 8px;
   }
   
-  .mobile-header-btn {
-    padding: 0.625rem 1rem !important;
-    font-size: 0.8rem !important;
-    border-radius: 0.75rem !important;
-    min-height: 44px;
-  }
-  
-  /* Floating action button */
-  .mobile-fab {
-    position: fixed;
-    bottom: 1.5rem;
-    right: 1.5rem;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
+  .mobile-icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-    z-index: 50;
+    color: #9ca3af;
+    transition: all 0.2s ease;
   }
   
-  /* Improve button touch targets */
-  .mobile-btn {
-    min-height: 48px !important;
-    min-width: 48px !important;
-    padding: 0.75rem 1.25rem !important;
-    font-size: 0.9rem !important;
-    border-radius: 0.75rem !important;
+  .mobile-icon-btn:active {
+    transform: scale(0.95);
+    background: rgba(139, 92, 246, 0.2);
+    color: #8b5cf6;
   }
+
+  /* ========================================
+     💎 PREMIUM MARKET STATS BAR
+     ======================================== */
   
-  .mobile-btn-icon {
-    width: 48px !important;
-    height: 48px !important;
-    padding: 0.75rem !important;
-    border-radius: 0.75rem !important;
-  }
-  
-  /* Card shadows for depth */
-  .mobile-shadow {
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-  }
-  
-  /* Pulse animation for live data */
-  .mobile-live-indicator {
-    width: 8px;
-    height: 8px;
-    background: #22c55e;
-    border-radius: 50%;
-    animation: pulse 2s infinite;
-  }
-  
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(1.2); }
-  }
-  
-  /* Legacy compact styles - keep for backward compat */
-  .mobile-compact {
-    padding: 0.5rem !important;
-  }
-  
-  .mobile-compact-py {
-    padding-top: 0.375rem !important;
-    padding-bottom: 0.375rem !important;
-  }
-  
-  .mobile-compact-px {
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
-  }
-  
-  /* Reduce gaps on mobile */
-  .mobile-gap-sm {
-    gap: 0.375rem !important;
-  }
-  
-  /* Smaller text on mobile */
-  .mobile-text-xs {
-    font-size: 0.65rem !important;
-    line-height: 1rem !important;
-  }
-  
-  .mobile-text-sm {
-    font-size: 0.75rem !important;
-    line-height: 1.1rem !important;
-  }
-  
-  /* Compact cards for mobile */
-  .mobile-card {
-    padding: 0.5rem !important;
-    border-radius: 0.75rem !important;
-  }
-  
-  /* Hide on mobile */
-  .mobile-hide {
-    display: none !important;
-  }
-  
-  /* Show only on mobile */
-  .mobile-only {
-    display: block !important;
-  }
-  
-  /* Horizontal scroll container */
-  .mobile-scroll-x {
-    display: flex !important;
-    overflow-x: auto !important;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
+  .mobile-market-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    overflow-x: auto;
     scrollbar-width: none;
-    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   }
   
-  .mobile-scroll-x::-webkit-scrollbar {
+  .mobile-market-bar::-webkit-scrollbar {
     display: none;
   }
   
-  .mobile-scroll-x > * {
+  .mobile-market-chip {
     flex-shrink: 0;
-    scroll-snap-align: start;
+    padding: 8px 14px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: max-content;
   }
   
-  /* Grid adjustments */
-  .mobile-grid-2 {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 0.375rem !important;
+  .mobile-market-chip-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #9ca3af;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
   }
   
-  .mobile-grid-3 {
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 0.375rem !important;
+  .mobile-market-chip-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
   }
   
-  /* Compact table cells */
-  .mobile-table-compact td,
-  .mobile-table-compact th {
-    padding: 0.25rem 0.375rem !important;
-    font-size: 0.7rem !important;
+  .mobile-market-chip-change {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 6px;
   }
   
-  /* Limit visible items */
-  .mobile-limit-3 > *:nth-child(n+4) {
-    display: none !important;
+  .mobile-market-chip-change.positive {
+    background: rgba(34, 197, 94, 0.15);
+    color: #22c55e;
   }
   
-  .mobile-limit-5 > *:nth-child(n+6) {
-    display: none !important;
+  .mobile-market-chip-change.negative {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+  }
+
+  /* ========================================
+     🎪 PREMIUM TAB NAVIGATION - BIGGER
+     ======================================== */
+  
+  .mobile-tabs-container {
+    padding: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
   
-  /* Smaller rounded corners on mobile */
-  .mobile-rounded-lg {
-    border-radius: 0.75rem !important;
+  .mobile-tabs-container::-webkit-scrollbar {
+    display: none;
   }
   
-  /* Icon sizes */
-  .mobile-icon-sm {
-    width: 1rem !important;
-    height: 1rem !important;
-  }
-  
-  .mobile-icon-xs {
-    width: 0.75rem !important;
-    height: 0.75rem !important;
-  }
-  
-  /* Sticky compact header */
-  .mobile-sticky-header {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    backdrop-filter: blur(12px);
-    padding: 0.5rem !important;
-  }
-  
-  /* Swipeable tabs */
   .mobile-tabs {
     display: flex;
-    overflow-x: auto;
-    gap: 0.375rem;
-    padding-bottom: 0.5rem;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  
-  .mobile-tabs::-webkit-scrollbar {
-    display: none;
+    gap: 10px;
+    min-width: max-content;
   }
   
   .mobile-tab {
     flex-shrink: 0;
-    padding: 0.375rem 0.75rem !important;
-    font-size: 0.75rem !important;
+    padding: 14px 22px;
+    border-radius: 30px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #9ca3af;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    gap: 10px;
     white-space: nowrap;
   }
   
-  /* Bottom action bar */
-  .mobile-bottom-bar {
+  .mobile-tab svg {
+    width: 18px;
+    height: 18px;
+  }
+  
+  .mobile-tab.active {
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(236, 72, 153, 0.25) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.5);
+    color: #ffffff;
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+  }
+  
+  .mobile-tab:active {
+    transform: scale(0.97);
+  }
+
+  /* ========================================
+     🎪 DASHBOARD NAV TABS - PREMIUM BIGGER
+     ======================================== */
+  
+  .mobile-nav-tabs {
+    display: flex !important;
+    overflow-x: auto !important;
+    gap: 10px !important;
+    padding: 16px !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  
+  .mobile-nav-tabs::-webkit-scrollbar {
+    display: none !important;
+  }
+  
+  .mobile-nav-tab {
+    flex-shrink: 0 !important;
+    padding: 14px 24px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    border-radius: 30px !important;
+    white-space: nowrap !important;
+    min-height: 52px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+  
+  .mobile-nav-tab svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  
+  .mobile-nav-tab:active {
+    transform: scale(0.96) !important;
+  }
+
+  /* ========================================
+     📦 PREMIUM CARD DESIGN
+     ======================================== */
+  
+  .mobile-card {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 16px;
+    margin: 0 16px 12px 16px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+  }
+  
+  .mobile-card:active {
+    transform: scale(0.98);
+    border-color: rgba(139, 92, 246, 0.3);
+  }
+  
+  .mobile-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  
+  .mobile-card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  .mobile-card-title-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(236, 72, 153, 0.3) 100%);
+  }
+  
+  .mobile-card-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  
+  .mobile-card-badge.live {
+    background: rgba(34, 197, 94, 0.2);
+    color: #22c55e;
+    animation: pulse-glow 2s infinite;
+  }
+  
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+  }
+
+  /* ========================================
+     📈 STOCK LIST ITEMS - PREMIUM STYLE
+     ======================================== */
+  
+  .mobile-stock-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    margin-bottom: 8px;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+  }
+  
+  .mobile-stock-item:active {
+    background: rgba(139, 92, 246, 0.15);
+    border-color: rgba(139, 92, 246, 0.3);
+    transform: scale(0.98);
+  }
+  
+  .mobile-stock-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  
+  .mobile-stock-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffffff;
+    text-transform: uppercase;
+  }
+  
+  .mobile-stock-icon.bullish {
+    background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+    box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
+  }
+  
+  .mobile-stock-icon.bearish {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+  }
+  
+  .mobile-stock-icon.neutral {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+  }
+  
+  .mobile-stock-info h4 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 2px;
+  }
+  
+  .mobile-stock-info p {
+    font-size: 12px;
+    color: #9ca3af;
+  }
+  
+  .mobile-stock-right {
+    text-align: right;
+  }
+  
+  .mobile-stock-price {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 2px;
+  }
+  
+  .mobile-stock-change {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 8px;
+    display: inline-block;
+  }
+  
+  .mobile-stock-change.positive {
+    background: rgba(34, 197, 94, 0.15);
+    color: #22c55e;
+  }
+  
+  .mobile-stock-change.negative {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+  }
+
+  /* ========================================
+     📊 PREMIUM MARKET STATS - EXTRA BIG VERTICAL
+     ======================================== */
+  
+  .mobile-stats-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    padding: 0 16px !important;
+    margin-bottom: 24px !important;
+  }
+  
+  .mobile-stat-card {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 24px !important;
+    padding: 24px 20px !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    text-align: left !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #8b5cf6, #ec4899);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  
+  .mobile-stat-card:active {
+    transform: scale(0.98);
+    border-color: rgba(139, 92, 246, 0.5) !important;
+  }
+  
+  .mobile-stat-card:active::before {
+    opacity: 1;
+  }
+  
+  .mobile-stat-label {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #9ca3af !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    margin-bottom: 6px !important;
+  }
+  
+  .mobile-stat-value {
+    font-size: 32px !important;
+    font-weight: 800 !important;
+    color: #ffffff !important;
+    line-height: 1.1 !important;
+  }
+  
+  .mobile-stat-change {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    padding: 8px 16px !important;
+    border-radius: 16px !important;
+    display: inline-block !important;
+  }
+
+  /* ========================================
+     🎴 PREMIUM SCANNER SECTIONS - VERTICAL STACK
+     ======================================== */
+  
+  /* FORCE DASHBOARD GRIDS TO SINGLE COLUMN - BUT ALLOW 2-COL FOR TOOLS */
+  .grid.grid-cols-3,
+  .grid.grid-cols-6 {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  
+  /* Allow 2-column grids for Quick Tools */
+  .grid.grid-cols-2 {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  
+  /* Remove any horizontal overflow */
+  .overflow-x-auto,
+  .overflow-x-scroll {
+    overflow-x: visible !important;
+  }
+  
+  /* Force flex containers to wrap vertically */
+  .flex.gap-6,
+  .flex.flex-row {
+    flex-direction: column !important;
+    gap: 0 !important;
+  }
+  
+  .mobile-scanner-section {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 28px !important;
+    padding: 24px !important;
+    margin: 0 16px 20px 16px !important;
+  }
+  
+  .mobile-section-header {
+    font-size: 22px !important;
+    font-weight: 800 !important;
+    margin-bottom: 20px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 14px !important;
+  }
+  
+  .mobile-section-header svg {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  /* ========================================
+     📈 PREMIUM STOCK CARDS - EXTRA BIG
+     ======================================== */
+  
+  .mobile-stock-card {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 20px !important;
+    padding: 22px !important;
+    margin-bottom: 14px !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-stock-card::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 80px;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.05));
+    pointer-events: none;
+  }
+  
+  .mobile-stock-card:active {
+    transform: scale(0.98) !important;
+    border-color: rgba(139, 92, 246, 0.4) !important;
+    background: linear-gradient(145deg, rgba(139, 92, 246, 0.15) 0%, rgba(139, 92, 246, 0.05) 100%) !important;
+  }
+  
+  .mobile-stock-content {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+  }
+  
+  .mobile-symbol {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: #ffffff !important;
+    letter-spacing: -0.3px !important;
+    margin-bottom: 6px !important;
+  }
+  
+  .mobile-subtext {
+    font-size: 13px !important;
+    color: #9ca3af !important;
+    font-weight: 500 !important;
+  }
+  
+  .mobile-price {
+    font-size: 22px !important;
+    font-weight: 800 !important;
+    color: #ffffff !important;
+    margin-bottom: 6px !important;
+  }
+  
+  .mobile-change {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    padding: 8px 16px !important;
+    border-radius: 14px !important;
+    display: inline-block !important;
+  }
+  
+  /* Green/Red backgrounds for change badges */
+  .mobile-stock-card .text-green-400.mobile-change {
+    background: rgba(34, 197, 94, 0.2) !important;
+  }
+  
+  .mobile-stock-card .text-red-400.mobile-change {
+    background: rgba(239, 68, 68, 0.2) !important;
+  }
+  
+  .mobile-stock-card .text-emerald-400.mobile-change,
+  .mobile-stock-card .text-yellow-400.mobile-change {
+    background: rgba(139, 92, 246, 0.2) !important;
+  }
+
+  /* ========================================
+     🎯 BOTTOM NAVIGATION BAR
+     ======================================== */
+  
+  .mobile-bottom-nav {
     position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
-    z-index: 50;
-    padding: 0.5rem;
-    backdrop-filter: blur(12px);
+    z-index: 9999;
+    background: linear-gradient(180deg, rgba(15, 15, 30, 0.95) 0%, rgba(15, 15, 30, 0.98) 100%);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 8px 16px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    display: none;
   }
   
-  /* Collapsible sections */
-  .mobile-collapsible {
-    max-height: 200px;
-    overflow: hidden;
-    transition: max-height 0.3s ease;
+  .mobile-nav-items {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
   }
   
-  .mobile-collapsible.expanded {
-    max-height: 2000px;
+  .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 16px;
+    border-radius: 16px;
+    color: #6b7280;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+  
+  .mobile-nav-item svg {
+    width: 22px;
+    height: 22px;
+  }
+  
+  .mobile-nav-item span {
+    font-size: 10px;
+    font-weight: 600;
+  }
+  
+  .mobile-nav-item.active {
+    color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.15);
+  }
+  
+  .mobile-nav-item.active::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 3px;
+    background: linear-gradient(90deg, #8b5cf6, #ec4899);
+    border-radius: 0 0 4px 4px;
+  }
+  
+  .mobile-nav-item:active {
+    transform: scale(0.9);
+  }
+  
+  /* Center FAB Button */
+  .mobile-nav-fab {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    box-shadow: 0 4px 20px rgba(139, 92, 246, 0.5);
+    margin-top: -28px;
+    border: 3px solid rgba(15, 15, 30, 0.98);
+    transition: all 0.3s ease;
+  }
+  
+  .mobile-nav-fab:active {
+    transform: scale(0.9);
+    box-shadow: 0 2px 10px rgba(139, 92, 246, 0.3);
+  }
+  
+  .mobile-nav-fab svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* ========================================
+     🔍 SEARCH MODAL
+     ======================================== */
+  
+  .mobile-search-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  
+  .mobile-search-container {
+    padding: 16px;
+  }
+  
+  .mobile-search-input {
+    width: 100%;
+    padding: 14px 16px 14px 48px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-size: 16px;
+    outline: none;
+    transition: all 0.2s ease;
+  }
+  
+  .mobile-search-input:focus {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+  }
+  
+  .mobile-search-input::placeholder {
+    color: #6b7280;
+  }
+
+  /* ========================================
+     🎴 SECTION DIVIDERS
+     ======================================== */
+  
+  .mobile-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffffff;
+    padding: 16px 16px 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  
+  .mobile-section-title span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .mobile-section-title svg {
+    width: 18px;
+    height: 18px;
+    color: #8b5cf6;
+  }
+  
+  .mobile-see-all {
+    font-size: 12px;
+    font-weight: 600;
+    color: #8b5cf6;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: rgba(139, 92, 246, 0.1);
+    transition: all 0.2s ease;
+  }
+  
+  .mobile-see-all:active {
+    background: rgba(139, 92, 246, 0.2);
+  }
+
+  /* ========================================
+     📜 HORIZONTAL SCROLL SECTIONS
+     ======================================== */
+  
+  .mobile-scroll-section {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0 16px 16px 16px;
+    display: flex;
+    gap: 12px;
+  }
+  
+  .mobile-scroll-section::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-scroll-card {
+    flex-shrink: 0;
+    width: 280px;
+    scroll-snap-align: start;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 16px;
+    transition: all 0.2s ease;
+  }
+  
+  .mobile-scroll-card:active {
+    transform: scale(0.98);
+  }
+
+  /* ========================================
+     🎨 QUICK ACTION BUTTONS
+     ======================================== */
+  
+  .mobile-quick-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 16px 16px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  
+  .mobile-quick-actions::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-quick-btn {
+    flex-shrink: 0;
+    padding: 12px 20px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(236, 72, 153, 0.2) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+  }
+  
+  .mobile-quick-btn:active {
+    transform: scale(0.95);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.4) 0%, rgba(236, 72, 153, 0.4) 100%);
+  }
+  
+  .mobile-quick-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* ========================================
+     🌟 PULL TO REFRESH
+     ======================================== */
+  
+  .mobile-pull-indicator {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8b5cf6;
+  }
+  
+  .mobile-pull-spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid rgba(139, 92, 246, 0.2);
+    border-top-color: #8b5cf6;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ========================================
+     📱 PAGE CONTAINER ADJUSTMENTS
+     ======================================== */
+  
+  .mobile-page {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    min-height: 100vh;
+    background: var(--theme-background, #0f172a);
+  }
+  
+  .mobile-content {
+    padding-top: 8px;
+  }
+
+  /* ========================================
+     🔔 NOTIFICATION BADGE
+     ======================================== */
+  
+  .mobile-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid rgba(15, 15, 30, 0.98);
+  }
+
+  /* ========================================
+     🎭 MODAL & BOTTOM SHEET
+     ======================================== */
+  
+  .mobile-bottom-sheet {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10001;
+    background: linear-gradient(180deg, rgba(30, 30, 50, 0.98) 0%, rgba(20, 20, 40, 0.98) 100%);
+    border-radius: 24px 24px 0 0;
+    padding: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  
+  .mobile-bottom-sheet.open {
+    transform: translateY(0);
+  }
+  
+  .mobile-sheet-handle {
+    width: 40px;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 2px;
+    margin: 0 auto 16px auto;
+  }
+
+  /* ========================================
+     ✨ SKELETON LOADING
+     ======================================== */
+  
+  .mobile-skeleton {
+    background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 8px;
+  }
+  
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* Hide elements on mobile */
+  .hide-mobile {
+    display: none !important;
+  }
+  
+  /* Show only on mobile */
+  .show-mobile {
+    display: block !important;
+  }
+  
+  .show-mobile-flex {
+    display: flex !important;
   }
 }
 
@@ -431,7 +1016,7 @@ code {
    TOUCH-FRIENDLY ELEMENTS
    ======================================== */
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   /* Minimum tap target size */
   button, a, [role="button"] {
     min-height: 36px;

@@ -60,28 +60,28 @@ const DayGainersPage = () => {
   ), [handleViewDetails, handleAddToWatchlist]);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen bg-slate-900">
       {/* Header */}
-      <div className="bg-white dark:bg-gray-800 shadow">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="bg-slate-800/50 backdrop-blur-xl border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-6 py-6">
           <div className="flex justify-between items-center">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+              <h1 className="text-2xl font-bold text-white">
                 Day Gainers Scanner
               </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-sm text-gray-400 mt-1">
                 70%+ Win Rate • Intraday momentum stocks with high probability
               </p>
             </div>
             <div className="flex items-center gap-4">
               {/* View Toggle */}
-              <div className="flex bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+              <div className="flex bg-white/10 rounded-lg p-1">
                 <button
                   onClick={() => setViewMode('cards')}
                   className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                     viewMode === 'cards'
-                      ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow'
-                      : 'text-gray-600 dark:text-gray-400'
+                      ? 'bg-violet-500 text-white shadow'
+                      : 'text-gray-400 hover:text-white'
                   }`}
                 >
                   Cards
@@ -90,8 +90,8 @@ const DayGainersPage = () => {
                   onClick={() => setViewMode('table')}
                   className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                     viewMode === 'table'
-                      ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow'
-                      : 'text-gray-600 dark:text-gray-400'
+                      ? 'bg-violet-500 text-white shadow'
+                      : 'text-gray-400 hover:text-white'
                   }`}
                 >
                   Table
@@ -117,7 +117,7 @@ const DayGainersPage = () => {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="max-w-7xl mx-auto px-6 py-6">
         {/* Filters */}
         <ScannerFilters
           filters={filters}
@@ -127,24 +127,24 @@ const DayGainersPage = () => {
 
         {/* Stats Bar */}
         {(stocks.length > 0 || cached) && (
-          <div className="flex flex-wrap gap-4 mb-6 p-4 bg-white dark:bg-gray-800 rounded-lg shadow">
+          <div className="flex flex-wrap gap-4 mb-6 p-4 bg-white/5 border border-white/10 rounded-xl">
             <div className="text-sm">
-              <span className="text-gray-500 dark:text-gray-400">Results: </span>
-              <span className="font-semibold text-gray-900 dark:text-white">{count}</span>
+              <span className="text-gray-400">Results: </span>
+              <span className="font-semibold text-white">{count}</span>
             </div>
             <div className="text-sm">
-              <span className="text-gray-500 dark:text-gray-400">Last Updated: </span>
-              <span className="font-semibold text-gray-900 dark:text-white">
+              <span className="text-gray-400">Last Updated: </span>
+              <span className="font-semibold text-white">
                 {data?.timestamp ? new Date(data.timestamp).toLocaleTimeString() : 'N/A'}
               </span>
             </div>
             {cached && (
-              <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-medium">
+              <span className="px-2 py-1 bg-yellow-500/20 text-yellow-400 rounded text-xs font-medium">
                 Cached
               </span>
             )}
             {isFetching && !isLoading && (
-              <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-medium animate-pulse">
+              <span className="px-2 py-1 bg-blue-500/20 text-blue-400 rounded text-xs font-medium animate-pulse">
                 Updating...
               </span>
             )}
@@ -153,13 +153,13 @@ const DayGainersPage = () => {
 
         {/* Error State */}
         {isError && (
-          <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg mb-6">
-            <p className="text-red-600 dark:text-red-400">
+          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl mb-6">
+            <p className="text-red-400">
               Error loading data: {error?.message || 'Unknown error'}
             </p>
             <button
               onClick={() => refetch()}
-              className="mt-2 text-sm text-red-700 dark:text-red-300 underline"
+              className="mt-2 text-sm text-red-300 underline"
             >
               Try again
             </button>
@@ -168,7 +168,7 @@ const DayGainersPage = () => {
 
         {/* Results */}
         {viewMode === 'cards' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             {isLoading ? (
               // Skeleton loading state
               [...Array(6)].map((_, i) => <CardSkeleton key={i} />)
@@ -199,7 +199,7 @@ const DayGainersPage = () => {
             ) : null}
           </div>
         ) : (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+          <div className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
             {isLoading ? (
               <TableSkeleton rows={10} columns={5} />
             ) : stocks.length > 0 ? (
@@ -219,12 +219,12 @@ const DayGainersPage = () => {
         {/* Empty State */}
         {!isLoading && stocks.length === 0 && (
           <div className="text-center py-12">
-            <p className="text-gray-500 dark:text-gray-400 mb-4">
+            <p className="text-gray-400 mb-4">
               No day gainers found matching your criteria
             </p>
             <button
               onClick={() => setFilters({ ...filters, minScore: 60 })}
-              className="text-blue-600 hover:text-blue-700 font-medium"
+              className="text-violet-400 hover:text-violet-300 font-medium"
             >
               Try lowering the minimum score
             </button>

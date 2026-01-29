@@ -12,21 +12,19 @@ import {
 import MoneySaarthiLogo from './MoneySaarthiLogo';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// ALL TOOLS - FLAT LIST FOR SIDEBAR
+// ALL TOOLS - FLAT LIST FOR SIDEBAR (Consolidated Phase 2)
 // ═══════════════════════════════════════════════════════════════════════════════
 const allTools = [
   // Scanners
-  { path: '/scanners/gainers', label: 'Day Gainers', icon: TrendingUp, category: 'Scanners' },
-  { path: '/scanners/losers', label: 'Day Losers', icon: TrendingDown, category: 'Scanners' },
+  { path: '/scanners/day-gainers', label: 'Day Gainers', icon: TrendingUp, category: 'Scanners' },
+  { path: '/scanners/day-losers', label: 'Day Losers', icon: TrendingDown, category: 'Scanners' },
   { path: '/scanners/high-volume', label: 'High Volume', icon: BarChart3, category: 'Scanners' },
   { path: '/scanners/swing', label: 'Swing Scanner', icon: Waves, category: 'Scanners' },
-  { path: '/scanners/swing-spectrum', label: 'Swing Spectrum', icon: Waves, category: 'Scanners' },
   { path: '/scanners/market-pulse', label: 'Market Pulse', icon: Activity, category: 'Scanners' },
-  { path: '/scanners/sector-rotation', label: 'Sector Rotation', icon: PieChart, category: 'Scanners' },
-  { path: '/scanners/index-mover', label: 'Index Movers', icon: Building2, category: 'Scanners' },
-  { path: '/scanners/price-screener', label: 'Price Screener', icon: Filter, category: 'Scanners' },
+  { path: '/scanners/oi-compass', label: 'OI Compass', icon: Compass, category: 'Scanners' },
+  { path: '/scanners/money-flow', label: 'Money Flow', icon: DollarSign, category: 'Scanners' },
   { path: '/tools/pattern-scanner', label: 'Pattern Scanner', icon: Eye, category: 'Scanners' },
-  { path: '/tools/ohlc-scanner', label: 'OHLC Scanner', icon: CandlestickChart, category: 'Scanners' },
+  { path: '/tools/pattern-matrix', label: 'Pattern Matrix', icon: LayoutGrid, category: 'Scanners', isNew: true },
   // Options
   { path: '/option-chain', label: 'Option Chain', icon: Layers, category: 'Options' },
   { path: '/oi-analytics', label: 'OI Analytics', icon: BarChart3, category: 'Options' },
@@ -36,42 +34,36 @@ const allTools = [
   { path: '/tools/iv-skew', label: 'IV Skew', icon: Waves, category: 'Options' },
   { path: '/tools/oi-compass', label: 'OI Compass', icon: Compass, category: 'Options' },
   { path: '/tools/option-oi-chart', label: 'Option OI Chart', icon: BarChart3, category: 'Options' },
-  { path: '/tools/premium-pulse', label: 'Premium Pulse', icon: Activity, category: 'Options' },
+  { path: '/tools/premium-hub', label: 'Premium Hub', icon: Calculator, category: 'Options', isNew: true },
   { path: '/tools/expiry-dashboard', label: 'Expiry Dashboard', icon: Timer, category: 'Options' },
   { path: '/tools/strategy-builder', label: 'Strategy Builder', icon: Layers, category: 'Options' },
   // Signals
-  { path: '/tools/trade-signals', label: 'Trade Signals', icon: Target, category: 'Signals' },
-  { path: '/tools/signal-forge', label: 'Signal Forge', icon: Zap, category: 'Signals' },
+  { path: '/tools/signal-hub', label: 'Signal Hub', icon: Target, category: 'Signals', isNew: true },
   { path: '/tools/ai-screener', label: 'AI Screener', icon: Brain, category: 'Signals' },
-  { path: '/tools/momentum-matrix', label: 'Momentum Matrix', icon: Gauge, category: 'Signals' },
   { path: '/tools/relative-strength', label: 'Relative Strength', icon: TrendingUp, category: 'Signals' },
   { path: '/tools/correlation-matrix', label: 'Correlation Matrix', icon: LayoutGrid, category: 'Signals' },
   { path: '/tools/backtesting', label: 'Backtest Engine', icon: Timer, category: 'Signals' },
   { path: '/strategies', label: 'Strategy Library', icon: BookOpen, category: 'Signals' },
   // Market Data
   { path: '/fii-dii', label: 'FII-DII Data', icon: Users, category: 'Market' },
-  { path: '/tools/money-flow', label: 'Money Flow', icon: DollarSign, category: 'Market' },
-  { path: '/tools/sector-insights', label: 'Sector Insights', icon: PieChart, category: 'Market' },
+  { path: '/tools/sector-analytics', label: 'Sector Analytics', icon: PieChart, category: 'Market', isNew: true },
   { path: '/tools/index-contribution', label: 'Index Contribution', icon: Building2, category: 'Market' },
   { path: '/tools/bulk-block-deals', label: 'Bulk/Block Deals', icon: Layers, category: 'Market' },
   { path: '/tools/delivery-data', label: 'Delivery Data', icon: BarChart3, category: 'Market' },
   { path: '/tools/volatility-dashboard', label: 'Volatility Dashboard', icon: Activity, category: 'Market' },
   { path: '/tools/fno-heatmap', label: 'F&O Heatmap', icon: LayoutGrid, category: 'Market' },
-  { path: '/news-dashboard', label: 'News Dashboard', icon: Newspaper, category: 'Market' },
+  { path: '/news', label: 'News Dashboard', icon: Newspaper, category: 'Market' },
   // Calculators
+  { path: '/tools/risk-calc', label: 'Risk Calculator', icon: Shield, category: 'Calculators', isNew: true },
   { path: '/tools/option-calculator', label: 'Options Calculator', icon: Calculator, category: 'Calculators' },
-  { path: '/tools/position-calculator', label: 'Position Sizer', icon: Scale, category: 'Calculators' },
-  { path: '/tools/pnl-calculator', label: 'P&L Calculator', icon: Percent, category: 'Calculators' },
-  { path: '/tools/margin-calculator', label: 'Margin Calculator', icon: Shield, category: 'Calculators' },
-  { path: '/tools/risk-reward', label: 'Risk-Reward', icon: Target, category: 'Calculators' },
+  { path: '/tools/margin', label: 'Margin Calculator', icon: Shield, category: 'Calculators' },
   { path: '/tools/tax-calculator', label: 'Tax Calculator', icon: Calculator, category: 'Calculators' },
-  { path: '/tools/ltp-calculator', label: 'LTP Calculator', icon: Calculator, category: 'Calculators' },
   // Utilities
   { path: '/watchlist', label: 'Watchlist', icon: Star, category: 'Utilities' },
   { path: '/fno-stocks', label: 'F&O Stocks', icon: List, category: 'Utilities' },
-  { path: '/trading-journal', label: 'Trading Journal', icon: BookOpen, category: 'Utilities' },
+  { path: '/journal', label: 'Trading Journal', icon: BookOpen, category: 'Utilities' },
   { path: '/alerts', label: 'Price Alerts', icon: Bell, category: 'Utilities' },
-  { path: '/market-calendar', label: 'Market Calendar', icon: Calendar, category: 'Utilities' },
+  { path: '/calendar', label: 'Market Calendar', icon: Calendar, category: 'Utilities' },
   { path: '/tools/earnings-calendar', label: 'Earnings Calendar', icon: Calendar, category: 'Utilities' },
   { path: '/tools/paper-trading', label: 'Paper Trading', icon: Activity, category: 'Utilities' },
   { path: '/tools/portfolio-analyzer', label: 'Portfolio Analyzer', icon: Briefcase, category: 'Utilities' },
@@ -154,7 +146,7 @@ const CategoryDesktop = memo(({ categoryName, tools, isExpanded, isActive, onTog
   
   const flyoutContent = isExpanded && (
     <div 
-      className="hidden lg:block fixed w-72 animate-fadeIn"
+      className="fixed w-72 animate-fadeIn"
       data-flyout="true"
       style={{ 
         top: flyoutPosition.top,
@@ -236,26 +228,8 @@ const CategoryDesktop = memo(({ categoryName, tools, isExpanded, isActive, onTog
         <ChevronRight className={`w-4 h-4 transition-all duration-300 ${isExpanded ? 'rotate-90 text-white' : 'group-hover:translate-x-0.5'}`} />
       </button>
       
-      {/* Right side flyout dropdown - Desktop - Rendered via Portal */}
+      {/* Right side flyout dropdown - Rendered via Portal */}
       {typeof document !== 'undefined' && createPortal(flyoutContent, document.body)}
-      
-      {/* Mobile: Below dropdown with cards - Compact grid */}
-      <div className={`lg:hidden overflow-hidden transition-all duration-200 ease-out ${
-        isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'
-      }`}>
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
-          {tools.map((item, index) => (
-            <NavItem
-              key={item.path}
-              item={item}
-              isActive={pathname === item.path}
-              onClick={onItemClick}
-              index={index}
-              categoryColor={categoryName}
-            />
-          ))}
-        </div>
-      </div>
     </div>
   );
 });
@@ -300,17 +274,9 @@ function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
 
   return (
     <>
-      {/* Mobile Overlay */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
-          onClick={closeSidebar}
-        />
-      )}
-
-      {/* Desktop Collapsed Sidebar - Icons Only */}
+      {/* Desktop Collapsed Sidebar - Icons Only */}}
       {!isOpen && (
-        <aside className="hidden lg:flex fixed top-0 left-0 h-full w-16 flex-col border-r border-white/10 backdrop-blur-xl" style={{ backgroundColor: 'rgba(15, 15, 30, 0.98)', zIndex: 9999 }}>
+        <aside className="flex fixed top-0 left-0 h-full w-16 flex-col border-r border-white/10 backdrop-blur-xl" style={{ backgroundColor: 'rgba(15, 15, 30, 0.98)', zIndex: 9999 }}>
           {/* Logo */}
           <div className="p-2 border-b border-white/10 flex items-center justify-center">
             <Link to="/" className="p-2 rounded-lg hover:bg-white/10 transition-colors">
@@ -381,7 +347,7 @@ function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
       )}
 
       {/* Full Sidebar */}
-      <aside className={`fixed top-0 left-0 h-full transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0 lg:opacity-0 lg:pointer-events-none'}`} style={{ zIndex: 9999 }}>
+      <aside className={`fixed top-0 left-0 h-full transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full translate-x-0 opacity-0 pointer-events-none'}`} style={{ zIndex: 9999 }}>
         <div className="w-64 h-full flex flex-col border-r border-white/10 backdrop-blur-xl" style={{ backgroundColor: 'rgba(15, 15, 30, 0.98)' }}>
           
           {/* Header */}
@@ -389,7 +355,7 @@ function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
             <Link to="/" className="flex items-center gap-2" onClick={closeSidebar}>
               <MoneySaarthiLogo size="xs" showText={true} />
             </Link>
-            <button onClick={closeSidebar} className="lg:hidden p-2 rounded-lg hover:bg-white/10">
+            <button onClick={closeSidebar} className="p-2 rounded-lg hover:bg-white/10">
               <X className="w-5 h-5 text-gray-400" />
             </button>
           </div>

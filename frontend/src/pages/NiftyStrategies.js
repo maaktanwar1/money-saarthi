@@ -452,21 +452,21 @@ function NiftyStrategies() {
     try {
       setLoading(true);
       
-      // For demo, generate sample OHLCV data
-      // In production, this would come from live market data
-      const response = await fetch(`${API_BASE_URL}/api/data/NIFTY%2050/history?period=1mo&interval=5m`);
+      // Fetch historical chart data for NIFTY (use ^NSEI for index)
+      const response = await fetch(`${API_BASE_URL}/api/charts/historical/%5ENSEI?period=1mo&interval=5m`);
       
       if (response.ok) {
         const data = await response.json();
-        if (data.data && data.data.length > 0) {
+        const candlesData = data.candles || data.data || [];
+        if (candlesData.length > 0) {
           // Transform to candle format
-          const candles = data.data.map(d => ({
-            timestamp: d.Date || d.timestamp,
-            open: d.Open || d.open,
-            high: d.High || d.high,
-            low: d.Low || d.low,
-            close: d.Close || d.close,
-            volume: d.Volume || d.volume || 0
+          const candles = candlesData.map(d => ({
+            timestamp: d.time || d.Date || d.timestamp,
+            open: d.open || d.Open,
+            high: d.high || d.High,
+            low: d.low || d.Low,
+            close: d.close || d.Close,
+            volume: d.volume || d.Volume || 0
           }));
 
           // Get current price
@@ -504,24 +504,25 @@ function NiftyStrategies() {
       setLoadingBacktest(true);
       setBacktestResults(null);
 
-      // Fetch historical data
-      const response = await fetch(`${API_BASE_URL}/api/data/NIFTY%2050/history?period=1y&interval=1d`);
+      // Fetch historical data for NIFTY index
+      const response = await fetch(`${API_BASE_URL}/api/charts/historical/%5ENSEI?period=1y&interval=1d`);
       
       if (!response.ok) throw new Error('Failed to fetch historical data');
       
       const data = await response.json();
-      if (!data.data || data.data.length < 50) {
+      const candlesData = data.candles || data.data || [];
+      if (candlesData.length < 50) {
         throw new Error('Insufficient historical data for backtesting');
       }
 
       // Transform data
-      const candles = data.data.map(d => ({
-        timestamp: d.Date || d.timestamp,
-        open: d.Open || d.open,
-        high: d.High || d.high,
-        low: d.Low || d.low,
-        close: d.Close || d.close,
-        volume: d.Volume || d.volume || 0
+      const candles = candlesData.map(d => ({
+        timestamp: d.time || d.Date || d.timestamp,
+        open: d.open || d.Open,
+        high: d.high || d.High,
+        low: d.low || d.Low,
+        close: d.close || d.Close,
+        volume: d.volume || d.Volume || 0
       }));
 
       // Run backtest

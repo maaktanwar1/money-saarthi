@@ -98,6 +98,571 @@ export default function OIAnalytics() {
     }
   };
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🤖 ADVANCED AI PREDICTOR - Deep OI Analysis Engine
+  // ═══════════════════════════════════════════════════════════════════════════
+  
+  const generatePrediction = (data) => {
+    if (!data) return null;
+
+    const spot = data.spotPrice;
+    const signals = [];
+    const analysisDetails = [];
+    
+    // Scoring system with categories
+    let scores = {
+      pcr: { bull: 0, bear: 0, max: 30 },
+      oiConcentration: { bull: 0, bear: 0, max: 25 },
+      buildup: { bull: 0, bear: 0, max: 25 },
+      ivAnalysis: { bull: 0, bear: 0, max: 15 },
+      maxPain: { bull: 0, bear: 0, max: 15 },
+      oiChange: { bull: 0, bear: 0, max: 20 },
+      multiStrike: { bull: 0, bear: 0, max: 20 },
+    };
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 1️⃣ PCR DEEP ANALYSIS (30 points max)
+    // PCR > 1.5 = Extremely Bullish (Put writers very confident)
+    // PCR 1.2-1.5 = Bullish
+    // PCR 1.0-1.2 = Mildly Bullish  
+    // PCR 0.8-1.0 = Mildly Bearish
+    // PCR 0.5-0.8 = Bearish
+    // PCR < 0.5 = Extremely Bearish (Call writers dominant)
+    // ═══════════════════════════════════════════════════════════════════════
+    const pcr = parseFloat(data.summary?.pcrOI) || 1;
+    const pcrAnalysis = {
+      value: pcr,
+      interpretation: '',
+      score: 0,
+      type: 'neutral'
+    };
+
+    if (pcr >= 1.5) {
+      scores.pcr.bull = 30;
+      pcrAnalysis.interpretation = 'Extremely High PCR - Massive put writing indicates very strong support. Writers don\'t expect significant downside.';
+      pcrAnalysis.type = 'bullish';
+      signals.push({ type: 'bullish', text: `PCR ${pcr} (Extreme) - Heavy put writing = strong floor`, weight: 'critical', category: 'PCR' });
+    } else if (pcr >= 1.2) {
+      scores.pcr.bull = 25;
+      pcrAnalysis.interpretation = 'High PCR - Put writers confident. Good support base forming.';
+      pcrAnalysis.type = 'bullish';
+      signals.push({ type: 'bullish', text: `PCR ${pcr} (High) - Put writers confident, support forming`, weight: 'high', category: 'PCR' });
+    } else if (pcr >= 1.0) {
+      scores.pcr.bull = 15;
+      pcrAnalysis.interpretation = 'Neutral-Bullish PCR - Slight put writer advantage.';
+      pcrAnalysis.type = 'bullish';
+      signals.push({ type: 'bullish', text: `PCR ${pcr} - Marginally bullish sentiment`, weight: 'medium', category: 'PCR' });
+    } else if (pcr >= 0.8) {
+      scores.pcr.bear = 15;
+      pcrAnalysis.interpretation = 'Neutral-Bearish PCR - Slight call writer advantage.';
+      pcrAnalysis.type = 'bearish';
+      signals.push({ type: 'bearish', text: `PCR ${pcr} - Marginally bearish sentiment`, weight: 'medium', category: 'PCR' });
+    } else if (pcr >= 0.5) {
+      scores.pcr.bear = 25;
+      pcrAnalysis.interpretation = 'Low PCR - Call writers dominant. Resistance building overhead.';
+      pcrAnalysis.type = 'bearish';
+      signals.push({ type: 'bearish', text: `PCR ${pcr} (Low) - Call writers dominant, resistance ahead`, weight: 'high', category: 'PCR' });
+    } else {
+      scores.pcr.bear = 30;
+      pcrAnalysis.interpretation = 'Extremely Low PCR - Massive call writing. Strong ceiling overhead.';
+      pcrAnalysis.type = 'bearish';
+      signals.push({ type: 'bearish', text: `PCR ${pcr} (Extreme Low) - Heavy call writing = strong ceiling`, weight: 'critical', category: 'PCR' });
+    }
+    analysisDetails.push({ name: 'PCR Analysis', ...pcrAnalysis });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 2️⃣ OI CONCENTRATION ANALYSIS (25 points max)
+    // Where is the highest OI? That's where price won't go easily
+    // Max Call OI = Resistance | Max Put OI = Support
+    // ═══════════════════════════════════════════════════════════════════════
+    const support = data.supportResistance?.immediateSupport;
+    const resistance = data.supportResistance?.immediateResistance;
+    const supportLevels = data.supportResistance?.supportLevels || [];
+    const resistanceLevels = data.supportResistance?.resistanceLevels || [];
+
+    if (spot && support && resistance) {
+      const distToSupport = spot - support;
+      const distToResistance = resistance - spot;
+      const totalRange = resistance - support;
+      const spotPosition = ((spot - support) / totalRange) * 100; // 0 = at support, 100 = at resistance
+
+      const oiConcentration = {
+        support,
+        resistance,
+        spotPosition: spotPosition.toFixed(1),
+        interpretation: '',
+        type: 'neutral'
+      };
+
+      // Position-based analysis
+      if (spotPosition < 25) {
+        // Near support - likely to bounce
+        scores.oiConcentration.bull = 25;
+        oiConcentration.interpretation = `Spot at ${spotPosition.toFixed(0)}% of range - Near strong support (${support}). High probability of bounce.`;
+        oiConcentration.type = 'bullish';
+        signals.push({ type: 'bullish', text: `Near support ${support} - Writers won't let it break easily`, weight: 'high', category: 'OI Position' });
+      } else if (spotPosition > 75) {
+        // Near resistance - likely to face selling
+        scores.oiConcentration.bear = 25;
+        oiConcentration.interpretation = `Spot at ${spotPosition.toFixed(0)}% of range - Near resistance (${resistance}). Profit booking likely.`;
+        oiConcentration.type = 'bearish';
+        signals.push({ type: 'bearish', text: `Near resistance ${resistance} - Call writers defending`, weight: 'high', category: 'OI Position' });
+      } else if (spotPosition >= 40 && spotPosition <= 60) {
+        // In the middle - range bound
+        scores.oiConcentration.bull = 10;
+        scores.oiConcentration.bear = 10;
+        oiConcentration.interpretation = `Spot in middle of range - Could move either way. Watch for breakout signals.`;
+        oiConcentration.type = 'neutral';
+        signals.push({ type: 'neutral', text: `Mid-range position - Await directional cues`, weight: 'low', category: 'OI Position' });
+      } else if (spotPosition < 40) {
+        scores.oiConcentration.bull = 15;
+        oiConcentration.interpretation = `Spot in lower half - Closer to support than resistance.`;
+        oiConcentration.type = 'bullish';
+      } else {
+        scores.oiConcentration.bear = 15;
+        oiConcentration.interpretation = `Spot in upper half - Closer to resistance than support.`;
+        oiConcentration.type = 'bearish';
+      }
+
+      // Multi-level support/resistance strength
+      if (supportLevels.length >= 3) {
+        const totalSupportOI = supportLevels.reduce((sum, l) => sum + (l.putOI || 0), 0);
+        const totalResistanceOI = resistanceLevels.reduce((sum, l) => sum + (l.callOI || 0), 0);
+        
+        if (totalSupportOI > totalResistanceOI * 1.3) {
+          scores.oiConcentration.bull += 5;
+          signals.push({ type: 'bullish', text: `Support OI ${(totalSupportOI/100000).toFixed(1)}L > Resistance OI - Downside protected`, weight: 'medium', category: 'OI Concentration' });
+        } else if (totalResistanceOI > totalSupportOI * 1.3) {
+          scores.oiConcentration.bear += 5;
+          signals.push({ type: 'bearish', text: `Resistance OI ${(totalResistanceOI/100000).toFixed(1)}L > Support OI - Upside capped`, weight: 'medium', category: 'OI Concentration' });
+        }
+      }
+
+      analysisDetails.push({ name: 'OI Concentration', ...oiConcentration });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 3️⃣ OI BUILDUP PATTERN ANALYSIS (25 points max)
+    // Long Buildup (OI↑ + Price↑) = Bullish continuation
+    // Short Buildup (OI↑ + Price↓) = Bearish continuation
+    // Long Unwinding (OI↓ + Price↓) = Weak longs exiting
+    // Short Covering (OI↓ + Price↑) = Bears exiting, bullish
+    // ═══════════════════════════════════════════════════════════════════════
+    const oiAnalysis = data.oiAnalysis || [];
+    
+    if (oiAnalysis.length > 0) {
+      const atmIdx = oiAnalysis.findIndex(d => d.isATM);
+      
+      // Analyze ATM and nearby strikes (ATM ± 2 strikes)
+      const nearATMStrikes = oiAnalysis.slice(
+        Math.max(0, atmIdx - 2),
+        Math.min(oiAnalysis.length, atmIdx + 3)
+      );
+
+      let longBuildupCount = 0, shortBuildupCount = 0;
+      let longUnwindingCount = 0, shortCoveringCount = 0;
+      let callOIIncrease = 0, putOIIncrease = 0;
+
+      nearATMStrikes.forEach(strike => {
+        // Call side analysis
+        if (strike.call?.buildup === 'Long Buildup') longBuildupCount++;
+        if (strike.call?.buildup === 'Short Buildup') shortBuildupCount++;
+        if (strike.call?.buildup === 'Long Unwinding') longUnwindingCount++;
+        if (strike.call?.buildup === 'Short Covering') shortCoveringCount++;
+        if (strike.call?.oiChange > 0) callOIIncrease += strike.call.oiChange;
+
+        // Put side analysis  
+        if (strike.put?.buildup === 'Long Buildup') longBuildupCount++;
+        if (strike.put?.buildup === 'Short Buildup') shortBuildupCount++;
+        if (strike.put?.buildup === 'Long Unwinding') longUnwindingCount++;
+        if (strike.put?.buildup === 'Short Covering') shortCoveringCount++;
+        if (strike.put?.oiChange > 0) putOIIncrease += strike.put.oiChange;
+      });
+
+      const buildupAnalysis = {
+        longBuildup: longBuildupCount,
+        shortBuildup: shortBuildupCount,
+        shortCovering: shortCoveringCount,
+        longUnwinding: longUnwindingCount,
+        interpretation: '',
+        type: 'neutral'
+      };
+
+      // ATM specific analysis
+      if (atmIdx !== -1) {
+        const atmData = oiAnalysis[atmIdx];
+        
+        // Call buildup at ATM is BEARISH (writers selling calls expecting price won't rise)
+        // Put buildup at ATM is BULLISH (writers selling puts expecting price won't fall)
+        if (atmData?.call?.buildup === 'Short Buildup') {
+          scores.buildup.bear += 12;
+          signals.push({ type: 'bearish', text: `ATM Call Short Buildup - Writers selling calls, expect resistance`, weight: 'high', category: 'ATM Buildup' });
+        } else if (atmData?.call?.buildup === 'Long Buildup') {
+          scores.buildup.bull += 10;
+          signals.push({ type: 'bullish', text: `ATM Call Long Buildup - Buyers expecting upside`, weight: 'medium', category: 'ATM Buildup' });
+        }
+
+        if (atmData?.put?.buildup === 'Short Buildup') {
+          scores.buildup.bull += 12;
+          signals.push({ type: 'bullish', text: `ATM Put Short Buildup - Writers selling puts, expect support`, weight: 'high', category: 'ATM Buildup' });
+        } else if (atmData?.put?.buildup === 'Long Buildup') {
+          scores.buildup.bear += 10;
+          signals.push({ type: 'bearish', text: `ATM Put Long Buildup - Buyers hedging downside`, weight: 'medium', category: 'ATM Buildup' });
+        }
+
+        // Short covering is bullish
+        if (atmData?.put?.buildup === 'Short Covering') {
+          scores.buildup.bull += 8;
+          signals.push({ type: 'bullish', text: `Put Short Covering at ATM - Bears exiting, bullish`, weight: 'high', category: 'Buildup' });
+        }
+        if (atmData?.call?.buildup === 'Short Covering') {
+          scores.buildup.bear += 8;
+          signals.push({ type: 'bearish', text: `Call Short Covering at ATM - Bulls exiting, bearish`, weight: 'high', category: 'Buildup' });
+        }
+      }
+
+      // Overall buildup trend
+      if (shortCoveringCount >= 3 && longBuildupCount < shortCoveringCount) {
+        scores.buildup.bull += 5;
+        buildupAnalysis.interpretation = 'Multiple short covering signals - Rally possible';
+        buildupAnalysis.type = 'bullish';
+      } else if (longUnwindingCount >= 3) {
+        scores.buildup.bear += 5;
+        buildupAnalysis.interpretation = 'Long unwinding dominant - Weakness expected';
+        buildupAnalysis.type = 'bearish';
+      }
+
+      analysisDetails.push({ name: 'Buildup Analysis', ...buildupAnalysis });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 4️⃣ IV ANALYSIS (15 points max)
+    // Put IV > Call IV = Traders buying puts = Bearish hedging
+    // Call IV > Put IV = Traders buying calls = Bullish expectation
+    // High IV = Big move expected | Low IV = Range bound
+    // ═══════════════════════════════════════════════════════════════════════
+    const ivData = data.ivAnalysis;
+    const atmIV = parseFloat(data.summary?.atmIV) || 15;
+    
+    if (ivData) {
+      const avgCallIV = parseFloat(ivData.avgCallIV) || 0;
+      const avgPutIV = parseFloat(ivData.avgPutIV) || 0;
+      const skewDirection = ivData.skewDirection;
+      const skewMagnitude = parseFloat(ivData.skewMagnitude) || 0;
+
+      const ivAnalysisResult = {
+        atmIV,
+        callIV: avgCallIV,
+        putIV: avgPutIV,
+        skew: skewDirection,
+        skewMag: skewMagnitude,
+        interpretation: '',
+        type: 'neutral'
+      };
+
+      // IV Skew analysis
+      if (skewDirection === 'Put Skew') {
+        if (skewMagnitude > 5) {
+          scores.ivAnalysis.bear += 15;
+          ivAnalysisResult.interpretation = `Strong Put Skew (${skewMagnitude}%) - Heavy downside protection being bought`;
+          ivAnalysisResult.type = 'bearish';
+          signals.push({ type: 'bearish', text: `Put IV Skew ${skewMagnitude}% - Fear of downside`, weight: 'high', category: 'IV' });
+        } else {
+          scores.ivAnalysis.bear += 8;
+          ivAnalysisResult.interpretation = `Mild Put Skew - Some downside hedging`;
+          ivAnalysisResult.type = 'bearish';
+          signals.push({ type: 'bearish', text: `Mild Put Skew - Slight bearish hedging`, weight: 'medium', category: 'IV' });
+        }
+      } else if (skewDirection === 'Call Skew') {
+        if (skewMagnitude > 5) {
+          scores.ivAnalysis.bull += 15;
+          ivAnalysisResult.interpretation = `Strong Call Skew (${skewMagnitude}%) - Aggressive upside bets`;
+          ivAnalysisResult.type = 'bullish';
+          signals.push({ type: 'bullish', text: `Call IV Skew ${skewMagnitude}% - Upside optimism`, weight: 'high', category: 'IV' });
+        } else {
+          scores.ivAnalysis.bull += 8;
+          ivAnalysisResult.interpretation = `Mild Call Skew - Some bullish positioning`;
+          ivAnalysisResult.type = 'bullish';
+          signals.push({ type: 'bullish', text: `Mild Call Skew - Slight bullish bias`, weight: 'medium', category: 'IV' });
+        }
+      }
+
+      // Absolute IV level analysis
+      if (atmIV > 20) {
+        signals.push({ type: 'neutral', text: `High IV (${atmIV}%) - Big move expected, be cautious`, weight: 'medium', category: 'IV Level' });
+      } else if (atmIV < 12) {
+        signals.push({ type: 'neutral', text: `Low IV (${atmIV}%) - Range-bound, sell options`, weight: 'low', category: 'IV Level' });
+      }
+
+      analysisDetails.push({ name: 'IV Analysis', ...ivAnalysisResult });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 5️⃣ MAX PAIN ANALYSIS (15 points max)
+    // Price tends to gravitate toward Max Pain by expiry
+    // If Spot > Max Pain = Bearish drift | Spot < Max Pain = Bullish drift
+    // ═══════════════════════════════════════════════════════════════════════
+    const maxPain = data.maxPain?.max_pain_strike;
+    
+    if (spot && maxPain) {
+      const maxPainDiff = maxPain - spot;
+      const maxPainDiffPct = ((maxPainDiff / spot) * 100).toFixed(2);
+      
+      const maxPainAnalysis = {
+        strike: maxPain,
+        diff: maxPainDiff,
+        diffPct: maxPainDiffPct,
+        interpretation: '',
+        type: 'neutral'
+      };
+
+      if (maxPainDiff > spot * 0.02) { // More than 2% above
+        scores.maxPain.bull += 15;
+        maxPainAnalysis.interpretation = `Max Pain ${maxPain} is ${Math.abs(maxPainDiffPct)}% ABOVE spot - Strong gravitational pull upward`;
+        maxPainAnalysis.type = 'bullish';
+        signals.push({ type: 'bullish', text: `Max Pain ${maxPain} above spot - Drift up likely`, weight: 'high', category: 'Max Pain' });
+      } else if (maxPainDiff > spot * 0.01) { // 1-2% above
+        scores.maxPain.bull += 10;
+        maxPainAnalysis.interpretation = `Max Pain ${maxPain} slightly above - Mild upward bias`;
+        maxPainAnalysis.type = 'bullish';
+        signals.push({ type: 'bullish', text: `Max Pain slightly above - Mild bullish gravity`, weight: 'medium', category: 'Max Pain' });
+      } else if (maxPainDiff < -spot * 0.02) { // More than 2% below
+        scores.maxPain.bear += 15;
+        maxPainAnalysis.interpretation = `Max Pain ${maxPain} is ${Math.abs(maxPainDiffPct)}% BELOW spot - Strong gravitational pull downward`;
+        maxPainAnalysis.type = 'bearish';
+        signals.push({ type: 'bearish', text: `Max Pain ${maxPain} below spot - Drift down likely`, weight: 'high', category: 'Max Pain' });
+      } else if (maxPainDiff < -spot * 0.01) { // 1-2% below
+        scores.maxPain.bear += 10;
+        maxPainAnalysis.interpretation = `Max Pain ${maxPain} slightly below - Mild downward bias`;
+        maxPainAnalysis.type = 'bearish';
+        signals.push({ type: 'bearish', text: `Max Pain slightly below - Mild bearish gravity`, weight: 'medium', category: 'Max Pain' });
+      } else {
+        maxPainAnalysis.interpretation = `At Max Pain zone (${maxPain}) - Price likely to stay range-bound`;
+        maxPainAnalysis.type = 'neutral';
+        signals.push({ type: 'neutral', text: `At Max Pain ${maxPain} - Rangebound expected`, weight: 'medium', category: 'Max Pain' });
+      }
+
+      analysisDetails.push({ name: 'Max Pain', ...maxPainAnalysis });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 6️⃣ OI CHANGE ANALYSIS (20 points max)
+    // Where is fresh OI being added?
+    // Call OI addition at higher strikes = Resistance forming
+    // Put OI addition at lower strikes = Support forming
+    // ═══════════════════════════════════════════════════════════════════════
+    const oiSpurts = data.oiSpurts || [];
+    
+    if (oiSpurts.length > 0) {
+      const callSpurts = oiSpurts.filter(s => s.type === 'Call');
+      const putSpurts = oiSpurts.filter(s => s.type === 'Put');
+      
+      let resistanceFormation = 0;
+      let supportFormation = 0;
+
+      callSpurts.forEach(spurt => {
+        if (spurt.strike > spot && spurt.oiChange > 0) {
+          resistanceFormation++;
+        }
+      });
+
+      putSpurts.forEach(spurt => {
+        if (spurt.strike < spot && spurt.oiChange > 0) {
+          supportFormation++;
+        }
+      });
+
+      if (supportFormation > resistanceFormation + 1) {
+        scores.oiChange.bull += 15;
+        signals.push({ type: 'bullish', text: `${supportFormation} Put OI spurts below spot - Strong support building`, weight: 'high', category: 'OI Spurts' });
+      } else if (resistanceFormation > supportFormation + 1) {
+        scores.oiChange.bear += 15;
+        signals.push({ type: 'bearish', text: `${resistanceFormation} Call OI spurts above spot - Resistance building`, weight: 'high', category: 'OI Spurts' });
+      }
+
+      // Check for unusual activity
+      oiSpurts.forEach(spurt => {
+        if (Math.abs(spurt.oiChangePct) > 50) {
+          const isAboveSpot = spurt.strike > spot;
+          if (spurt.type === 'Call' && isAboveSpot) {
+            scores.oiChange.bear += 5;
+            signals.push({ type: 'bearish', text: `Huge Call OI at ${spurt.strike} (+${spurt.oiChangePct}%) - Major resistance`, weight: 'critical', category: 'OI Spurt' });
+          } else if (spurt.type === 'Put' && !isAboveSpot) {
+            scores.oiChange.bull += 5;
+            signals.push({ type: 'bullish', text: `Huge Put OI at ${spurt.strike} (+${spurt.oiChangePct}%) - Major support`, weight: 'critical', category: 'OI Spurt' });
+          }
+        }
+      });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 7️⃣ MULTI-STRIKE PATTERN ANALYSIS (20 points max)
+    // Look for patterns across multiple strikes
+    // ═══════════════════════════════════════════════════════════════════════
+    if (oiAnalysis.length > 0) {
+      const atmIdx = oiAnalysis.findIndex(d => d.isATM);
+      
+      // Analyze OTM options
+      const otmCalls = oiAnalysis.slice(atmIdx + 1, atmIdx + 6); // 5 OTM calls
+      const otmPuts = oiAnalysis.slice(Math.max(0, atmIdx - 5), atmIdx); // 5 OTM puts
+
+      let otmCallOI = 0, otmPutOI = 0;
+      let otmCallOIChange = 0, otmPutOIChange = 0;
+
+      otmCalls.forEach(s => {
+        otmCallOI += s.call?.oi || 0;
+        otmCallOIChange += s.call?.oiChange || 0;
+      });
+
+      otmPuts.forEach(s => {
+        otmPutOI += s.put?.oi || 0;
+        otmPutOIChange += s.put?.oiChange || 0;
+      });
+
+      // OTM Put OI > OTM Call OI = Support stronger than resistance
+      if (otmPutOI > otmCallOI * 1.5) {
+        scores.multiStrike.bull += 15;
+        signals.push({ type: 'bullish', text: `OTM Put OI dominates - Strong downside protection`, weight: 'high', category: 'Multi-Strike' });
+      } else if (otmCallOI > otmPutOI * 1.5) {
+        scores.multiStrike.bear += 15;
+        signals.push({ type: 'bearish', text: `OTM Call OI dominates - Strong upside resistance`, weight: 'high', category: 'Multi-Strike' });
+      }
+
+      // Fresh OI addition analysis
+      if (otmPutOIChange > 0 && otmCallOIChange < 0) {
+        scores.multiStrike.bull += 5;
+        signals.push({ type: 'bullish', text: `Put OI adding, Call OI reducing - Bullish positioning`, weight: 'medium', category: 'OI Flow' });
+      } else if (otmCallOIChange > 0 && otmPutOIChange < 0) {
+        scores.multiStrike.bear += 5;
+        signals.push({ type: 'bearish', text: `Call OI adding, Put OI reducing - Bearish positioning`, weight: 'medium', category: 'OI Flow' });
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 📊 FINAL SCORE CALCULATION
+    // ═══════════════════════════════════════════════════════════════════════
+    let totalBullish = 0, totalBearish = 0, maxPossible = 0;
+    
+    Object.values(scores).forEach(category => {
+      totalBullish += category.bull;
+      totalBearish += category.bear;
+      maxPossible += category.max;
+    });
+
+    const netScore = totalBullish - totalBearish;
+    const totalScore = totalBullish + totalBearish;
+    const bullishPercent = totalScore > 0 ? Math.round((totalBullish / totalScore) * 100) : 50;
+    const bearishPercent = 100 - bullishPercent;
+
+    // Calculate confidence based on score strength and signal agreement
+    const scoreStrength = Math.abs(netScore) / maxPossible;
+    const signalAgreement = signals.filter(s => 
+      (netScore > 0 && s.type === 'bullish') || (netScore < 0 && s.type === 'bearish')
+    ).length / Math.max(signals.length, 1);
+
+    let direction, confidence, color, confidenceScore;
+    
+    if (Math.abs(netScore) < 10) {
+      direction = 'SIDEWAYS';
+      confidence = 'Low';
+      confidenceScore = 30;
+      color = 'yellow';
+    } else if (netScore > 0) {
+      direction = 'BULLISH';
+      color = 'green';
+      if (netScore > 50 && signalAgreement > 0.7) {
+        confidence = 'Very High';
+        confidenceScore = 90;
+      } else if (netScore > 35 && signalAgreement > 0.6) {
+        confidence = 'High';
+        confidenceScore = 75;
+      } else if (netScore > 20) {
+        confidence = 'Medium';
+        confidenceScore = 55;
+      } else {
+        confidence = 'Low';
+        confidenceScore = 35;
+      }
+    } else {
+      direction = 'BEARISH';
+      color = 'red';
+      if (netScore < -50 && signalAgreement > 0.7) {
+        confidence = 'Very High';
+        confidenceScore = 90;
+      } else if (netScore < -35 && signalAgreement > 0.6) {
+        confidence = 'High';
+        confidenceScore = 75;
+      } else if (netScore < -20) {
+        confidence = 'Medium';
+        confidenceScore = 55;
+      } else {
+        confidence = 'Low';
+        confidenceScore = 35;
+      }
+    }
+
+    // Calculate expected move based on IV
+    const daysToExpiry = 7; // Assume weekly expiry
+    const expectedMovePercent = (atmIV / Math.sqrt(365 / daysToExpiry)).toFixed(2);
+    const expectedMovePoints = Math.round(spot * expectedMovePercent / 100);
+
+    // Adjust targets based on direction
+    let primaryTarget, secondaryTarget;
+    if (direction === 'BULLISH') {
+      primaryTarget = Math.min(resistance || spot + expectedMovePoints, spot + expectedMovePoints);
+      secondaryTarget = resistance;
+    } else if (direction === 'BEARISH') {
+      primaryTarget = Math.max(support || spot - expectedMovePoints, spot - expectedMovePoints);
+      secondaryTarget = support;
+    } else {
+      primaryTarget = maxPain;
+      secondaryTarget = spot;
+    }
+
+    // Sort signals by weight
+    const weightOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+    signals.sort((a, b) => weightOrder[a.weight] - weightOrder[b.weight]);
+
+    return {
+      direction,
+      confidence,
+      confidenceScore,
+      color,
+      scores,
+      totalBullish,
+      totalBearish,
+      netScore,
+      bullishPercent,
+      bearishPercent,
+      signals,
+      analysisDetails,
+      expectedMove: {
+        percent: expectedMovePercent,
+        points: expectedMovePoints,
+        upperTarget: Math.round(spot + expectedMovePoints),
+        lowerTarget: Math.round(spot - expectedMovePoints),
+        primaryTarget: Math.round(primaryTarget),
+        secondaryTarget: Math.round(secondaryTarget),
+      },
+      range: {
+        support,
+        resistance,
+        maxPain,
+      },
+      methodology: [
+        { name: 'PCR Analysis', desc: 'Put-Call Ratio indicates writer sentiment', maxScore: 30 },
+        { name: 'OI Concentration', desc: 'Where max OI sits = key levels', maxScore: 25 },
+        { name: 'Buildup Patterns', desc: 'Long/Short buildup direction', maxScore: 25 },
+        { name: 'IV Analysis', desc: 'Implied volatility skew direction', maxScore: 15 },
+        { name: 'Max Pain', desc: 'Expiry gravitational pull', maxScore: 15 },
+        { name: 'OI Change Flow', desc: 'Where fresh money is going', maxScore: 20 },
+        { name: 'Multi-Strike', desc: 'OTM options pattern', maxScore: 20 },
+      ]
+    };
+  };
+
+  const prediction = generatePrediction(data);
+
   // Chart dimensions
   const chartWidth = 700;
   const chartHeight = 200;
@@ -196,6 +761,280 @@ export default function OIAnalytics() {
               </CardContent>
             </Card>
           </div>
+
+          {/* 🤖 AI PREDICTOR SECTION */}
+          {prediction && (
+            <Card className={`mb-6 border-2 ${
+              prediction.color === 'green' ? 'bg-gradient-to-br from-green-900/40 via-gray-900 to-gray-900 border-green-500/50' :
+              prediction.color === 'red' ? 'bg-gradient-to-br from-red-900/40 via-gray-900 to-gray-900 border-red-500/50' :
+              'bg-gradient-to-br from-yellow-900/40 via-gray-900 to-gray-900 border-yellow-500/50'
+            }`}>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 flex-wrap">
+                  <div className={`p-2 rounded-lg ${
+                    prediction.color === 'green' ? 'bg-green-500/20' :
+                    prediction.color === 'red' ? 'bg-red-500/20' : 'bg-yellow-500/20'
+                  }`}>
+                    <Target className={`h-5 w-5 ${
+                      prediction.color === 'green' ? 'text-green-400' :
+                      prediction.color === 'red' ? 'text-red-400' : 'text-yellow-400'
+                    }`} />
+                  </div>
+                  <span>🤖 AI Market Predictor</span>
+                  <span className="text-xs text-gray-500 font-normal">Deep OI Analysis Engine</span>
+                  <div className="ml-auto flex items-center gap-2">
+                    <Badge className={`${
+                      prediction.confidence === 'Very High' ? 'bg-green-500/30 text-green-300 border border-green-500' :
+                      prediction.confidence === 'High' ? 'bg-purple-500/20 text-purple-400' :
+                      prediction.confidence === 'Medium' ? 'bg-blue-500/20 text-blue-400' :
+                      'bg-gray-500/20 text-gray-400'
+                    }`}>
+                      {prediction.confidence} Confidence ({prediction.confidenceScore}%)
+                    </Badge>
+                  </div>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Main Prediction Row */}
+                <div className="grid lg:grid-cols-4 gap-4">
+                  {/* Direction */}
+                  <div className="text-center p-4 rounded-xl bg-gray-900/70 border border-gray-700">
+                    <div className="text-[10px] text-gray-500 mb-1 uppercase tracking-wider">Predicted Direction</div>
+                    <div className={`text-4xl font-black flex items-center justify-center gap-2 ${
+                      prediction.color === 'green' ? 'text-green-400' :
+                      prediction.color === 'red' ? 'text-red-400' : 'text-yellow-400'
+                    }`}>
+                      {prediction.direction === 'BULLISH' && <TrendingUp className="h-10 w-10" />}
+                      {prediction.direction === 'BEARISH' && <TrendingDown className="h-10 w-10" />}
+                      {prediction.direction === 'SIDEWAYS' && <Minus className="h-10 w-10" />}
+                    </div>
+                    <div className={`text-lg font-bold mt-1 ${
+                      prediction.color === 'green' ? 'text-green-400' :
+                      prediction.color === 'red' ? 'text-red-400' : 'text-yellow-400'
+                    }`}>{prediction.direction}</div>
+                    <div className="text-[10px] text-gray-500 mt-2">
+                      Net Score: <span className={prediction.netScore > 0 ? 'text-green-400' : prediction.netScore < 0 ? 'text-red-400' : 'text-yellow-400'}>{prediction.netScore > 0 ? '+' : ''}{prediction.netScore}</span>
+                    </div>
+                  </div>
+
+                  {/* Sentiment Gauge */}
+                  <div className="p-4 rounded-xl bg-gray-900/70 border border-gray-700">
+                    <div className="text-[10px] text-gray-500 mb-2 uppercase tracking-wider text-center">Bull vs Bear Score</div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-green-400 font-bold">🐂 {prediction.totalBullish} pts</span>
+                      <span className="text-red-400 font-bold">{prediction.totalBearish} pts 🐻</span>
+                    </div>
+                    <div className="h-4 bg-gray-700 rounded-full overflow-hidden flex shadow-inner">
+                      <div 
+                        className="h-full bg-gradient-to-r from-green-600 to-green-400 transition-all flex items-center justify-end pr-1"
+                        style={{ width: `${prediction.bullishPercent}%` }}
+                      >
+                        {prediction.bullishPercent > 20 && <span className="text-[9px] text-white font-bold">{prediction.bullishPercent}%</span>}
+                      </div>
+                      <div 
+                        className="h-full bg-gradient-to-r from-red-400 to-red-600 flex items-center pl-1"
+                        style={{ width: `${prediction.bearishPercent}%` }}
+                      >
+                        {prediction.bearishPercent > 20 && <span className="text-[9px] text-white font-bold">{prediction.bearishPercent}%</span>}
+                      </div>
+                    </div>
+                    
+                    {/* Confidence Meter */}
+                    <div className="mt-3">
+                      <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+                        <span>Confidence Level</span>
+                        <span>{prediction.confidenceScore}%</span>
+                      </div>
+                      <div className="h-2 bg-gray-700 rounded-full overflow-hidden">
+                        <div 
+                          className={`h-full transition-all rounded-full ${
+                            prediction.confidenceScore >= 75 ? 'bg-gradient-to-r from-green-500 to-emerald-400' :
+                            prediction.confidenceScore >= 55 ? 'bg-gradient-to-r from-blue-500 to-cyan-400' :
+                            'bg-gradient-to-r from-yellow-500 to-orange-400'
+                          }`}
+                          style={{ width: `${prediction.confidenceScore}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Expected Move */}
+                  <div className="p-4 rounded-xl bg-gray-900/70 border border-gray-700">
+                    <div className="text-[10px] text-gray-500 mb-2 uppercase tracking-wider text-center flex items-center justify-center gap-1">
+                      <Activity className="h-3 w-3" /> Expected Move (IV Based)
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 mb-2">
+                      <div className="p-2 rounded-lg bg-green-500/10 border border-green-500/20 text-center">
+                        <div className="text-[9px] text-gray-400">Upper</div>
+                        <div className="text-sm font-bold text-green-400">₹{prediction.expectedMove.upperTarget?.toLocaleString()}</div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-center">
+                        <div className="text-[9px] text-gray-400">Lower</div>
+                        <div className="text-sm font-bold text-red-400">₹{prediction.expectedMove.lowerTarget?.toLocaleString()}</div>
+                      </div>
+                    </div>
+                    <div className="text-center p-2 rounded-lg bg-purple-500/10 border border-purple-500/20">
+                      <div className="text-[9px] text-gray-400">Primary Target</div>
+                      <div className="text-lg font-bold text-purple-400">₹{prediction.expectedMove.primaryTarget?.toLocaleString()}</div>
+                    </div>
+                    <div className="text-center mt-2 text-[10px] text-gray-500">
+                      Range: ±{prediction.expectedMove.percent}% ({prediction.expectedMove.points} pts)
+                    </div>
+                  </div>
+
+                  {/* Key Levels */}
+                  <div className="p-4 rounded-xl bg-gray-900/70 border border-gray-700">
+                    <div className="text-[10px] text-gray-500 mb-2 uppercase tracking-wider text-center">Key Levels</div>
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center p-2 rounded bg-green-500/10">
+                        <span className="text-[10px] text-gray-400">Support</span>
+                        <span className="text-sm font-bold text-green-400">{prediction.range.support}</span>
+                      </div>
+                      <div className="flex justify-between items-center p-2 rounded bg-purple-500/10">
+                        <span className="text-[10px] text-gray-400">Max Pain</span>
+                        <span className="text-sm font-bold text-purple-400">{prediction.range.maxPain}</span>
+                      </div>
+                      <div className="flex justify-between items-center p-2 rounded bg-red-500/10">
+                        <span className="text-[10px] text-gray-400">Resistance</span>
+                        <span className="text-sm font-bold text-red-400">{prediction.range.resistance}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category Scores & Signals */}
+                <div className="grid lg:grid-cols-2 gap-4">
+                  {/* Analysis Methodology Scores */}
+                  <div className="p-4 rounded-xl bg-gray-900/70 border border-gray-700">
+                    <div className="text-xs text-gray-400 mb-3 flex items-center gap-2">
+                      <BarChart2 className="h-4 w-4 text-cyan-400" />
+                      <span className="font-medium">Analysis Category Breakdown</span>
+                    </div>
+                    <div className="space-y-2">
+                      {[
+                        { name: 'PCR Analysis', key: 'pcr', icon: '📊', desc: 'Put-Call Ratio sentiment' },
+                        { name: 'OI Concentration', key: 'oiConcentration', icon: '🎯', desc: 'Position vs Support/Resistance' },
+                        { name: 'Buildup Patterns', key: 'buildup', icon: '📈', desc: 'Long/Short buildup signals' },
+                        { name: 'IV Analysis', key: 'ivAnalysis', icon: '⚡', desc: 'Implied Volatility skew' },
+                        { name: 'Max Pain', key: 'maxPain', icon: '🧲', desc: 'Expiry gravitational pull' },
+                        { name: 'OI Change Flow', key: 'oiChange', icon: '💰', desc: 'Fresh money direction' },
+                        { name: 'Multi-Strike', key: 'multiStrike', icon: '🔗', desc: 'OTM options analysis' },
+                      ].map(cat => {
+                        const score = prediction.scores[cat.key];
+                        const bullWidth = (score.bull / score.max) * 100;
+                        const bearWidth = (score.bear / score.max) * 100;
+                        return (
+                          <div key={cat.key} className="group">
+                            <div className="flex items-center justify-between text-[10px] mb-1">
+                              <span className="text-gray-400 flex items-center gap-1">
+                                <span>{cat.icon}</span>
+                                <span>{cat.name}</span>
+                              </span>
+                              <span className="flex gap-2">
+                                <span className="text-green-400">+{score.bull}</span>
+                                <span className="text-gray-600">/</span>
+                                <span className="text-red-400">-{score.bear}</span>
+                                <span className="text-gray-600">({score.max})</span>
+                              </span>
+                            </div>
+                            <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden flex">
+                              <div className="bg-green-500" style={{ width: `${bullWidth}%` }} />
+                              <div className="bg-gray-700 flex-1" />
+                              <div className="bg-red-500" style={{ width: `${bearWidth}%` }} />
+                            </div>
+                            <div className="text-[9px] text-gray-600 mt-0.5 hidden group-hover:block">{cat.desc}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Key Signals */}
+                  <div className="p-4 rounded-xl bg-gray-900/70 border border-gray-700">
+                    <div className="text-xs text-gray-400 mb-3 flex items-center gap-2">
+                      <Zap className="h-4 w-4 text-yellow-400" />
+                      <span className="font-medium">Key Trading Signals</span>
+                      <Badge className="ml-auto text-[9px] bg-gray-700">{prediction.signals.length} signals</Badge>
+                    </div>
+                    <div className="space-y-1.5 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar">
+                      {prediction.signals.map((signal, idx) => (
+                        <div 
+                          key={idx}
+                          className={`p-2 rounded-lg text-[11px] flex items-start gap-2 ${
+                            signal.type === 'bullish' ? 'bg-green-500/10 border-l-2 border-green-500' :
+                            signal.type === 'bearish' ? 'bg-red-500/10 border-l-2 border-red-500' :
+                            'bg-gray-500/10 border-l-2 border-gray-500'
+                          }`}
+                        >
+                          <div className={`mt-0.5 flex-shrink-0 ${
+                            signal.type === 'bullish' ? 'text-green-400' :
+                            signal.type === 'bearish' ? 'text-red-400' : 'text-gray-400'
+                          }`}>
+                            {signal.type === 'bullish' ? <TrendingUp className="h-3 w-3" /> :
+                             signal.type === 'bearish' ? <TrendingDown className="h-3 w-3" /> :
+                             <Minus className="h-3 w-3" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className={
+                              signal.type === 'bullish' ? 'text-green-300' :
+                              signal.type === 'bearish' ? 'text-red-300' : 'text-gray-300'
+                            }>{signal.text}</span>
+                          </div>
+                          <div className="flex-shrink-0 flex items-center gap-1">
+                            {signal.category && (
+                              <span className="text-[8px] text-gray-500 bg-gray-800 px-1 rounded">{signal.category}</span>
+                            )}
+                            {signal.weight === 'critical' && (
+                              <Badge className="text-[8px] px-1 py-0 bg-red-500/30 text-red-300 border border-red-500">🔥 Critical</Badge>
+                            )}
+                            {signal.weight === 'high' && (
+                              <Badge className="text-[8px] px-1 py-0 bg-purple-500/20 text-purple-400">Strong</Badge>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Methodology Info */}
+                <details className="group">
+                  <summary className="cursor-pointer text-[11px] text-gray-500 hover:text-gray-300 flex items-center gap-2">
+                    <Info className="h-3 w-3" />
+                    <span>How does this prediction work? (Click to expand)</span>
+                    <ChevronDown className="h-3 w-3 group-open:rotate-180 transition-transform" />
+                  </summary>
+                  <div className="mt-3 p-3 rounded-lg bg-gray-900/50 text-[10px] text-gray-400 space-y-2">
+                    <p className="font-medium text-gray-300">🤖 AI Prediction Methodology (150 max points):</p>
+                    <div className="grid md:grid-cols-2 gap-2">
+                      <div className="p-2 rounded bg-gray-800/50">
+                        <span className="text-cyan-400">1️⃣ PCR Analysis (30pts):</span> High PCR ({'>'}1.2) = Bullish (put writers confident), Low PCR ({'<'}0.8) = Bearish (call writers dominant)
+                      </div>
+                      <div className="p-2 rounded bg-gray-800/50">
+                        <span className="text-cyan-400">2️⃣ OI Concentration (25pts):</span> Position relative to max OI strikes. Near support = bullish bounce likely, Near resistance = selling pressure
+                      </div>
+                      <div className="p-2 rounded bg-gray-800/50">
+                        <span className="text-cyan-400">3️⃣ Buildup Patterns (25pts):</span> ATM Call Short Buildup = resistance forming (bearish), ATM Put Short Buildup = support forming (bullish)
+                      </div>
+                      <div className="p-2 rounded bg-gray-800/50">
+                        <span className="text-cyan-400">4️⃣ IV Analysis (15pts):</span> Put Skew = fear/hedging (bearish), Call Skew = greed/FOMO (bullish)
+                      </div>
+                      <div className="p-2 rounded bg-gray-800/50">
+                        <span className="text-cyan-400">5️⃣ Max Pain (15pts):</span> Price gravitates toward Max Pain by expiry. Above spot = bullish drift, Below = bearish drift
+                      </div>
+                      <div className="p-2 rounded bg-gray-800/50">
+                        <span className="text-cyan-400">6️⃣ OI Change (20pts):</span> Where fresh OI is being added. Put OI spurts below spot = support building
+                      </div>
+                      <div className="p-2 rounded bg-gray-800/50 md:col-span-2">
+                        <span className="text-cyan-400">7️⃣ Multi-Strike (20pts):</span> OTM Put OI {'>'} OTM Call OI = strong downside protection (bullish). Opposite = upside capped
+                      </div>
+                    </div>
+                    <p className="text-yellow-400/70 mt-2">⚠️ Disclaimer: This is algorithmic analysis, not financial advice. Markets can be unpredictable. Use alongside other analysis methods.</p>
+                  </div>
+                </details>
+              </CardContent>
+            </Card>
+          )}
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
             <TabsList className="bg-gray-800">
@@ -404,25 +1243,20 @@ export default function OIAnalytics() {
                 </CardHeader>
                 <CardContent>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full text-xs border-collapse" style={{ tableLayout: 'fixed', minWidth: '1000px' }}>
                       <thead>
-                        <tr className="border-b border-gray-700">
-                          <th className="py-2 px-3 text-left text-gray-400">Strike</th>
-                          <th className="py-2 px-3 text-center text-green-400" colSpan={4}>CALLS</th>
-                          <th className="py-2 px-3 text-center text-red-400" colSpan={4}>PUTS</th>
-                          <th className="py-2 px-3 text-right text-gray-400">PCR</th>
-                        </tr>
-                        <tr className="border-b border-gray-700 text-xs">
-                          <th className="py-2 px-3"></th>
-                          <th className="py-2 px-3 text-right">OI</th>
-                          <th className="py-2 px-3 text-right">Change</th>
-                          <th className="py-2 px-3 text-right">LTP</th>
-                          <th className="py-2 px-3 text-center">Buildup</th>
-                          <th className="py-2 px-3 text-center">Buildup</th>
-                          <th className="py-2 px-3 text-left">LTP</th>
-                          <th className="py-2 px-3 text-left">Change</th>
-                          <th className="py-2 px-3 text-left">OI</th>
-                          <th className="py-2 px-3"></th>
+                        {/* Header Row 1 - Section Headers */}
+                        <tr className="border-b-2 border-gray-600">
+                          <th className="py-2 px-2 text-center text-yellow-400 bg-yellow-500/10 w-[80px] border-r-2 border-gray-600">STRIKE</th>
+                          <th className="py-2 px-2 text-center text-green-400 bg-green-900/20 w-[80px]">OI</th>
+                          <th className="py-2 px-2 text-center text-green-400 bg-green-900/20 w-[70px]">Change</th>
+                          <th className="py-2 px-2 text-center text-green-400 bg-green-900/20 w-[65px]">LTP</th>
+                          <th className="py-2 px-2 text-center text-green-400 bg-green-900/20 w-[100px] border-r-2 border-gray-600">📈 Buildup</th>
+                          <th className="py-2 px-2 text-center text-red-400 bg-red-900/20 w-[100px]">📉 Buildup</th>
+                          <th className="py-2 px-2 text-center text-red-400 bg-red-900/20 w-[65px]">LTP</th>
+                          <th className="py-2 px-2 text-center text-red-400 bg-red-900/20 w-[70px]">Change</th>
+                          <th className="py-2 px-2 text-center text-red-400 bg-red-900/20 w-[80px] border-r-2 border-gray-600">OI</th>
+                          <th className="py-2 px-2 text-center text-purple-400 bg-purple-900/20 w-[60px]">PCR</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -432,35 +1266,45 @@ export default function OIAnalytics() {
                         ).map((row, idx) => (
                           <tr 
                             key={row.strike}
-                            className={`border-b border-gray-800 ${row.isATM ? 'bg-yellow-500/10' : ''}`}
+                            className={`border-b border-gray-800 hover:bg-gray-700/30 ${row.isATM ? 'bg-yellow-500/20 border-yellow-500/50' : ''}`}
                           >
-                            <td className={`py-2 px-3 font-bold ${row.isATM ? 'text-yellow-400' : 'text-white'}`}>
+                            {/* Strike */}
+                            <td className={`py-2 px-2 text-center font-bold border-r-2 border-gray-600 ${row.isATM ? 'text-yellow-400 bg-yellow-500/10' : 'text-white'}`}>
                               {row.strike}
-                              {row.isATM && <Badge className="ml-2 text-[10px]">ATM</Badge>}
+                              {row.isATM && <span className="ml-1 text-[8px] bg-yellow-500 text-black px-1 rounded">ATM</span>}
                             </td>
-                            <td className="py-2 px-3 text-right text-gray-300">{formatNumber(row.call.oi)}</td>
-                            <td className={`py-2 px-3 text-right ${row.call.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                            {/* Call OI */}
+                            <td className="py-2 px-2 text-center text-gray-300 bg-green-900/5">{formatNumber(row.call.oi)}</td>
+                            {/* Call Change */}
+                            <td className={`py-2 px-2 text-center bg-green-900/5 ${row.call.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
                               {row.call.oiChange > 0 ? '+' : ''}{formatNumber(row.call.oiChange)}
                             </td>
-                            <td className="py-2 px-3 text-right text-gray-300">₹{row.call.ltp}</td>
-                            <td className="py-2 px-3 text-center">
-                              <Badge className={`text-[10px] ${getBuildupColor(row.call.buildup)}`}>
+                            {/* Call LTP */}
+                            <td className="py-2 px-2 text-center text-gray-300 bg-green-900/5">₹{row.call.ltp}</td>
+                            {/* Call Buildup */}
+                            <td className="py-2 px-2 text-center border-r-2 border-gray-600 bg-green-900/5">
+                              <Badge className={`text-[9px] px-1 py-0 ${getBuildupColor(row.call.buildup)}`}>
                                 {getBuildupIcon(row.call.buildup)}
                                 <span className="ml-1">{row.call.buildup}</span>
                               </Badge>
                             </td>
-                            <td className="py-2 px-3 text-center">
-                              <Badge className={`text-[10px] ${getBuildupColor(row.put.buildup)}`}>
+                            {/* Put Buildup */}
+                            <td className="py-2 px-2 text-center bg-red-900/5">
+                              <Badge className={`text-[9px] px-1 py-0 ${getBuildupColor(row.put.buildup)}`}>
                                 {getBuildupIcon(row.put.buildup)}
                                 <span className="ml-1">{row.put.buildup}</span>
                               </Badge>
                             </td>
-                            <td className="py-2 px-3 text-left text-gray-300">₹{row.put.ltp}</td>
-                            <td className={`py-2 px-3 text-left ${row.put.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                            {/* Put LTP */}
+                            <td className="py-2 px-2 text-center text-gray-300 bg-red-900/5">₹{row.put.ltp}</td>
+                            {/* Put Change */}
+                            <td className={`py-2 px-2 text-center bg-red-900/5 ${row.put.oiChange > 0 ? 'text-green-400' : 'text-red-400'}`}>
                               {row.put.oiChange > 0 ? '+' : ''}{formatNumber(row.put.oiChange)}
                             </td>
-                            <td className="py-2 px-3 text-left text-gray-300">{formatNumber(row.put.oi)}</td>
-                            <td className={`py-2 px-3 text-right font-medium ${row.strikePCR > 1 ? 'text-green-400' : 'text-red-400'}`}>
+                            {/* Put OI */}
+                            <td className="py-2 px-2 text-center text-gray-300 border-r-2 border-gray-600 bg-red-900/5">{formatNumber(row.put.oi)}</td>
+                            {/* PCR */}
+                            <td className={`py-2 px-2 text-center font-bold ${row.strikePCR > 1 ? 'text-green-400' : 'text-red-400'}`}>
                               {row.strikePCR}
                             </td>
                           </tr>
@@ -782,34 +1626,36 @@ export default function OIAnalytics() {
                   <CardTitle>Hourly PCR Data</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-gray-700">
-                        <th className="py-2 px-3 text-left text-gray-400">Time</th>
-                        <th className="py-2 px-3 text-right text-gray-400">PCR</th>
-                        <th className="py-2 px-3 text-right text-gray-400">Call OI</th>
-                        <th className="py-2 px-3 text-right text-gray-400">Put OI</th>
-                        <th className="py-2 px-3 text-center text-gray-400">Sentiment</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.pcrTrend?.map((row, idx) => (
-                        <tr key={idx} className="border-b border-gray-800">
-                          <td className="py-2 px-3 text-white">{row.time}</td>
-                          <td className={`py-2 px-3 text-right font-bold ${row.pcr > 1 ? 'text-green-400' : 'text-red-400'}`}>
-                            {row.pcr}
-                          </td>
-                          <td className="py-2 px-3 text-right text-gray-300">{formatNumber(row.callOI)}</td>
-                          <td className="py-2 px-3 text-right text-gray-300">{formatNumber(row.putOI)}</td>
-                          <td className="py-2 px-3 text-center">
-                            <Badge className={row.pcr > 1 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}>
-                              {row.pcr > 1 ? 'Bullish' : 'Bearish'}
-                            </Badge>
-                          </td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs border-collapse" style={{ tableLayout: 'fixed', minWidth: '500px' }}>
+                      <thead>
+                        <tr className="border-b-2 border-gray-600">
+                          <th className="py-2 px-3 text-center text-gray-400 w-[100px]">Time</th>
+                          <th className="py-2 px-3 text-center text-purple-400 w-[80px]">PCR</th>
+                          <th className="py-2 px-3 text-center text-green-400 w-[100px]">Call OI</th>
+                          <th className="py-2 px-3 text-center text-red-400 w-[100px]">Put OI</th>
+                          <th className="py-2 px-3 text-center text-gray-400 w-[100px]">Sentiment</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {data.pcrTrend?.map((row, idx) => (
+                          <tr key={idx} className="border-b border-gray-800 hover:bg-gray-700/30">
+                            <td className="py-2 px-3 text-center text-white">{row.time}</td>
+                            <td className={`py-2 px-3 text-center font-bold ${row.pcr > 1 ? 'text-green-400' : 'text-red-400'}`}>
+                              {row.pcr}
+                            </td>
+                            <td className="py-2 px-3 text-center text-gray-300">{formatNumber(row.callOI)}</td>
+                            <td className="py-2 px-3 text-center text-gray-300">{formatNumber(row.putOI)}</td>
+                            <td className="py-2 px-3 text-center">
+                              <Badge className={row.pcr > 1 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}>
+                                {row.pcr > 1 ? 'Bullish' : 'Bearish'}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>

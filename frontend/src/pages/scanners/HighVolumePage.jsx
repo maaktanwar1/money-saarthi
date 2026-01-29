@@ -101,7 +101,7 @@ const HighVolumePage = () => {
         {/* Volume Patterns Legend */}
         <div className="mb-6 p-4 rounded-xl bg-slate-800/50 border border-white/10">
           <h3 className="font-semibold text-white mb-3">Volume Patterns</h3>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-sm">
+          <div className="grid grid-cols-5 gap-3 text-sm">
             <div className="p-3 rounded-lg bg-green-500/10 border-l-4 border-green-500">
               <span className="font-medium text-green-400">ACCUMULATION</span>
               <p className="text-green-400/70 text-xs mt-1">Vol 2x, price +0.5-2%</p>

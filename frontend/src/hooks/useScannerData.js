@@ -37,11 +37,11 @@ export const useDayGainersScanner = (filters = {}) => {
   return useQuery({
     queryKey: ['scanners', 'day-gainers', filters],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/day-gainers', {
+      const response = await fetchWithError('/api/v2/scanners/day-gainers', {
         method: 'POST',
         body: JSON.stringify({
           filters: {
-            min_score: filters.minScore || 75,
+            min_score: filters.minScore || 35,
             limit: filters.limit || 50,
             sectors: filters.sectors || null,
             min_price: filters.minPrice || null,
@@ -51,6 +51,8 @@ export const useDayGainersScanner = (filters = {}) => {
           nifty_change: filters.niftyChange || 0,
         }),
       });
+      // v2 endpoint returns {status, scanner, count, timestamp, data, cached}
+      return response?.data || response;
     },
     staleTime: 30000, // 30 seconds
     cacheTime: 5 * 60 * 1000, // 5 minutes
@@ -68,11 +70,11 @@ export const useDayLosersScanner = (filters = {}) => {
   return useQuery({
     queryKey: ['scanners', 'day-losers', filters],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/day-losers', {
+      const response = await fetchWithError('/api/v2/scanners/day-losers', {
         method: 'POST',
         body: JSON.stringify({
           filters: {
-            min_score: filters.minScore || 65,
+            min_score: filters.minScore || 35,
             limit: filters.limit || 50,
             sectors: filters.sectors || null,
             fno_only: filters.fnoOnly || false,
@@ -81,6 +83,8 @@ export const useDayLosersScanner = (filters = {}) => {
           nifty_change: filters.niftyChange || 0,
         }),
       });
+      // v2 endpoint returns {status, scanner, count, timestamp, data, cached}
+      return response?.data || response;
     },
     staleTime: 30000,
     cacheTime: 5 * 60 * 1000,
@@ -98,18 +102,20 @@ export const useSwingScanner = (filters = {}) => {
   return useQuery({
     queryKey: ['scanners', 'swing', filters],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/swing', {
+      const response = await fetchWithError('/api/v2/scanners/swing', {
         method: 'POST',
         body: JSON.stringify({
           filters: {
-            min_score: filters.minScore || 65,
+            min_score: filters.minScore || 35,
             limit: filters.limit || 50,
             sectors: filters.sectors || null,
             fno_only: filters.fnoOnly || false,
           },
-          direction: filters.direction || 'bullish', // 'bullish', 'bearish', 'both'
+          direction: filters.direction || 'bullish',
         }),
       });
+      // v2 endpoint returns {status, scanner, count, timestamp, data, cached}
+      return response?.data || response;
     },
     staleTime: 60000, // 1 minute for swing trades
     cacheTime: 10 * 60 * 1000,
@@ -127,18 +133,20 @@ export const useMoneyFlowScanner = (filters = {}) => {
   return useQuery({
     queryKey: ['scanners', 'money-flow', filters],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/money-flow', {
+      const response = await fetchWithError('/api/v2/scanners/money-flow', {
         method: 'POST',
         body: JSON.stringify({
           filters: {
-            min_score: filters.minScore || 60,
+            min_score: filters.minScore || 35,
             limit: filters.limit || 50,
             sectors: filters.sectors || null,
             fno_only: filters.fnoOnly || false,
           },
-          min_confidence: filters.minConfidence || 60,
+          min_confidence: filters.minConfidence || 40,
         }),
       });
+      // v2 endpoint returns {status, scanner, count, timestamp, data, cached}
+      return response?.data || response;
     },
     staleTime: 30000,
     cacheTime: 5 * 60 * 1000,
@@ -156,18 +164,20 @@ export const useHighVolumeScanner = (filters = {}) => {
   return useQuery({
     queryKey: ['scanners', 'high-volume', filters],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/high-volume', {
+      const response = await fetchWithError('/api/v2/scanners/high-volume', {
         method: 'POST',
         body: JSON.stringify({
           filters: {
-            min_score: filters.minScore || 60,
+            min_score: filters.minScore || 35,
             limit: filters.limit || 50,
             sectors: filters.sectors || null,
             fno_only: filters.fnoOnly || false,
           },
-          min_volume_ratio: filters.minVolumeRatio || 1.5,
+          min_volume_ratio: filters.minVolumeRatio || 1.2,
         }),
       });
+      // v2 endpoint returns {status, scanner, count, timestamp, data, cached}
+      return response?.data || response;
     },
     staleTime: 30000,
     cacheTime: 5 * 60 * 1000,
@@ -185,13 +195,15 @@ export const useOICompass = (options = {}) => {
   return useQuery({
     queryKey: ['scanners', 'oi-compass', options.symbol, options.expiry],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/oi-compass', {
+      const response = await fetchWithError('/api/v2/scanners/oi-compass', {
         method: 'POST',
         body: JSON.stringify({
           symbol: options.symbol || 'NIFTY',
           expiry: options.expiry || null,
         }),
       });
+      // v2 endpoint returns {status, scanner, timestamp, data, cached}
+      return response?.data || response;
     },
     staleTime: 10000, // 10 seconds for options data
     cacheTime: 60000,

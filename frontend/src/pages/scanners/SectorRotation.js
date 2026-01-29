@@ -71,7 +71,7 @@ export default function SectorRotation() {
             <RefreshCw className="w-8 h-8 animate-spin" style={{ color: 'var(--theme-primary, #8b5cf6)' }} />
           </div>
         ) : data.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             {data.map((sector, idx) => {
               // Handle both string and number formats for change
               const changeVal = typeof sector.change === 'number' ? sector.change : parseFloat(String(sector.change).replace('%', '').replace('+', '')) || 0;

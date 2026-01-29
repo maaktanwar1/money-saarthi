@@ -40,14 +40,14 @@ const ScoreBreakdown = memo(({ scoreDetails, maxScores = {} }) => {
       {/* Total Score */}
       <div className="mb-4">
         <div className="flex justify-between items-center mb-1">
-          <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+          <span className="text-sm font-semibold text-gray-300">
             Total Score
           </span>
-          <span className="text-lg font-bold text-gray-900 dark:text-white">
+          <span className="text-lg font-bold text-white">
             {totalScore}/{totalMax}
           </span>
         </div>
-        <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+        <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
               totalScore >= totalMax * 0.75 ? 'bg-green-500' :
@@ -68,14 +68,14 @@ const ScoreBreakdown = memo(({ scoreDetails, maxScores = {} }) => {
         return (
           <div key={key}>
             <div className="flex justify-between items-center mb-1">
-              <span className="text-xs text-gray-600 dark:text-gray-400">
+              <span className="text-xs text-gray-400">
                 {label}
               </span>
-              <span className="text-xs font-medium text-gray-900 dark:text-white">
+              <span className="text-xs font-medium text-white">
                 {value}/{max}
               </span>
             </div>
-            <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${color}`}
                 style={{ width: `${percentage}%` }}
@@ -86,43 +86,43 @@ const ScoreBreakdown = memo(({ scoreDetails, maxScores = {} }) => {
       })}
 
       {/* Additional Details */}
-      <div className="pt-3 mt-3 border-t border-gray-200 dark:border-gray-700 text-xs">
+      <div className="pt-3 mt-3 border-t border-white/10 text-xs">
         {scoreDetails.ema_aligned !== undefined && (
           <div className="flex justify-between">
-            <span className="text-gray-600 dark:text-gray-400">EMA Aligned</span>
-            <span className={scoreDetails.ema_aligned ? 'text-green-600' : 'text-red-600'}>
+            <span className="text-gray-400">EMA Aligned</span>
+            <span className={scoreDetails.ema_aligned ? 'text-green-400' : 'text-red-400'}>
               {scoreDetails.ema_aligned ? '✓ Yes' : '✗ No'}
             </span>
           </div>
         )}
         {scoreDetails.above_vwap !== undefined && (
           <div className="flex justify-between">
-            <span className="text-gray-600 dark:text-gray-400">Above VWAP</span>
-            <span className={scoreDetails.above_vwap ? 'text-green-600' : 'text-red-600'}>
+            <span className="text-gray-400">Above VWAP</span>
+            <span className={scoreDetails.above_vwap ? 'text-green-400' : 'text-red-400'}>
               {scoreDetails.above_vwap ? '✓ Yes' : '✗ No'}
             </span>
           </div>
         )}
         {scoreDetails.rsi_valid !== undefined && (
           <div className="flex justify-between">
-            <span className="text-gray-600 dark:text-gray-400">RSI Valid</span>
-            <span className={scoreDetails.rsi_valid ? 'text-green-600' : 'text-red-600'}>
+            <span className="text-gray-400">RSI Valid</span>
+            <span className={scoreDetails.rsi_valid ? 'text-green-400' : 'text-red-400'}>
               {scoreDetails.rsi_valid ? '✓ Yes' : '✗ No'}
             </span>
           </div>
         )}
         {scoreDetails.volume_ratio !== undefined && (
           <div className="flex justify-between">
-            <span className="text-gray-600 dark:text-gray-400">Volume Ratio</span>
-            <span className="text-gray-900 dark:text-white font-medium">
+            <span className="text-gray-400">Volume Ratio</span>
+            <span className="text-white font-medium">
               {scoreDetails.volume_ratio}x
             </span>
           </div>
         )}
         {scoreDetails.relative_strength !== undefined && (
           <div className="flex justify-between">
-            <span className="text-gray-600 dark:text-gray-400">Rel. Strength</span>
-            <span className={`font-medium ${scoreDetails.relative_strength >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            <span className="text-gray-400">Rel. Strength</span>
+            <span className={`font-medium ${scoreDetails.relative_strength >= 0 ? 'text-green-400' : 'text-red-400'}`}>
               {scoreDetails.relative_strength >= 0 ? '+' : ''}{scoreDetails.relative_strength}%
             </span>
           </div>

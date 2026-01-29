@@ -76,6 +76,54 @@ const features = [
     color: 'rose',
     premium: true 
   },
+  { 
+    title: 'Payoff Analyzer', 
+    desc: 'Options strategy builder',
+    icon: Calculator, 
+    path: '/payoff', 
+    color: 'blue',
+    premium: true 
+  },
+  { 
+    title: 'Market Calendar', 
+    desc: 'Events & holidays',
+    icon: Target, 
+    path: '/calendar', 
+    color: 'emerald',
+    premium: false 
+  },
+  { 
+    title: 'Price Alerts', 
+    desc: 'Get notified on price',
+    icon: Bell, 
+    path: '/alerts', 
+    color: 'amber',
+    premium: true 
+  },
+  { 
+    title: 'Watchlist', 
+    desc: 'Track your stocks',
+    icon: Star, 
+    path: '/watchlist', 
+    color: 'violet',
+    premium: false 
+  },
+  { 
+    title: 'Market News', 
+    desc: 'Latest financial news',
+    icon: Newspaper, 
+    path: '/news', 
+    color: 'cyan',
+    premium: false 
+  },
+  { 
+    title: 'All Tools', 
+    desc: 'Explore all features',
+    icon: Rocket, 
+    path: '/tools', 
+    color: 'fuchsia',
+    premium: false 
+  },
 ];
 
 // Color mappings
@@ -407,104 +455,161 @@ export default function HomePage() {
 
   return (
     <PageLayout>
-      {/* MOBILE VERSION - Completely different layout */}
+      {/* MOBILE VERSION - Clean layout */}
       <div className="sm:hidden">
-        <div className="px-2 py-2">
-          {/* Mobile Header - Welcome + Market Stats */}
-          <div className="mb-3">
+        <div className="px-4 py-3">
+          {/* Welcome Header */}
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <p className="text-xs text-gray-500">Welcome back</p>
+              <p className="text-lg font-bold text-white">{user?.name?.split(' ')[0] || 'Trader'}</p>
+            </div>
+            {!isPremium && (
+              <Link to="/pricing" className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-semibold">
+                <Crown className="w-4 h-4" />
+                PRO
+              </Link>
+            )}
+          </div>
+
+          {/* Index Cards - 2 per row */}
+          <div className="grid grid-cols-2 gap-2 mb-4">
+            {/* NIFTY */}
+            <div 
+              onClick={() => openChart('NIFTY')}
+              className="p-3 rounded-xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 border border-emerald-500/30 active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <p className="text-[10px] text-gray-400 mb-0.5">NIFTY 50</p>
+              <p className="text-lg font-bold text-white">{marketData.nifty.value}</p>
+              <p className={`text-sm font-bold ${marketData.nifty.positive ? 'text-emerald-400' : 'text-red-400'}`}>
+                {marketData.nifty.positive ? '+' : ''}{marketData.nifty.change} ({marketData.nifty.percent})
+              </p>
+            </div>
+
+            {/* BANKNIFTY */}
+            <div 
+              onClick={() => openChart('BANKNIFTY')}
+              className="p-3 rounded-xl bg-gradient-to-br from-violet-500/15 to-violet-500/5 border border-violet-500/30 active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <p className="text-[10px] text-gray-400 mb-0.5">BANK NIFTY</p>
+              <p className="text-lg font-bold text-white">{marketData.bankNifty.value}</p>
+              <p className={`text-sm font-bold ${marketData.bankNifty.positive ? 'text-emerald-400' : 'text-red-400'}`}>
+                {marketData.bankNifty.positive ? '+' : ''}{marketData.bankNifty.change} ({marketData.bankNifty.percent})
+              </p>
+            </div>
+
+            {/* SENSEX */}
+            <div 
+              onClick={() => openChart('SENSEX')}
+              className="p-3 rounded-xl bg-gradient-to-br from-cyan-500/15 to-cyan-500/5 border border-cyan-500/30 active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <p className="text-[10px] text-gray-400 mb-0.5">SENSEX</p>
+              <p className="text-lg font-bold text-white">{marketData.sensex.value}</p>
+              <p className={`text-sm font-bold ${marketData.sensex.positive ? 'text-emerald-400' : 'text-red-400'}`}>
+                {marketData.sensex.positive ? '+' : ''}{marketData.sensex.change} ({marketData.sensex.percent})
+              </p>
+            </div>
+
+            {/* FINNIFTY */}
+            <div 
+              onClick={() => openChart('FINNIFTY')}
+              className="p-3 rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 border border-amber-500/30 active:scale-[0.98] transition-transform cursor-pointer"
+            >
+              <p className="text-[10px] text-gray-400 mb-0.5">FIN NIFTY</p>
+              <p className="text-lg font-bold text-white">{marketData.finNifty.value}</p>
+              <p className={`text-sm font-bold ${marketData.finNifty.positive ? 'text-emerald-400' : 'text-red-400'}`}>
+                {marketData.finNifty.positive ? '+' : ''}{marketData.finNifty.change} ({marketData.finNifty.percent})
+              </p>
+            </div>
+          </div>
+
+          {/* FNO Movers - Gainers & Losers Side by Side */}
+          <div className="mb-4">
             <div className="flex items-center justify-between mb-2">
-              <div>
-                <p className="text-[10px] text-gray-500">Welcome back</p>
-                <p className="text-sm font-bold text-white">{user?.name?.split(' ')[0] || 'Trader'}</p>
+              <p className="text-sm font-bold text-white">🔥 FNO Movers</p>
+              <Link to="/fno-stocks" className="text-xs text-violet-400 font-medium">View All →</Link>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-2">
+              {/* LEFT - Gainers */}
+              <div className="space-y-1.5">
+                <p className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
+                  <TrendingUp className="w-3 h-3" /> Gainers
+                </p>
+                {fnoGainers.slice(0, 4).map(stock => (
+                  <div 
+                    key={stock.symbol}
+                    onClick={() => openChart(stock.symbol)}
+                    className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-white truncate">{stock.symbol}</p>
+                      <p className="text-xs font-bold text-emerald-400">{stock.change}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
-              {!isPremium && (
-                <Link to="/pricing" className="flex items-center gap-1 px-2 py-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-[9px] font-semibold">
-                  <Crown className="w-3 h-3" />
-                  PRO
-                </Link>
-              )}
-            </div>
-            <MobileMarketBar marketData={marketData} />
-          </div>
 
-          {/* Quick Actions - 4 buttons */}
-          <div className="grid grid-cols-4 gap-2 mb-3">
-            {quickActions.map(action => (
-              <button 
-                key={action.label}
-                onClick={() => goTo(action.path)}
-                className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white/5 border border-white/10 active:scale-95 transition-transform"
-              >
-                <action.icon className={`w-5 h-5 text-${action.color}-400`} />
-                <span className="text-[8px] text-gray-400 font-medium">{action.label}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* FNO Movers - Horizontal scroll */}
-          <div className="mb-3">
-            <div className="flex items-center justify-between mb-1.5">
-              <p className="text-xs font-semibold text-white">🔥 FNO Movers</p>
-              <Link to="/fno-stocks" className="text-[9px] text-violet-400">View All →</Link>
-            </div>
-            
-            {/* Gainers Row */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1.5 scrollbar-hide -mx-2 px-2">
-              {fnoGainers.slice(0, 6).map(stock => (
-                <div 
-                  key={stock.symbol}
-                  onClick={() => openChart(stock.symbol)}
-                  className="flex-shrink-0 w-20 p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30"
-                >
-                  <p className="text-[9px] text-white font-semibold truncate">{stock.symbol}</p>
-                  <p className="text-[10px] text-emerald-400 font-bold">{stock.change}</p>
-                </div>
-              ))}
-            </div>
-            
-            {/* Losers Row */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide -mx-2 px-2 mt-1.5">
-              {fnoLosers.slice(0, 6).map(stock => (
-                <div 
-                  key={stock.symbol}
-                  onClick={() => openChart(stock.symbol)}
-                  className="flex-shrink-0 w-20 p-1.5 rounded-lg bg-red-500/10 border border-red-500/30"
-                >
-                  <p className="text-[9px] text-white font-semibold truncate">{stock.symbol}</p>
-                  <p className="text-[10px] text-red-400 font-bold">{stock.change}</p>
-                </div>
-              ))}
+              {/* RIGHT - Losers */}
+              <div className="space-y-1.5">
+                <p className="text-xs text-red-400 font-semibold flex items-center gap-1">
+                  <TrendingDown className="w-3 h-3" /> Losers
+                </p>
+                {fnoLosers.slice(0, 4).map(stock => (
+                  <div 
+                    key={stock.symbol}
+                    onClick={() => openChart(stock.symbol)}
+                    className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 active:scale-[0.98] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-white truncate">{stock.symbol}</p>
+                      <p className="text-xs font-bold text-red-400">{stock.change}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Tools Grid - 3x2 */}
-          <div className="mb-3">
-            <p className="text-xs font-semibold text-white mb-1.5">Quick Tools</p>
-            <div className="grid grid-cols-3 gap-1.5">
-              {features.map(feature => (
-                <FeatureCard key={feature.title} feature={feature} isPremium={isPremium} onClick={goTo} />
-              ))}
+          {/* Quick Tools - 2 per row with 3D icons */}
+          <div className="mb-4">
+            <p className="text-base font-bold text-white mb-3">Quick Tools</p>
+            <div className="grid grid-cols-2 gap-3">
+              {features.map(feature => {
+                const c = colors[feature.color];
+                const Icon = feature.icon;
+                const locked = feature.premium && !isPremium;
+                return (
+                  <div 
+                    key={feature.title}
+                    onClick={() => goTo(locked ? '/pricing' : feature.path)}
+                    className={`p-4 rounded-2xl bg-gradient-to-br from-white/10 to-white/5 border border-white/10 cursor-pointer active:scale-[0.97] transition-all relative backdrop-blur-sm`}
+                    style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1)' }}
+                  >
+                    {locked && (
+                      <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-amber-500/30 border border-amber-500/50">
+                        <Lock className="w-3 h-3 text-amber-400" />
+                      </div>
+                    )}
+                    {/* 3D Icon Container */}
+                    <div 
+                      className={`w-12 h-12 rounded-xl flex items-center justify-center mb-3 relative`}
+                      style={{ 
+                        background: `linear-gradient(145deg, var(--tw-gradient-from) 0%, var(--tw-gradient-to) 100%)`,
+                        boxShadow: `0 6px 20px ${c.text.replace('text-', 'rgb(').replace('-400', ', 0.4)')}, inset 0 2px 4px rgba(255,255,255,0.2), inset 0 -2px 4px rgba(0,0,0,0.2)`,
+                        transform: 'perspective(100px) rotateX(5deg)'
+                      }}
+                    >
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${c.gradient} flex items-center justify-center`}>
+                        <Icon className="w-6 h-6 text-white drop-shadow-lg" />
+                      </div>
+                    </div>
+                    <p className="text-sm font-bold text-white">{feature.title}</p>
+                    <p className="text-[11px] text-gray-400 line-clamp-1">{feature.desc}</p>
+                  </div>
+                );
+              })}
             </div>
-          </div>
-
-          {/* Bottom Quick Links */}
-          <div className="grid grid-cols-4 gap-1.5 pb-4">
-            <Link to="/watchlist" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
-              <Star className="w-4 h-4 text-amber-400" />
-              <span className="text-[8px] text-gray-400">Watchlist</span>
-            </Link>
-            <Link to="/alerts" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
-              <Bell className="w-4 h-4 text-violet-400" />
-              <span className="text-[8px] text-gray-400">Alerts</span>
-            </Link>
-            <Link to="/news" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
-              <Newspaper className="w-4 h-4 text-cyan-400" />
-              <span className="text-[8px] text-gray-400">News</span>
-            </Link>
-            <Link to="/tools" className="flex flex-col items-center gap-1 p-2 rounded-lg bg-white/5 border border-white/10">
-              <Zap className="w-4 h-4 text-emerald-400" />
-              <span className="text-[8px] text-gray-400">All Tools</span>
-            </Link>
           </div>
         </div>
       </div>

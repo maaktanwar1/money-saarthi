@@ -92,13 +92,13 @@ export default function SwingSpectrum() {
       description="Find high-probability swing trading opportunities with technical patterns"
     >
       {/* Info Card */}
-      <Card className="border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/50 mb-6">
+      <Card className="border-blue-500/30 bg-blue-500/10 mb-6">
         <CardContent className="pt-6">
           <div className="flex gap-3">
-            <Info className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+            <Info className="h-5 w-5 text-blue-400 flex-shrink-0 mt-0.5" />
             <div className="space-y-2">
-              <h3 className="font-semibold text-blue-900 dark:text-blue-100">What is Swing Trading?</h3>
-              <div className="text-sm text-blue-800 dark:text-blue-200 space-y-2">
+              <h3 className="font-semibold text-blue-300">What is Swing Trading?</h3>
+              <div className="text-sm text-blue-300/80 space-y-2">
                 <p>
                   Swing trading captures "swings" in price over days to weeks. Unlike day trading, you hold positions overnight
                   to capture larger moves. This scanner identifies stocks showing strong technical patterns for swing trades.
@@ -152,8 +152,8 @@ export default function SwingSpectrum() {
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                <TrendingUp className="h-4 w-4 text-green-600" />
+              <div className="p-2 bg-green-500/20 rounded-lg">
+                <TrendingUp className="h-4 w-4 text-green-400" />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Strong Buy</p>
@@ -165,7 +165,7 @@ export default function SwingSpectrum() {
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+              <div className="p-2 bg-green-500/10 rounded-lg">
                 <TrendingUp className="h-4 w-4 text-green-500" />
               </div>
               <div>
@@ -178,8 +178,8 @@ export default function SwingSpectrum() {
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
-                <Activity className="h-4 w-4 text-yellow-600" />
+              <div className="p-2 bg-yellow-500/20 rounded-lg">
+                <Activity className="h-4 w-4 text-yellow-500" />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Hold</p>
@@ -191,7 +191,7 @@ export default function SwingSpectrum() {
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-red-50 dark:bg-red-900/20 rounded-lg">
+              <div className="p-2 bg-red-500/10 rounded-lg">
                 <TrendingDown className="h-4 w-4 text-red-500" />
               </div>
               <div>
@@ -204,8 +204,8 @@ export default function SwingSpectrum() {
         <Card>
           <CardContent className="pt-4">
             <div className="flex items-center gap-2">
-              <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                <TrendingDown className="h-4 w-4 text-red-600" />
+              <div className="p-2 bg-red-500/20 rounded-lg">
+                <TrendingDown className="h-4 w-4 text-red-400" />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Strong Sell</p>
@@ -275,7 +275,7 @@ export default function SwingSpectrum() {
                       </td>
                       <td className="text-center py-3 px-2">
                         <div className="flex items-center justify-center gap-2">
-                          <div className="w-16 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                          <div className="w-16 bg-white/10 rounded-full h-2">
                             <div 
                               className={`h-2 rounded-full ${
                                 stock.strength >= 70 ? 'bg-green-500' : 
@@ -310,7 +310,7 @@ export default function SwingSpectrum() {
           <CardDescription>Understanding common swing trading patterns</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div className="p-4 border rounded-lg">
               <div className="flex items-center gap-2 mb-2">
                 <Zap className="h-4 w-4 text-green-500" />
@@ -367,9 +367,9 @@ export default function SwingSpectrum() {
             </div>
           </div>
           
-          <div className="mt-6 p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
-            <h4 className="font-semibold text-amber-800 dark:text-amber-200 mb-2">⚠️ Trading Tips</h4>
-            <ul className="text-sm text-amber-700 dark:text-amber-300 space-y-1">
+          <div className="mt-6 p-4 bg-amber-500/10 rounded-lg border border-amber-500/30">
+            <h4 className="font-semibold text-amber-300 mb-2">⚠️ Trading Tips</h4>
+            <ul className="text-sm text-amber-300/80 space-y-1">
               <li>• Always wait for pattern confirmation before entering</li>
               <li>• Place stop-loss below support (long) or above resistance (short)</li>
               <li>• RSI divergence with price can signal early reversal</li>

@@ -202,14 +202,14 @@ export const OptionChainSkeleton = ({ rows = 10 }) => (
 export const DashboardSkeleton = () => (
   <div className="space-y-6">
     {/* Stats row */}
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-4 gap-4">
       {Array(4).fill(0).map((_, i) => (
         <StatsCardSkeleton key={i} />
       ))}
     </div>
     
     {/* Main content */}
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-3 gap-4">
       <div className="lg:col-span-2">
         <ChartSkeleton height={400} />
       </div>
@@ -217,7 +217,7 @@ export const DashboardSkeleton = () => (
     </div>
     
     {/* Scanner cards */}
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-3 gap-4">
       {Array(6).fill(0).map((_, i) => (
         <CardSkeleton key={i} />
       ))}
@@ -260,7 +260,7 @@ export const ToolPageSkeleton = () => (
     </div>
     
     {/* Content */}
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-2 gap-4">
       <ChartSkeleton height={350} />
       <CardSkeleton showChart />
     </div>

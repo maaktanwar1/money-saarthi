@@ -76,7 +76,7 @@ export function LivePrice({ price, previousPrice, symbol, showChange = true }) {
   if (!price) {
     return (
       <div className="animate-pulse">
-        <div className="h-6 bg-gray-300 dark:bg-gray-700 rounded w-20"></div>
+        <div className="h-6 bg-white/10 rounded w-20"></div>
       </div>
     );
   }
@@ -88,7 +88,7 @@ export function LivePrice({ price, previousPrice, symbol, showChange = true }) {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="font-semibold text-lg dark:text-white">
+      <span className="font-semibold text-lg text-white">
         ₹{price.price?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
       </span>
       {showChange && (
@@ -108,11 +108,11 @@ export function MiniTicker({ price, symbol }) {
 
   const isPositive = (price.change || 0) >= 0;
   const bgColor = isPositive ? 'bg-green-500/10' : 'bg-red-500/10';
-  const textColor = isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400';
+  const textColor = isPositive ? 'text-green-400' : 'text-red-400';
 
   return (
     <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded ${bgColor}`}>
-      <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{symbol}</span>
+      <span className="text-xs font-medium text-gray-300">{symbol}</span>
       <span className={`text-xs font-semibold ${textColor}`}>
         ₹{price.price?.toFixed(2)}
       </span>
@@ -129,12 +129,12 @@ export function MiniTicker({ price, symbol }) {
 export function PriceCard({ price, symbol }) {
   if (!price) {
     return (
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 animate-pulse">
-        <div className="h-6 bg-gray-300 dark:bg-gray-700 rounded w-24 mb-2"></div>
-        <div className="h-8 bg-gray-300 dark:bg-gray-700 rounded w-32 mb-4"></div>
+      <div className="bg-white/5 border border-white/10 rounded-xl p-4 animate-pulse">
+        <div className="h-6 bg-white/10 rounded w-24 mb-2"></div>
+        <div className="h-8 bg-white/10 rounded w-32 mb-4"></div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="h-4 bg-gray-300 dark:bg-gray-700 rounded"></div>
-          <div className="h-4 bg-gray-300 dark:bg-gray-700 rounded"></div>
+          <div className="h-4 bg-white/10 rounded"></div>
+          <div className="h-4 bg-white/10 rounded"></div>
         </div>
       </div>
     );
@@ -145,12 +145,12 @@ export function PriceCard({ price, symbol }) {
   const changeBg = isPositive ? 'bg-green-500/10' : 'bg-red-500/10';
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+    <div className="bg-white/5 border border-white/10 rounded-xl p-4">
       {/* Header */}
       <div className="flex justify-between items-start mb-3">
         <div>
-          <h3 className="font-semibold text-lg text-gray-900 dark:text-white">{symbol}</h3>
-          <p className="text-xs text-gray-500">NSE</p>
+          <h3 className="font-semibold text-lg text-white">{symbol}</h3>
+          <p className="text-xs text-gray-400">NSE</p>
         </div>
         <span className="relative flex h-2 w-2">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -160,7 +160,7 @@ export function PriceCard({ price, symbol }) {
 
       {/* Price */}
       <div className="mb-4">
-        <span className="text-2xl font-bold text-gray-900 dark:text-white">
+        <span className="text-2xl font-bold text-white">
           ₹{price.price?.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
         <span className={`ml-2 px-2 py-0.5 rounded text-sm font-medium ${changeColor} ${changeBg}`}>
@@ -171,24 +171,24 @@ export function PriceCard({ price, symbol }) {
       {/* OHLC Grid */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <div className="flex justify-between">
-          <span className="text-gray-500">Open</span>
-          <span className="font-medium dark:text-white">₹{price.open?.toFixed(2)}</span>
+          <span className="text-gray-400">Open</span>
+          <span className="font-medium text-white">₹{price.open?.toFixed(2)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-gray-500">Prev Close</span>
-          <span className="font-medium dark:text-white">₹{price.prev_close?.toFixed(2)}</span>
+          <span className="text-gray-400">Prev Close</span>
+          <span className="font-medium text-white">₹{price.prev_close?.toFixed(2)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-gray-500">High</span>
+          <span className="text-gray-400">High</span>
           <span className="font-medium text-green-500">₹{price.high?.toFixed(2)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-gray-500">Low</span>
+          <span className="text-gray-400">Low</span>
           <span className="font-medium text-red-500">₹{price.low?.toFixed(2)}</span>
         </div>
         <div className="flex justify-between col-span-2">
-          <span className="text-gray-500">Volume</span>
-          <span className="font-medium dark:text-white">
+          <span className="text-gray-400">Volume</span>
+          <span className="font-medium text-white">
             {price.volume?.toLocaleString('en-IN')}
           </span>
         </div>
@@ -196,7 +196,7 @@ export function PriceCard({ price, symbol }) {
 
       {/* Bid/Ask */}
       {price.bid && price.ask && (
-        <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+        <div className="mt-3 pt-3 border-t border-white/10">
           <div className="flex justify-between text-xs">
             <span className="text-green-500">Bid: ₹{price.bid?.toFixed(2)}</span>
             <span className="text-red-500">Ask: ₹{price.ask?.toFixed(2)}</span>

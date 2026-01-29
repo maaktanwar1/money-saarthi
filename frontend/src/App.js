@@ -34,9 +34,6 @@ import HomePage from './pages/HomePage';
 import Pricing from './pages/Pricing';
 
 // Lazy Loaded Pages - Scanners
-const DayGainers = lazy(() => import('./pages/scanners/DayGainers'));
-const DayLosers = lazy(() => import('./pages/scanners/DayLosers'));
-const HighVolume = lazy(() => import('./pages/scanners/HighVolume'));
 const MarketPulse = lazy(() => import('./pages/scanners/MarketPulse'));
 const BreakoutBeacon = lazy(() => import('./pages/scanners/BreakoutBeacon'));
 const ReversalRadar = lazy(() => import('./pages/scanners/ReversalRadar'));
@@ -87,6 +84,13 @@ const RiskRewardCalculator = lazy(() => import('./pages/tools/RiskRewardCalculat
 const SectorScope = lazy(() => import('./pages/tools/SectorScope'));
 const TaxCalculator = lazy(() => import('./pages/tools/TaxCalculator'));
 const VolatilityDashboard = lazy(() => import('./pages/tools/VolatilityDashboard'));
+
+// NEW - Merged Tools (Phase 2 Consolidation)
+const PatternMatrix = lazy(() => import('./pages/tools/PatternMatrix'));
+const PremiumHub = lazy(() => import('./pages/tools/PremiumHub'));
+const SignalHub = lazy(() => import('./pages/tools/SignalHub'));
+const SectorAnalytics = lazy(() => import('./pages/tools/SectorAnalytics'));
+const RiskCalc = lazy(() => import('./pages/tools/RiskCalc'));
 
 // Lazy Loaded Pages - Market Data
 const FIIDIIData = lazy(() => import('./pages/FIIDIIData'));
@@ -167,21 +171,19 @@ function AppRouter() {
         <Route path="/" element={<AuthenticatedHome />} />
         <Route path="/dashboard" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
         
-        {/* Scanners */}
-        <Route path="/scanners/gainers" element={<PremiumRoute featureName="Top Gainers"><DayGainers /></PremiumRoute>} />
-        <Route path="/scanners/losers" element={<PremiumRoute featureName="Top Losers"><DayLosers /></PremiumRoute>} />
-        <Route path="/scanners/volume" element={<PremiumRoute featureName="High Volume"><HighVolume /></PremiumRoute>} />
+        {/* Scanners - Dhan API Powered */}
+        <Route path="/scanners/gainers" element={<PremiumRoute featureName="Day Gainers"><DayGainersV2 /></PremiumRoute>} />
+        <Route path="/scanners/losers" element={<PremiumRoute featureName="Day Losers"><DayLosersV2 /></PremiumRoute>} />
+        <Route path="/scanners/volume" element={<PremiumRoute featureName="High Volume"><HighVolumeV2 /></PremiumRoute>} />
+        <Route path="/scanners/day-gainers" element={<PremiumRoute featureName="Day Gainers"><DayGainersV2 /></PremiumRoute>} />
+        <Route path="/scanners/day-losers" element={<PremiumRoute featureName="Day Losers"><DayLosersV2 /></PremiumRoute>} />
+        <Route path="/scanners/high-volume" element={<PremiumRoute featureName="High Volume"><HighVolumeV2 /></PremiumRoute>} />
+        <Route path="/scanners/swing" element={<PremiumRoute featureName="Swing Scanner"><SwingScanner /></PremiumRoute>} />
+        <Route path="/scanners/oi-compass" element={<PremiumRoute featureName="OI Compass"><OICompass /></PremiumRoute>} />
+        <Route path="/scanners/money-flow" element={<PremiumRoute featureName="Money Flow"><MoneyFlowV2 /></PremiumRoute>} />
         <Route path="/scanners/breakouts" element={<PremiumRoute featureName="Breakouts"><BreakoutBeacon /></PremiumRoute>} />
         <Route path="/scanners/reversals" element={<PremiumRoute featureName="Reversals"><ReversalRadar /></PremiumRoute>} />
         <Route path="/scanners/market-pulse" element={<PremiumRoute featureName="Market Pulse"><MarketPulse /></PremiumRoute>} />
-        
-        {/* NEW - Enhanced Dhan API Scanners */}
-        <Route path="/scanners/day-gainers" element={<PremiumRoute featureName="Day Gainers Pro"><DayGainersV2 /></PremiumRoute>} />
-        <Route path="/scanners/day-losers" element={<PremiumRoute featureName="Day Losers Pro"><DayLosersV2 /></PremiumRoute>} />
-        <Route path="/scanners/swing" element={<PremiumRoute featureName="Swing Scanner"><SwingScanner /></PremiumRoute>} />
-        <Route path="/scanners/oi-compass" element={<PremiumRoute featureName="OI Compass"><OICompass /></PremiumRoute>} />
-        <Route path="/scanners/money-flow" element={<PremiumRoute featureName="Money Flow Pro"><MoneyFlowV2 /></PremiumRoute>} />
-        <Route path="/scanners/high-volume" element={<PremiumRoute featureName="High Volume Pro"><HighVolumeV2 /></PremiumRoute>} />
         
         {/* Options */}
         <Route path="/option-chain" element={<PremiumRoute featureName="Option Chain"><AdvancedOptionChain /></PremiumRoute>} />
@@ -250,6 +252,13 @@ function AppRouter() {
         <Route path="/tools/sector-scope" element={<PremiumRoute featureName="Sector Scope"><SectorScope /></PremiumRoute>} />
         <Route path="/tools/tax-calculator" element={<PremiumRoute featureName="Tax Calculator"><TaxCalculator /></PremiumRoute>} />
         <Route path="/tools/volatility-dashboard" element={<PremiumRoute featureName="Volatility Dashboard"><VolatilityDashboard /></PremiumRoute>} />
+        
+        {/* NEW - Merged Tools (Consolidated UI) */}
+        <Route path="/tools/pattern-matrix" element={<PremiumRoute featureName="Pattern Matrix"><PatternMatrix /></PremiumRoute>} />
+        <Route path="/tools/premium-hub" element={<PremiumRoute featureName="Premium Hub"><PremiumHub /></PremiumRoute>} />
+        <Route path="/tools/signal-hub" element={<PremiumRoute featureName="Signal Hub"><SignalHub /></PremiumRoute>} />
+        <Route path="/tools/sector-analytics" element={<PremiumRoute featureName="Sector Analytics"><SectorAnalytics /></PremiumRoute>} />
+        <Route path="/tools/risk-calc" element={<PremiumRoute featureName="Risk Calculator" isFree={true}><RiskCalc /></PremiumRoute>} />
         
         {/* Nifty Trading Strategies Tool */}
         <Route path="/tools/nifty-strategies" element={<PremiumRoute featureName="Nifty Strategies"><NiftyStrategies /></PremiumRoute>} />

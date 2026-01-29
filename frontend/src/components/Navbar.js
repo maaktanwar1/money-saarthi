@@ -148,8 +148,8 @@ export default function Navbar({ user, onLogout }) {
             <MoneySaarthiLogo size="sm" showText={true} />
           </Link>
           
-          {/* Search Bar - Desktop */}
-          <form onSubmit={handleSearch} className="hidden md:block relative">
+          {/* Search Bar */}
+          <form onSubmit={handleSearch} className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
             <input
               type="text"
@@ -184,12 +184,12 @@ export default function Navbar({ user, onLogout }) {
               style={{ color: 'var(--theme-primary, #8b5cf6)' }}
             >
               <Settings className="w-4 h-4" />
-              <span className="hidden sm:inline">Admin</span>
+              <span>Admin</span>
             </Link>
           )}
           
           {user && (
-            <div className="hidden sm:flex items-center gap-3">
+            <div className="flex items-center gap-3">
               <span className="text-sm text-gray-400">{user.name?.split(' ')[0]}</span>
               {user.picture && (
                 <img src={user.picture} alt="" className="w-8 h-8 rounded-full" />
@@ -203,18 +203,12 @@ export default function Navbar({ user, onLogout }) {
             </div>
           )}
           
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-lg hover:bg-white/10"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+
         </div>
       </div>
 
-      {/* Category Navigation - Desktop */}
-      <div className="hidden md:block border-t border-white/5" ref={dropdownRef}>
+      {/* Category Navigation */}
+      <div className="border-t border-white/5" ref={dropdownRef}>
         <div className="flex items-center gap-1 px-4 py-2 flex-wrap">
           {/* Home */}
           <Link
@@ -289,99 +283,7 @@ export default function Navbar({ user, onLogout }) {
         </div>
       </div>
 
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 top-[64px] bg-slate-900/95 backdrop-blur-xl z-40 overflow-y-auto">
-          {/* Search - Mobile */}
-          <div className="p-4 border-b border-white/10">
-            <form onSubmit={handleSearch} className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-              <input
-                type="text"
-                placeholder="Search tools..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-3 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-purple-500/50 focus:outline-none text-white placeholder-gray-500"
-              />
-            </form>
-          </div>
-          
-          {/* Quick Links */}
-          <div className="p-4 border-b border-white/10">
-            <div className="flex gap-2">
-              {quickLinks.map(item => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex flex-col items-center gap-1 p-3 rounded-xl text-xs transition-all flex-1 ${
-                    location.pathname === item.path
-                      ? 'bg-purple-500 text-white'
-                      : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <item.icon className="w-5 h-5" />
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-          
-          {/* All Tools by Category */}
-          <div className="p-4 space-y-3">
-            {Object.entries(toolsByCategory).map(([category, tools]) => (
-              <div key={category} className="rounded-xl border border-white/10 overflow-hidden">
-                <div className={`px-4 py-3 bg-gradient-to-r ${categoryColors[category]} flex items-center gap-3`}>
-                  <LayoutGrid className="w-5 h-5 text-white" />
-                  <span className="font-medium text-white">{category}</span>
-                  <span className="ml-auto text-white/70 text-xs">{tools.length} tools</span>
-                </div>
-                <div className="grid grid-cols-2 gap-1 p-2 bg-white/2">
-                  {tools.map(tool => (
-                    <Link
-                      key={tool.path}
-                      to={tool.path}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm transition-all ${
-                        location.pathname === tool.path
-                          ? 'bg-purple-500/20 text-purple-300'
-                          : 'text-gray-400 hover:bg-white/5 hover:text-white'
-                      }`}
-                    >
-                      <tool.icon className="w-4 h-4" />
-                      <span className="truncate">{tool.label}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          
-          {/* User Section - Mobile */}
-          {user && (
-            <div className="p-4 border-t border-white/10">
-              <div className="flex items-center gap-3 mb-4">
-                {user.picture && (
-                  <img src={user.picture} alt="" className="w-10 h-10 rounded-full" />
-                )}
-                <div>
-                  <div className="font-medium">{user.name}</div>
-                  <div className="text-sm text-gray-400">{user.email}</div>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  onLogout();
-                  setMobileMenuOpen(false);
-                }}
-                className="w-full py-3 rounded-lg bg-red-500/20 text-red-400 font-medium hover:bg-red-500/30 transition-all"
-              >
-                Logout
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+
     </nav>
   );
 }

@@ -31,6 +31,30 @@ from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 import json
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# CONSISTENT DATA SEEDING - Ensures stable data across refreshes
+# ═══════════════════════════════════════════════════════════════════════════════
+def seed_random_for_consistent_data(context: str = "default", include_hour: bool = False):
+    """
+    Seeds random number generator for consistent data within same day/hour.
+    This ensures predictions and data remain stable on refresh.
+    
+    Args:
+        context: A string like "NIFTY_option_chain" to differentiate data sources
+        include_hour: If True, data changes every hour (for intraday simulation)
+    """
+    today = datetime.now()
+    if include_hour:
+        # Changes every hour - for intraday simulation
+        seed_str = f"{context}_{today.strftime('%Y%m%d_%H')}"
+    else:
+        # Same for entire day - for EOD-like data
+        seed_str = f"{context}_{today.strftime('%Y%m%d')}"
+    
+    seed_value = hash(seed_str) % (2**32)  # Ensure positive integer
+    random.seed(seed_value)
+    return seed_value
+
 # Import centralized data cache
 try:
     from services.data_cache import get_cache, DataCache
@@ -8821,6 +8845,9 @@ async def get_option_clock():
     import random
     
     try:
+        # Seed for consistent option clock data
+        seed_random_for_consistent_data("option_clock", include_hour=True)
+        
         nifty_data = await fetch_index_data(INDICES["NIFTY"])
         banknifty_data = await fetch_index_data(INDICES["BANKNIFTY"])
         
@@ -8922,6 +8949,9 @@ async def get_insider_strategy():
     import random
     
     try:
+        # Seed for consistent insider strategy data
+        seed_random_for_consistent_data("insider_strategy")
+        
         # Recent bulk/block deals (simulated)
         bulk_deals = [
             {"stock": "HDFC BANK", "buyer": "Foreign Portfolio Investor", "qty": "15.2L shares",
@@ -8999,6 +9029,9 @@ async def get_sector_scope():
     import random
     
     try:
+        # Seed for consistent sector scope data
+        seed_random_for_consistent_data("sector_scope")
+        
         sector_analysis = []
         
         for sector, stocks in FNO_STOCKS_BY_SECTOR.items():
@@ -11885,6 +11918,9 @@ async def get_option_oi_chart(index: str = "NIFTY50", expiry: str = None):
         import random
         from datetime import datetime, timedelta
         
+        # Seed for consistent OI chart data
+        seed_random_for_consistent_data(f"{index}_oi_chart")
+        
         # Generate expiry dates (Thursdays)
         today = datetime.now()
         expiries = []
@@ -12425,6 +12461,9 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
         import math
         import random
         
+        # Seed for consistent premium decay data
+        seed_random_for_consistent_data(f"{index}_premium_decay")
+        
         # Implied volatility estimate
         iv = 0.14 if index.upper() == "NIFTY" else 0.17
         
@@ -12607,6 +12646,10 @@ async def get_ltp_calculator(index: str = "NIFTY", spot_price: float = None):
     Uses simplified Black-Scholes approximation for option premium calculation
     """
     try:
+        # Seed for consistent LTP calculations
+        import random
+        seed_random_for_consistent_data(f"{index}_ltp_calculator")
+        
         # Get current spot price if not provided
         if not spot_price:
             index_symbol = "^NSEI" if index.upper() == "NIFTY" else "^NSEBANK"
@@ -13343,6 +13386,9 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
         import random
         import math
         
+        # Seed for consistent data
+        seed_random_for_consistent_data(f"{index}_professional_oi_analysis")
+        
         # Get spot price
         index_symbol = "^NSEI" if index.upper() == "NIFTY" else "^NSEBANK"
         try:
@@ -13640,6 +13686,9 @@ async def get_strategy_builder(symbol: str = "NIFTY", strategy: str = "iron_cond
         for i in range(4):
             exp_date = today + timedelta(days=days_ahead + (i * 7))
             expiries.append(exp_date.strftime("%d %b"))
+        
+        # Seed for consistent strategy data
+        seed_random_for_consistent_data(f"{symbol}_strategies")
         
         # Calculate IV from VIX or estimated
         iv = max(12, min(35, volatility + random.uniform(-2, 3)))
@@ -14049,6 +14098,9 @@ async def get_ai_strategy_suggestion(
             range_pct = 5.0
         
         atm_strike = round(spot_price / strike_gap) * strike_gap
+        
+        # Seed for consistent IV calculator data
+        seed_random_for_consistent_data(f"{symbol}_iv_calculator")
         
         # Implied Volatility estimation
         iv = realized_vol + random.uniform(-2, 5)
@@ -14598,6 +14650,9 @@ async def ai_trading_agent(request: dict):
         import pytz
         import httpx
         
+        # Seed for consistent AI responses within same hour
+        seed_random_for_consistent_data("ai_trading_agent", include_hour=True)
+        
         query = request.get("query", "").lower()
         context = request.get("context", {})
         conversation_history = request.get("history", [])
@@ -14743,6 +14798,9 @@ async def ai_trading_agent(request: dict):
         else:
             intraday_trend = "SIDEWAYS"
             trend_strength = "WEAK"
+        
+        # Seed for consistent IV dashboard data
+        seed_random_for_consistent_data(f"{primary_symbol}_iv_dashboard", include_hour=True)
         
         iv = realized_vol + random.uniform(-2, 5)
         iv_rank = min(100, max(0, (iv - 10) / 25 * 100))
@@ -15367,6 +15425,11 @@ async def get_comprehensive_option_chain(
         total_put_volume = 0
         
         import random
+        
+        # Seed random with date + symbol for consistent data within same day
+        # This ensures prediction remains stable on refresh
+        seed_value = hash(f"{symbol}_{today.strftime('%Y%m%d')}_{int(spot_price/100)}")
+        random.seed(seed_value)
         
         for strike in strikes:
             distance = abs(strike - spot_price)
@@ -16051,6 +16114,9 @@ async def get_oi_analytics(symbol: str, expiry: Optional[str] = None):
         base_time = datetime.now().replace(minute=0, second=0, microsecond=0)
         
         import random
+        # Re-seed for consistent PCR trend data
+        random.seed(hash(f"{symbol}_pcr_{datetime.now().strftime('%Y%m%d')}"))
+        
         for i in range(8):
             hour_time = base_time - timedelta(hours=7-i)
             if hour_time.hour < 9 or hour_time.hour > 15:
@@ -16302,6 +16368,9 @@ async def get_oi_history(symbol: str, strike: int, days: int = 5):
     try:
         import random
         
+        # Seed for consistent data
+        seed_random_for_consistent_data(f"{symbol}_{strike}_oi_history")
+        
         history = []
         base_call_oi = random.randint(1000000, 5000000)
         base_put_oi = random.randint(1000000, 5000000)
@@ -16442,6 +16511,9 @@ async def get_live_news_feed(
     """Get live news feed from multiple sources with sentiment analysis"""
     import random
     try:
+        # Seed for consistent daily news
+        seed_random_for_consistent_data("live_news_feed", include_hour=True)
+        
         news_items = []
         now = datetime.now()
         
@@ -16523,6 +16595,9 @@ async def get_stock_news(symbol: str, limit: int = 20):
     import random
     try:
         symbol = symbol.upper().replace('.NS', '')
+        # Seed for consistent stock news
+        seed_random_for_consistent_data(f"{symbol}_stock_news", include_hour=True)
+        
         now = datetime.now()
         
         company_names = {
@@ -16668,6 +16743,9 @@ async def get_analyst_ratings(symbol: Optional[str] = None, limit: int = 30):
     """Get analyst ratings and changes"""
     import random
     try:
+        # Seed for consistent analyst ratings
+        seed_random_for_consistent_data(f"{symbol or 'all'}_analyst_ratings")
+        
         now = datetime.now()
         
         ratings_data = [
@@ -16724,6 +16802,9 @@ async def get_social_sentiment(symbol: Optional[str] = None):
     """Get social media sentiment (Twitter/StockTwits style)"""
     import random
     try:
+        # Seed for consistent social sentiment
+        seed_random_for_consistent_data(f"{symbol or 'all'}_social_sentiment", include_hour=True)
+        
         now = datetime.now()
         stocks = ['RELIANCE', 'HDFCBANK', 'TCS', 'INFY', 'TATAMOTORS', 'ICICIBANK', 'SBIN', 'WIPRO', 'BHARTIARTL', 'SUNPHARMA']
         
@@ -16827,6 +16908,9 @@ async def get_dividend_calendar(month: Optional[int] = None, year: Optional[int]
         now = datetime.now()
         target_month = month or now.month
         target_year = year or now.year
+        
+        # Seed for consistent dividend data
+        seed_random_for_consistent_data(f"dividends_{target_year}_{target_month}")
         
         dividend_data = [
             {'symbol': 'TCS', 'company': 'Tata Consultancy Services', 'dividendType': 'Interim', 'amount': 75, 'exDate': f'{target_year}-{target_month:02d}-08', 'recordDate': f'{target_year}-{target_month:02d}-09', 'paymentDate': f'{target_year}-{target_month:02d}-15'},
@@ -20315,6 +20399,9 @@ async def get_bulk_block_deals():
 async def get_delivery_data():
     """Get delivery percentage data for stocks"""
     try:
+        # Seed for consistent delivery data
+        seed_random_for_consistent_data("delivery_data")
+        
         results = []
         
         for symbol in FNO_STOCKS[:30]:
@@ -20332,6 +20419,8 @@ async def get_delivery_data():
                 # Simulate delivery percentage (would come from NSE in production)
                 # Higher delivery % indicates cash market activity
                 import random
+                # Use symbol-specific seed for consistent per-stock data
+                random.seed(hash(f"delivery_{clean_sym}_{datetime.now().strftime('%Y%m%d')}") % (2**32))
                 delivery_pct = random.uniform(25, 75)
                 avg_delivery = random.uniform(30, 60)
                 

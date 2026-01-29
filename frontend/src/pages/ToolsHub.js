@@ -29,12 +29,12 @@ const toolCategories = [
     color: 'from-purple-500 to-indigo-600',
     gradient: 'purple',
     tools: [
-      { id: 'option-chain', name: 'Option Chain', description: 'Full chain with Greeks, OI, volume', icon: Layers, path: '/options/chain', badge: 'Core', badgeColor: 'bg-purple-500', status: 'active' },
-      { id: 'oi-analytics', name: 'OI Analytics', description: 'Open Interest buildup/unwinding', icon: BarChart2, path: '/options/oi-analytics', badge: 'OI', badgeColor: 'bg-blue-500', status: 'active' },
+      { id: 'option-chain', name: 'Option Chain', description: 'Full chain with Greeks, OI, volume', icon: Layers, path: '/option-chain', badge: 'Core', badgeColor: 'bg-purple-500', status: 'active' },
+      { id: 'oi-analytics', name: 'OI Analytics', description: 'Open Interest buildup/unwinding', icon: BarChart2, path: '/oi-analytics', badge: 'OI', badgeColor: 'bg-blue-500', status: 'active' },
       { id: 'options-flow', name: 'Options Flow', description: 'Unusual activity & premium flows', icon: Zap, path: '/tools/options-flow', badge: 'Flow', badgeColor: 'bg-orange-500', status: 'active' },
       { id: 'gex', name: 'Gamma Exposure', description: 'Market maker positioning & levels', icon: Activity, path: '/tools/gex', badge: 'Greeks', badgeColor: 'bg-yellow-500', status: 'active' },
       { id: 'iv-skew', name: 'IV Skew', description: 'Put-Call IV skew across strikes', icon: Waves, path: '/tools/iv-skew', badge: 'IV', badgeColor: 'bg-pink-500', status: 'active' },
-      { id: 'payoff', name: 'Payoff Analyzer', description: 'Strategy payoff visualization', icon: LineChart, path: '/options/payoff', badge: 'Payoff', badgeColor: 'bg-green-500', status: 'active' },
+      { id: 'payoff', name: 'Payoff Analyzer', description: 'Strategy payoff visualization', icon: LineChart, path: '/payoff', badge: 'Payoff', badgeColor: 'bg-green-500', status: 'active' },
       { id: 'oi-compass', name: 'OI Compass', description: 'OI direction & strike analysis', icon: Compass, path: '/tools/oi-compass', badge: 'OI', badgeColor: 'bg-cyan-500', status: 'active' },
       { id: 'option-oi-chart', name: 'Option OI Chart', description: 'OI change visualization', icon: BarChart, path: '/tools/option-oi-chart', badge: 'Chart', badgeColor: 'bg-indigo-500', status: 'active' },
       { id: 'premium-pulse', name: 'Premium Pulse', description: 'Premium decay & IV tracking', icon: Activity, path: '/tools/premium-pulse', badge: 'Premium', badgeColor: 'bg-red-500', status: 'active' },
@@ -53,13 +53,13 @@ const toolCategories = [
       { id: 'day-gainers', name: 'Day Gainers', description: 'Top gaining F&O stocks', icon: TrendingUp, path: '/scanners/gainers', badge: 'Gainers', badgeColor: 'bg-green-500', status: 'active' },
       { id: 'day-losers', name: 'Day Losers', description: 'Short & reversal opportunities', icon: TrendingDown, path: '/scanners/losers', badge: 'Losers', badgeColor: 'bg-red-500', status: 'active' },
       { id: 'swing-scanner', name: 'Swing Scanner', description: 'Stocks above key EMAs', icon: Waves, path: '/scanners/swing', badge: 'Swing', badgeColor: 'bg-blue-500', status: 'active' },
-      { id: 'swing-spectrum', name: 'Swing Spectrum', description: 'Multi-timeframe swing analysis', icon: Waves, path: '/scanners/swing-spectrum', badge: 'Spectrum', badgeColor: 'bg-purple-500', status: 'active' },
+      { id: 'oi-compass-scan', name: 'OI Compass', description: 'OI direction analysis', icon: Compass, path: '/scanners/oi-compass', badge: 'OI', badgeColor: 'bg-purple-500', status: 'active' },
       { id: 'volume-spike', name: 'High Volume', description: 'Unusual volume activity', icon: BarChart2, path: '/scanners/high-volume', badge: 'Volume', badgeColor: 'bg-yellow-500', status: 'active' },
       { id: 'market-pulse', name: 'Market Pulse', description: 'Hot stocks with activity', icon: Activity, path: '/scanners/market-pulse', badge: 'Live', badgeColor: 'bg-orange-500', status: 'active' },
       { id: 'pattern-scanner', name: 'Pattern Scanner', description: 'Chart patterns detection', icon: Eye, path: '/tools/pattern-scanner', badge: 'Patterns', badgeColor: 'bg-purple-500', status: 'active' },
-      { id: 'price-screener', name: 'Price Screener', description: 'Custom price filters', icon: Filter, path: '/scanners/price-screener', badge: 'Screen', badgeColor: 'bg-teal-500', status: 'active' },
+      { id: 'breakouts', name: 'Breakout Scanner', description: 'Price breakout detection', icon: Filter, path: '/scanners/breakouts', badge: 'Breakouts', badgeColor: 'bg-teal-500', status: 'active' },
       { id: 'ohlc-scanner', name: 'OHLC Scanner', description: 'OHLC pattern detection', icon: CandlestickChart, path: '/tools/ohlc-scanner', badge: 'OHLC', badgeColor: 'bg-indigo-500', status: 'active' },
-      { id: 'index-mover', name: 'Index Movers', description: 'Nifty/BankNifty contributors', icon: Building2, path: '/scanners/index-mover', badge: 'Index', badgeColor: 'bg-pink-500', status: 'active' }
+      { id: 'reversals', name: 'Reversal Scanner', description: 'Trend reversal signals', icon: Building2, path: '/scanners/reversals', badge: 'Reversals', badgeColor: 'bg-pink-500', status: 'active' }
     ]
   },
   {
@@ -91,8 +91,8 @@ const toolCategories = [
     tools: [
       { id: 'fii-dii', name: 'FII-DII Data', description: 'Institutional activity', icon: Users, path: '/fii-dii', badge: 'FII/DII', badgeColor: 'bg-blue-500', status: 'active' },
       { id: 'money-flow', name: 'Money Flow', description: 'Smart money tracking', icon: DollarSign, path: '/tools/money-flow', badge: 'Flow', badgeColor: 'bg-green-500', status: 'active' },
-      { id: 'sector-rotation', name: 'Sector Rotation', description: 'Sector money flow', icon: PieChart, path: '/scanners/sector-rotation', badge: 'Sectors', badgeColor: 'bg-purple-500', status: 'active' },
-      { id: 'sector-insights', name: 'Sector Insights', description: 'Sector performance', icon: BarChart2, path: '/tools/sector-insights', badge: 'Analysis', badgeColor: 'bg-pink-500', status: 'active' },
+      { id: 'sector-rotation', name: 'Sector Rotation', description: 'Sector money flow', icon: PieChart, path: '/tools/sector-analytics', badge: 'Sectors', badgeColor: 'bg-purple-500', status: 'active' },
+      { id: 'sector-insights', name: 'Sector Insights', description: 'Sector performance', icon: BarChart2, path: '/tools/heatmap', badge: 'Analysis', badgeColor: 'bg-pink-500', status: 'active' },
       { id: 'index-contribution', name: 'Index Contribution', description: 'Index stock impact', icon: Building2, path: '/tools/index-contribution', badge: 'Index', badgeColor: 'bg-orange-500', status: 'active' },
       { id: 'bulk-deals', name: 'Bulk/Block Deals', description: 'Large transactions', icon: Layers, path: '/tools/bulk-block-deals', badge: 'Deals', badgeColor: 'bg-yellow-500', status: 'active' },
       { id: 'delivery-data', name: 'Delivery Data', description: 'Delivery % analysis', icon: BarChart, path: '/tools/delivery-data', badge: 'Delivery', badgeColor: 'bg-teal-500', status: 'active' },
@@ -109,9 +109,9 @@ const toolCategories = [
     gradient: 'teal',
     tools: [
       { id: 'option-calc', name: 'Options Calculator', description: 'Greeks, premium, breakeven', icon: Calculator, path: '/tools/option-calculator', badge: 'Options', badgeColor: 'bg-purple-500', status: 'active' },
-      { id: 'position-size', name: 'Position Sizer', description: 'Optimal position size', icon: Scale, path: '/tools/position-calculator', badge: 'Position', badgeColor: 'bg-blue-500', status: 'active' },
-      { id: 'pnl-calc', name: 'P&L Calculator', description: 'Profit/Loss calculation', icon: Percent, path: '/tools/pnl-calculator', badge: 'P&L', badgeColor: 'bg-green-500', status: 'active' },
-      { id: 'margin-calc', name: 'Margin Calculator', description: 'F&O margin requirements', icon: Shield, path: '/tools/margin-calculator', badge: 'Margin', badgeColor: 'bg-orange-500', status: 'active' },
+      { id: 'position-size', name: 'Position Sizer', description: 'Optimal position size', icon: Scale, path: '/tools/position-sizer', badge: 'Position', badgeColor: 'bg-blue-500', status: 'active' },
+      { id: 'pnl-calc', name: 'P&L Calculator', description: 'Profit/Loss calculation', icon: Percent, path: '/tools/pnl', badge: 'P&L', badgeColor: 'bg-green-500', status: 'active' },
+      { id: 'margin-calc', name: 'Margin Calculator', description: 'F&O margin requirements', icon: Shield, path: '/tools/margin', badge: 'Margin', badgeColor: 'bg-orange-500', status: 'active' },
       { id: 'risk-reward', name: 'Risk-Reward', description: 'R:R ratio calculator', icon: Target, path: '/tools/risk-reward', badge: 'R:R', badgeColor: 'bg-red-500', status: 'active' },
       { id: 'tax-calc', name: 'Tax Calculator', description: 'Trading tax estimation', icon: Calculator, path: '/tools/tax-calculator', badge: 'Tax', badgeColor: 'bg-gray-500', status: 'active' },
       { id: 'ltp-calc', name: 'LTP Calculator', description: 'Option LTP estimation', icon: Calculator, path: '/tools/ltp-calculator', badge: 'LTP', badgeColor: 'bg-cyan-500', status: 'active' }
@@ -126,11 +126,11 @@ const toolCategories = [
     gradient: 'amber',
     tools: [
       { id: 'watchlist', name: 'Watchlist', description: 'Custom stock watchlist', icon: Star, path: '/watchlist', badge: 'Watch', badgeColor: 'bg-yellow-500', status: 'active' },
-      { id: 'journal', name: 'Trading Journal', description: 'Record & analyze trades', icon: BookOpen, path: '/trading-journal', badge: 'Journal', badgeColor: 'bg-amber-500', status: 'active' },
+      { id: 'journal', name: 'Trading Journal', description: 'Record & analyze trades', icon: BookOpen, path: '/journal', badge: 'Journal', badgeColor: 'bg-amber-500', status: 'active' },
       { id: 'alerts', name: 'Price Alerts', description: 'Price & condition alerts', icon: Bell, path: '/alerts', badge: 'Alerts', badgeColor: 'bg-red-500', status: 'active' },
-      { id: 'calendar', name: 'Market Calendar', description: 'Events & earnings', icon: Calendar, path: '/market-calendar', badge: 'Events', badgeColor: 'bg-pink-500', status: 'active' },
+      { id: 'calendar', name: 'Market Calendar', description: 'Events & earnings', icon: Calendar, path: '/calendar', badge: 'Events', badgeColor: 'bg-pink-500', status: 'active' },
       { id: 'earnings', name: 'Earnings Calendar', description: 'Company earnings dates', icon: Calendar, path: '/tools/earnings-calendar', badge: 'Earnings', badgeColor: 'bg-blue-500', status: 'active' },
-      { id: 'news', name: 'News Dashboard', description: 'Market news & sentiment', icon: Newspaper, path: '/news-dashboard', badge: 'News', badgeColor: 'bg-purple-500', status: 'active' },
+      { id: 'news', name: 'News Dashboard', description: 'Market news & sentiment', icon: Newspaper, path: '/news', badge: 'News', badgeColor: 'bg-purple-500', status: 'active' },
       { id: 'fno-stocks', name: 'F&O Stocks', description: 'Sector-wise F&O analysis', icon: Layers, path: '/fno-stocks', badge: 'F&O', badgeColor: 'bg-indigo-500', status: 'active' },
       { id: 'paper-trading', name: 'Paper Trading', description: 'Practice with virtual money', icon: Activity, path: '/tools/paper-trading', badge: 'Practice', badgeColor: 'bg-teal-500', status: 'active' },
       { id: 'portfolio', name: 'Portfolio Analyzer', description: 'Portfolio performance', icon: Briefcase, path: '/tools/portfolio-analyzer', badge: 'Portfolio', badgeColor: 'bg-green-500', status: 'active' },
@@ -155,8 +155,7 @@ const toolCategories = [
 function ToolsHub() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
+  const [selectedCategory, setSelectedCategory] = useState(null); // null = All Tools
   
   const allTools = toolCategories.flatMap(cat => 
     cat.tools.map(tool => ({ ...tool, category: cat.id, categoryName: cat.name, categoryColor: cat.color }))
@@ -170,39 +169,22 @@ function ToolsHub() {
       )
     : null;
 
-  const displayCategories = activeCategory === 'all' 
-    ? toolCategories 
-    : toolCategories.filter(cat => cat.id === activeCategory);
+  // Tool icon colors based on category
+  const getToolColors = (color) => {
+    const colorMap = {
+      'from-purple-500 to-indigo-600': { bg: 'bg-purple-500/20', text: 'text-purple-400', border: 'border-purple-500/30' },
+      'from-emerald-500 to-green-600': { bg: 'bg-emerald-500/20', text: 'text-emerald-400', border: 'border-emerald-500/30' },
+      'from-violet-500 to-purple-600': { bg: 'bg-violet-500/20', text: 'text-violet-400', border: 'border-violet-500/30' },
+      'from-orange-500 to-red-600': { bg: 'bg-orange-500/20', text: 'text-orange-400', border: 'border-orange-500/30' },
+      'from-teal-500 to-cyan-600': { bg: 'bg-teal-500/20', text: 'text-teal-400', border: 'border-teal-500/30' },
+      'from-amber-500 to-orange-600': { bg: 'bg-amber-500/20', text: 'text-amber-400', border: 'border-amber-500/30' },
+      'from-pink-500 to-rose-600': { bg: 'bg-pink-500/20', text: 'text-pink-400', border: 'border-pink-500/30' },
+    };
+    return colorMap[color] || { bg: 'bg-purple-500/20', text: 'text-purple-400', border: 'border-purple-500/30' };
+  };
 
-  // Tool Card Component - Responsive Design
-  const ToolCard = ({ tool, compact = false }) => (
-    <div 
-      className={`group cursor-pointer rounded-xl border border-white/10 hover:border-purple-500/50 
-        transition-all duration-300 hover:shadow-lg hover:shadow-purple-500/10 hover:-translate-y-1
-        ${compact ? 'p-3' : 'p-4'}`}
-      style={{ backgroundColor: 'rgba(255, 255, 255, 0.03)' }}
-      onClick={() => navigate(tool.path)}
-    >
-      <div className="flex items-start gap-3">
-        <div className={`${compact ? 'p-2' : 'p-2.5'} rounded-lg bg-gradient-to-br from-purple-500/20 to-blue-500/20 
-          group-hover:from-purple-500/30 group-hover:to-blue-500/30 transition-all`}>
-          <tool.icon className={`${compact ? 'w-4 h-4' : 'w-5 h-5'} text-purple-400`} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h4 className={`font-semibold ${compact ? 'text-sm' : 'text-base'} truncate`}>{tool.name}</h4>
-            <span className={`${tool.badgeColor} text-white text-[10px] px-1.5 py-0.5 rounded-full font-medium`}>
-              {tool.badge}
-            </span>
-          </div>
-          <p className={`text-gray-400 ${compact ? 'text-xs line-clamp-1' : 'text-sm line-clamp-2'}`}>
-            {tool.description}
-          </p>
-        </div>
-        <ChevronRight className="w-4 h-4 text-gray-500 opacity-0 group-hover:opacity-100 group-hover:text-purple-400 transition-all flex-shrink-0" />
-      </div>
-    </div>
-  );
+  // Get tools to display
+  const displayTools = selectedCategory ? selectedCategory.tools : allTools;
 
   return (
     <PageLayout 
@@ -210,82 +192,49 @@ function ToolsHub() {
       subtitle="All trading tools in one place"
       showBackButton={false}
     >
-      <div className="space-y-4 sm:space-y-6">
-        {/* Search and View Controls */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
-            <Input
-              placeholder="Search tools... (e.g., 'option chain', 'swing', 'signals')"
-              className="pl-10 h-11 sm:h-12 text-base bg-white/5 border-white/10 focus:border-purple-500/50"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          
-          {/* View Mode Toggle - Desktop Only */}
-          <div className="hidden sm:flex items-center gap-1 p-1 rounded-lg" style={{ backgroundColor: 'rgba(255,255,255,0.05)' }}>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 rounded-md transition-all ${viewMode === 'grid' ? 'bg-purple-500 text-white' : 'text-gray-400 hover:text-white'}`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-2 rounded-md transition-all ${viewMode === 'list' ? 'bg-purple-500 text-white' : 'text-gray-400 hover:text-white'}`}
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
+      <div className="space-y-4">
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
+          <Input
+            placeholder="Search tools... (e.g., 'option chain', 'swing', 'signals')"
+            className="pl-10 h-12 text-base bg-white/5 border-white/10 focus:border-purple-500/50 rounded-xl"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
-
-        {/* Category Tabs - Horizontal Scroll on Mobile */}
-        {!searchQuery && (
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
-            <Button
-              variant={activeCategory === 'all' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setActiveCategory('all')}
-              className={`whitespace-nowrap flex-shrink-0 ${activeCategory === 'all' ? 'bg-purple-500 hover:bg-purple-600' : 'bg-white/5 border-white/10 hover:bg-white/10'}`}
-            >
-              All Tools
-            </Button>
-            {toolCategories.map(cat => (
-              <Button
-                key={cat.id}
-                variant={activeCategory === cat.id ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setActiveCategory(cat.id)}
-                className={`gap-2 whitespace-nowrap flex-shrink-0 ${
-                  activeCategory === cat.id 
-                    ? `bg-gradient-to-r ${cat.color} border-0` 
-                    : 'bg-white/5 border-white/10 hover:bg-white/10'
-                }`}
-              >
-                <cat.icon className="w-4 h-4" />
-                <span className="hidden sm:inline">{cat.name}</span>
-                <span className="sm:hidden">{cat.name.split(' ')[0]}</span>
-              </Button>
-            ))}
-          </div>
-        )}
 
         {/* Search Results */}
         {filteredTools && (
           <div className="rounded-2xl border border-white/10 overflow-hidden" style={{ backgroundColor: 'rgba(255, 255, 255, 0.03)' }}>
-            <div className="p-4 border-b border-white/10">
+            <div className="p-4 border-b border-white/10 bg-gradient-to-r from-purple-500/20 to-blue-500/20">
               <h3 className="font-semibold flex items-center gap-2">
                 <Search className="w-4 h-4 text-purple-400" />
                 Search Results ({filteredTools.length})
               </h3>
             </div>
-            <div className="p-4">
+            <div className="p-3">
               {filteredTools.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {filteredTools.map(tool => (
-                    <ToolCard key={tool.id} tool={tool} />
-                  ))}
+                <div className="grid grid-cols-2 gap-2">
+                  {filteredTools.map((tool) => {
+                    const colors = getToolColors(tool.categoryColor);
+                    return (
+                      <div 
+                        key={tool.id}
+                        onClick={() => navigate(tool.path)}
+                        className="flex items-center gap-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 
+                          cursor-pointer transition-all active:scale-[0.98]"
+                      >
+                        <div className={`w-10 h-10 rounded-lg ${colors.bg} flex items-center justify-center`}>
+                          <tool.icon className={`w-5 h-5 ${colors.text}`} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="text-sm font-medium text-white truncate block">{tool.name}</span>
+                          <span className="text-xs text-gray-400">{tool.categoryName}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-8 text-gray-400">
@@ -297,44 +246,158 @@ function ToolsHub() {
           </div>
         )}
 
-        {/* Tool Categories */}
-        {!searchQuery && displayCategories.map(category => (
-          <div key={category.id} className="rounded-2xl border border-white/10 overflow-hidden" 
+        {/* Tree/Leader Style Layout */}
+        {!searchQuery && (
+          <div className="flex gap-0 rounded-2xl border border-white/10 overflow-hidden min-h-[500px]"
             style={{ backgroundColor: 'rgba(255, 255, 255, 0.02)' }}>
             
-            {/* Category Header */}
-            <div className={`p-4 sm:p-5 bg-gradient-to-r ${category.color}`}>
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-white/20 backdrop-blur-sm">
-                  <category.icon className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-white">{category.name}</h2>
-                  <p className="text-white/80 text-sm hidden sm:block">{category.description}</p>
-                </div>
-                <div className="ml-auto text-white/60 text-sm font-medium">
-                  {category.tools.length} tools
-                </div>
+            {/* Left Side - Category Menu */}
+            <div className="w-[140px] flex-shrink-0 border-r border-white/10 bg-black/20">
+              {/* All Tools Option */}
+              <div className="relative">
+                <button
+                  onClick={() => setSelectedCategory(null)}
+                  className={`w-full p-3 flex flex-col items-center gap-2 transition-all relative
+                    ${selectedCategory === null 
+                      ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white' 
+                      : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
+                >
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center
+                    ${selectedCategory === null ? 'bg-white/20' : 'bg-purple-500/20'}`}>
+                    <LayoutGrid className={`w-5 h-5 ${selectedCategory === null ? 'text-white' : 'text-purple-400'}`} />
+                  </div>
+                  <span className="text-[10px] font-medium text-center leading-tight">
+                    All Tools
+                  </span>
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold
+                    ${selectedCategory === null ? 'bg-white/20 text-white' : 'bg-white/10 text-gray-400'}`}>
+                    {allTools.length}
+                  </span>
+                </button>
+                {selectedCategory === null && (
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-0.5 bg-gradient-to-r from-white/50 to-white/20" />
+                )}
               </div>
+
+              {/* Category Buttons */}
+              {toolCategories.map((cat, index) => {
+                const Icon = cat.icon;
+                const isSelected = selectedCategory?.id === cat.id;
+                const colors = getToolColors(cat.color);
+                
+                return (
+                  <div key={cat.id} className="relative">
+                    <button
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`w-full p-3 flex flex-col items-center gap-2 transition-all relative
+                        ${isSelected 
+                          ? `bg-gradient-to-r ${cat.color} text-white` 
+                          : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
+                    >
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center
+                        ${isSelected ? 'bg-white/20' : colors.bg}`}>
+                        <Icon className={`w-5 h-5 ${isSelected ? 'text-white' : colors.text}`} />
+                      </div>
+                      <span className="text-[10px] font-medium text-center leading-tight">
+                        {cat.name.split(' ')[0]}
+                      </span>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold
+                        ${isSelected ? 'bg-white/20 text-white' : 'bg-white/10 text-gray-400'}`}>
+                        {cat.tools.length}
+                      </span>
+                    </button>
+                    {isSelected && (
+                      <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-0.5 bg-gradient-to-r from-white/50 to-white/20" />
+                    )}
+                  </div>
+                );
+              })}
             </div>
             
-            {/* Tools Grid */}
-            <div className="p-3 sm:p-4">
-              <div className={`grid gap-3 ${
-                viewMode === 'list' 
-                  ? 'grid-cols-1' 
-                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-              }`}>
-                {category.tools.map(tool => (
-                  <ToolCard key={tool.id} tool={tool} compact={viewMode === 'list'} />
-                ))}
+            {/* Right Side - Tools Grid */}
+            <div className="flex-1 p-4 overflow-y-auto">
+              {/* Category Header */}
+              <div className={`mb-4 p-4 rounded-xl bg-gradient-to-r ${selectedCategory ? selectedCategory.color : 'from-purple-500 to-blue-500'}`}>
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
+                    {selectedCategory ? (
+                      <selectedCategory.icon className="w-6 h-6 text-white" />
+                    ) : (
+                      <LayoutGrid className="w-6 h-6 text-white" />
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-white">
+                      {selectedCategory ? selectedCategory.name : 'All Tools'}
+                    </h2>
+                    <p className="text-white/70 text-xs">
+                      {selectedCategory ? selectedCategory.description : 'Browse all trading tools'}
+                    </p>
+                  </div>
+                  <div className="ml-auto">
+                    <span className="bg-white/20 text-white text-sm px-3 py-1 rounded-lg font-medium">
+                      {displayTools.length} tools
+                    </span>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Tools Grid with Leader Lines */}
+              <div className="relative">
+                {/* Vertical Leader Line */}
+                <div className="absolute left-5 top-0 bottom-0 w-px bg-gradient-to-b from-white/20 via-white/10 to-transparent" />
+                
+                <div className="space-y-2">
+                  {displayTools.map((tool, index) => {
+                    const toolColor = selectedCategory ? selectedCategory.color : tool.categoryColor;
+                    const colors = getToolColors(toolColor);
+                    return (
+                      <div key={tool.id} className="relative flex items-center">
+                        {/* Horizontal Leader Line */}
+                        <div className="absolute left-5 w-4 h-px bg-white/20" />
+                        
+                        {/* Tool Card */}
+                        <div 
+                          onClick={() => navigate(tool.path)}
+                          className={`ml-10 flex-1 flex items-center gap-3 p-3 rounded-xl border 
+                            ${colors.border} bg-white/5 hover:bg-white/10 
+                            cursor-pointer transition-all hover:translate-x-1 active:scale-[0.99]`}
+                        >
+                          {/* Tool Icon */}
+                          <div className={`w-11 h-11 rounded-xl ${colors.bg} flex items-center justify-center flex-shrink-0`}>
+                            <tool.icon className={`w-5 h-5 ${colors.text}`} />
+                          </div>
+                          
+                          {/* Tool Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-medium text-sm text-white">{tool.name}</span>
+                              <span className={`${tool.badgeColor} text-white text-[9px] px-1.5 py-0.5 rounded font-semibold`}>
+                                {tool.badge}
+                              </span>
+                              {!selectedCategory && (
+                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-gray-400">
+                                  {tool.categoryName}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-400 truncate">{tool.description}</p>
+                          </div>
+                          
+                          {/* Arrow */}
+                          <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
-        ))}
+        )}
         
         {/* Quick Stats Footer */}
-        <div className="flex flex-wrap items-center justify-center gap-6 py-6 text-sm text-gray-400">
+        <div className="flex flex-wrap items-center justify-center gap-6 py-4 text-sm text-gray-400">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-purple-400" />
             <span>{allTools.length} Total Tools</span>
