@@ -70,6 +70,7 @@ const toolCategories = [
     color: 'from-violet-500 to-purple-600',
     gradient: 'violet',
     tools: [
+      { id: 'nifty-strategies', name: 'Nifty Strategies', description: '10 algo trading strategies with backtesting', icon: Brain, path: '/tools/nifty-strategies', badge: 'NEW', badgeColor: 'bg-green-500', status: 'active' },
       { id: 'trade-signals', name: 'Trade Signals', description: 'Multi-factor trading signals', icon: Target, path: '/tools/trade-signals', badge: 'AI', badgeColor: 'bg-violet-500', status: 'active' },
       { id: 'signal-forge', name: 'Signal Forge', description: 'OI + Technical signals', icon: Zap, path: '/tools/signal-forge', badge: 'Pro', badgeColor: 'bg-purple-500', status: 'active' },
       { id: 'ai-screener', name: 'AI Screener', description: 'Natural language screening', icon: Brain, path: '/tools/ai-screener', badge: 'AI', badgeColor: 'bg-pink-500', status: 'active' },

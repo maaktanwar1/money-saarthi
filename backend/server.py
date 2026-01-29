@@ -20393,6 +20393,16 @@ except ImportError as e:
 except Exception as e:
     logging.error(f"❌ Error loading strategy routes: {e}")
 
+# ==================== NIFTY TRADING STRATEGIES ROUTES ====================
+try:
+    from routes.strategies import router as nifty_strategies_router
+    app.include_router(nifty_strategies_router)
+    logging.info("✅ Nifty Trading Strategies routes loaded successfully")
+except ImportError as e:
+    logging.warning(f"⚠️ Nifty Strategies routes not loaded: {e}")
+except Exception as e:
+    logging.error(f"❌ Error loading Nifty Strategies routes: {e}")
+
 # Include the router in the main app (MUST be after all routes are defined)
 app.include_router(api_router)
 

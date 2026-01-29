@@ -114,6 +114,9 @@ const StockOptionsScanner = lazy(() => import('./pages/StockOptionsScanner'));
 const MomentumOptionsStrategy = lazy(() => import('./pages/MomentumOptionsStrategy'));
 const WheelStrategy = lazy(() => import('./pages/WheelStrategy'));
 
+// Nifty Trading Strategies Tool
+const NiftyStrategies = lazy(() => import('./pages/NiftyStrategies'));
+
 // Lazy Loaded Pages - Other
 const IPODashboard = lazy(() => import('./pages/IPODashboard'));
 const CryptoPage = lazy(() => import('./pages/CryptoPage'));
@@ -246,6 +249,9 @@ function AppRouter() {
         <Route path="/tools/sector-scope" element={<PremiumRoute featureName="Sector Scope"><SectorScope /></PremiumRoute>} />
         <Route path="/tools/tax-calculator" element={<PremiumRoute featureName="Tax Calculator"><TaxCalculator /></PremiumRoute>} />
         <Route path="/tools/volatility-dashboard" element={<PremiumRoute featureName="Volatility Dashboard"><VolatilityDashboard /></PremiumRoute>} />
+        
+        {/* Nifty Trading Strategies Tool */}
+        <Route path="/tools/nifty-strategies" element={<PremiumRoute featureName="Nifty Strategies"><NiftyStrategies /></PremiumRoute>} />
         
         {/* Admin */}
         <Route path="/admin" element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
