@@ -192,72 +192,76 @@ export default function AdminPanel() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white p-4 md:p-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white p-3 sm:p-4 md:p-8">
+      {/* Header - Mobile Responsive */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 w-full sm:w-auto">
           <button 
             onClick={() => navigate('/')}
-            className="p-2 bg-white/10 rounded-lg hover:bg-white/20 transition-all"
+            className="p-2 bg-white/10 rounded-lg hover:bg-white/20 transition-all flex-shrink-0"
             data-testid="back-to-dashboard"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <MoneySaarthiLogo size="md" showText={true} />
-          <div className="ml-4">
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Shield className="w-6 h-6 text-purple-400" />
-              Admin Panel
+          <MoneySaarthiLogo size="sm" showText={false} className="sm:hidden" />
+          <MoneySaarthiLogo size="md" showText={true} className="hidden sm:flex" />
+          <div className="ml-2 sm:ml-4 flex-1 min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold flex items-center gap-2">
+              <Shield className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400" />
+              <span className="truncate">Admin Panel</span>
             </h1>
-            <p className="text-gray-400 text-sm">Manage users, settings & customization</p>
+            <p className="text-gray-400 text-xs sm:text-sm hidden sm:block">Manage users, settings & customization</p>
           </div>
         </div>
         <button 
           onClick={fetchData}
-          className="p-3 bg-white/10 rounded-lg hover:bg-white/20 transition-all"
+          className="p-2 sm:p-3 bg-white/10 rounded-lg hover:bg-white/20 transition-all self-end sm:self-auto"
           data-testid="refresh-admin"
         >
-          <RefreshCw className="w-5 h-5" />
+          <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
       </div>
 
-      {/* Admin Tabs */}
-      <div className="flex gap-3 mb-6">
+      {/* Admin Tabs - Mobile Scrollable */}
+      <div className="flex gap-2 sm:gap-3 mb-6 overflow-x-auto pb-2 -mx-3 px-3 sm:mx-0 sm:px-0 scrollbar-hide">
         <button
           onClick={() => setActiveTab('users')}
-          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2 sm:py-3 rounded-xl font-semibold transition-all whitespace-nowrap text-sm sm:text-base flex-shrink-0 ${
             activeTab === 'users'
               ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
               : 'bg-white/10 hover:bg-white/20'
           }`}
           data-testid="admin-tab-users"
         >
-          <Users className="w-5 h-5" />
-          User Management
+          <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span className="hidden sm:inline">User Management</span>
+          <span className="sm:hidden">Users</span>
         </button>
         <button
           onClick={() => setActiveTab('settings')}
-          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2 sm:py-3 rounded-xl font-semibold transition-all whitespace-nowrap text-sm sm:text-base flex-shrink-0 ${
             activeTab === 'settings'
               ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
               : 'bg-white/10 hover:bg-white/20'
           }`}
           data-testid="admin-tab-settings"
         >
-          <Palette className="w-5 h-5" />
-          Theme & Settings
+          <Palette className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span className="hidden sm:inline">Theme & Settings</span>
+          <span className="sm:hidden">Theme</span>
         </button>
         <button
           onClick={() => setActiveTab('strategy')}
-          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all ${
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2 sm:py-3 rounded-xl font-semibold transition-all whitespace-nowrap text-sm sm:text-base flex-shrink-0 ${
             activeTab === 'strategy'
               ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-white'
               : 'bg-white/10 hover:bg-white/20'
           }`}
           data-testid="admin-tab-strategy"
         >
-          <Zap className="w-5 h-5" />
-          Algo Trading
+          <Zap className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span className="hidden sm:inline">Algo Trading</span>
+          <span className="sm:hidden">Algo</span>
         </button>
       </div>
 
