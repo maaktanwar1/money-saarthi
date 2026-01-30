@@ -15437,15 +15437,31 @@ async def lifespan(app: FastAPI):
 app.router.lifespan_context = lifespan
 
 # CORS origins - allow all required domains
-cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000,https://moneysaarthi.in,https://www.moneysaarthi.in,https://moneysaarthi-3bf1c.web.app').split(',')
+cors_origins_default = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://moneysaarthi.in",
+    "https://www.moneysaarthi.in",
+    "https://moneysaarthi-3bf1c.web.app",
+    "https://moneysaarthi-3bf1c.firebaseapp.com"
+]
+cors_origins_env = os.environ.get('CORS_ORIGINS', '')
+if cors_origins_env:
+    cors_origins = cors_origins_env.split(',')
+else:
+    cors_origins = cors_origins_default
+
+# Log CORS origins for debugging
+print(f"🌐 CORS Origins: {cors_origins}")
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
     allow_origins=cors_origins,
-    allow_methods=["*"],
-    allow_headers=["*", "X-Session-ID", "Authorization", "Content-Type"],
-    expose_headers=["*", "X-Session-ID", "Set-Cookie"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=3600,
 )
 
 # Configure logging
