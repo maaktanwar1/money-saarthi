@@ -24,6 +24,11 @@ import json
 import httpx
 import yfinance as yf
 from concurrent.futures import ThreadPoolExecutor
+from dotenv import load_dotenv
+
+# Load .env file to get credentials
+ROOT_DIR = Path(__file__).parent.parent
+load_dotenv(ROOT_DIR / '.env')
 
 logger = logging.getLogger(__name__)
 
@@ -251,10 +256,12 @@ class UnifiedDataService:
     # ═══════════════════════════════════════════════════════════════════════════
     
     def _get_dhan_headers(self) -> Dict[str, str]:
-        """Get Dhan API headers"""
+        """Get Dhan API headers - requires BOTH access-token AND client-id"""
         return {
             "Content-Type": "application/json",
-            "access-token": DHAN_ACCESS_TOKEN
+            "Accept": "application/json",
+            "access-token": DHAN_ACCESS_TOKEN,
+            "client-id": DHAN_CLIENT_ID  # Required for market data endpoints
         }
     
     async def _dhan_rate_limit_wait(self, endpoint_type: str = "quote"):
@@ -316,36 +323,38 @@ class UnifiedDataService:
             result = response.json()
             stocks_data = {}
             
-            # Process response
+            # Process response - Dhan returns {"data":{"NSE_EQ":{"security_id":{...}}}}
             for segment, items in result.get("data", {}).items():
-                for item in items:
-                    security_id = str(item.get("security_id", item.get("securityId", "")))
-                    symbol = symbol_to_id.get(security_id)
-                    
-                    if symbol:
-                        ltp = item.get("LTP", item.get("ltp", 0))
-                        open_price = item.get("Open", item.get("open", 0))
-                        high = item.get("High", item.get("high", 0))
-                        low = item.get("Low", item.get("low", 0))
-                        prev_close = item.get("Close", item.get("close", open_price))
-                        volume = item.get("Volume", item.get("volume", 0))
+                # items is a dict with security_id as keys
+                if isinstance(items, dict):
+                    for security_id, item_data in items.items():
+                        symbol = symbol_to_id.get(str(security_id))
                         
-                        change = ltp - prev_close if prev_close else 0
-                        change_pct = (change / prev_close * 100) if prev_close else 0
-                        
-                        stocks_data[symbol] = {
-                            "symbol": symbol,
-                            "ltp": ltp,
-                            "open": open_price,
-                            "high": high,
-                            "low": low,
-                            "close": prev_close,
-                            "change": round(change, 2),
-                            "change_pct": round(change_pct, 2),
-                            "volume": volume,
-                            "data_source": "dhan",
-                            "timestamp": datetime.now().isoformat()
-                        }
+                        if symbol and isinstance(item_data, dict):
+                            ltp = item_data.get("last_price", 0)
+                            ohlc = item_data.get("ohlc", {})
+                            open_price = ohlc.get("open", 0)
+                            high = ohlc.get("high", 0)
+                            low = ohlc.get("low", 0)
+                            prev_close = ohlc.get("close", open_price)
+                            volume = item_data.get("volume", 0)
+                            
+                            change = ltp - prev_close if prev_close else 0
+                            change_pct = (change / prev_close * 100) if prev_close else 0
+                            
+                            stocks_data[symbol] = {
+                                "symbol": symbol,
+                                "ltp": ltp,
+                                "open": open_price,
+                                "high": high,
+                                "low": low,
+                                "close": prev_close,
+                                "change": round(change, 2),
+                                "change_pct": round(change_pct, 2),
+                                "volume": volume,
+                                "data_source": "dhan",
+                                "timestamp": datetime.now().isoformat()
+                            }
             
             logger.info(f"✅ Dhan: Fetched {len(stocks_data)} stocks")
             return stocks_data, True
