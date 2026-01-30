@@ -4,7 +4,8 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from starlette.websockets import WebSocketState
-from motor.motor_asyncio import AsyncIOMotorClient
+# Firestore replaces MongoDB
+# from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 import secrets
@@ -114,42 +115,36 @@ def convert_numpy_types(obj):
 # Google OAuth configuration
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 
-# MongoDB connection with error handling and auto-reconnect
-mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-db_name = os.environ.get('DB_NAME', 'money_saarthi')
-client = None
+# ═══════════════════════════════════════════════════════════════════════════════
+# FIRESTORE DATABASE (Google Cloud) - Replaces MongoDB
+# ═══════════════════════════════════════════════════════════════════════════════
 db = None
+_firestore_initialized = False
 
-def init_mongodb():
-    """Initialize MongoDB connection"""
-    global client, db
+def init_firestore():
+    """Initialize Firestore connection"""
+    global db, _firestore_initialized
     try:
-        client = AsyncIOMotorClient(
-            mongo_url, 
-            serverSelectionTimeoutMS=5000,
-            connectTimeoutMS=5000,
-            socketTimeoutMS=10000,
-            retryWrites=True,
-            retryReads=True
-        )
-        db = client[db_name]
-        logging.info(f"MongoDB configured: {mongo_url}/{db_name}")
+        from services.firestore_db import get_db, check_connection
+        db = get_db()
+        _firestore_initialized = True
+        logging.info("✅ Firestore database initialized")
         return True
     except Exception as e:
-        logging.error(f"MongoDB connection error: {e}")
-        client = None
+        logging.error(f"❌ Firestore connection error: {e}")
         db = None
+        _firestore_initialized = False
         return False
 
 # Initial connection
-init_mongodb()
+init_firestore()
 
 # Helper to check if database is available with auto-reconnect
 def require_db():
     """Check if database is available, attempt reconnect if not"""
     global db
     if db is None:
-        if init_mongodb():
+        if init_firestore():
             return db
         raise HTTPException(status_code=503, detail="Database unavailable")
     return db
@@ -158,7 +153,7 @@ async def safe_db_operation(operation, fallback=None):
     """Execute a database operation safely with error handling"""
     try:
         if db is None:
-            init_mongodb()
+            init_firestore()
             if db is None:
                 return fallback
         return await operation
@@ -201,7 +196,7 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    db_status = "connected" if db is not None else "disconnected"
+    db_status = "connected" if db is not None and _firestore_initialized else "disconnected"
     
     # Include unified service status
     unified_status = "unavailable"
@@ -217,8 +212,9 @@ async def health_check():
     return {
         "status": "healthy", 
         "service": "money-saarthi-api", 
-        "version": "2.2.0",  # Updated version
+        "version": "2.3.0",  # Updated version - Firestore migration
         "database": db_status,
+        "database_type": "firestore",
         "data_service": {
             "status": unified_status,
             "source": data_source,
