@@ -64,6 +64,21 @@ except ImportError as e:
     data_cache = None
     logging.warning(f"⚠️ Data cache not available: {e}")
 
+# Import UNIFIED DATA SERVICE - Single Source of Truth (Dhan Priority)
+try:
+    from services.unified_data_service import (
+        get_unified_service, 
+        UnifiedDataService,
+        fetch_stock_price,
+        fetch_multiple_prices,
+        get_option_chain as get_unified_option_chain
+    )
+    unified_service = get_unified_service()
+    logging.info("✅ Unified Data Service loaded (DHAN priority, Yahoo fallback)")
+except ImportError as e:
+    unified_service = None
+    logging.warning(f"⚠️ Unified Data Service not available: {e}")
+
 # Import real-time cache for tick-by-tick tools
 try:
     from services.realtime_cache import get_realtime_cache, realtime_cache
@@ -187,11 +202,94 @@ async def root():
 @app.get("/health")
 async def health_check():
     db_status = "connected" if db is not None else "disconnected"
-    return {"status": "healthy", "service": "money-saarthi-api", "version": "2.1.0", "database": db_status}
+    
+    # Include unified service status
+    unified_status = "unavailable"
+    data_source = "none"
+    stock_count = 0
+    
+    if unified_service:
+        cache_info = unified_service.get_cache_info()
+        unified_status = "ready" if cache_info["stock_count"] > 0 else "empty"
+        data_source = cache_info.get("data_source", "none")
+        stock_count = cache_info.get("stock_count", 0)
+    
+    return {
+        "status": "healthy", 
+        "service": "money-saarthi-api", 
+        "version": "2.2.0",  # Updated version
+        "database": db_status,
+        "data_service": {
+            "status": unified_status,
+            "source": data_source,
+            "stocks_cached": stock_count,
+            "dhan_enabled": unified_service._dhan_available if unified_service else False
+        }
+    }
 
 @api_router.get("/health")
 async def api_health_check():
     return {"status": "healthy", "service": "money-saarthi-api"}
+
+# ==================== DATA SOURCE STATUS ENDPOINT ====================
+@api_router.get("/data-source/status")
+async def get_data_source_status():
+    """
+    Get current data source status and configuration.
+    Shows which API (Dhan/Yahoo) is being used for data.
+    """
+    if not unified_service:
+        return {
+            "error": "Unified Data Service not available",
+            "fallback": "yahoo_finance"
+        }
+    
+    cache_info = unified_service.get_cache_info()
+    
+    return {
+        "primary_source": "dhan" if cache_info["dhan_enabled"] else "yahoo_finance",
+        "current_source": cache_info["data_source"],
+        "dhan_configured": cache_info["dhan_enabled"],
+        "cache_status": {
+            "stock_count": cache_info["stock_count"],
+            "last_fetch": cache_info["last_fetch"],
+            "last_dhan_success": cache_info["last_dhan_success"],
+            "last_yahoo_success": cache_info["last_yahoo_success"],
+            "is_stale": cache_info["is_stale"],
+            "is_fetching": cache_info["is_fetching"],
+            "seconds_since_fetch": cache_info["seconds_since_fetch"]
+        },
+        "scanners": cache_info["scanners"],
+        "configuration": {
+            "refresh_interval_minutes": 3,
+            "persist_days": 5,
+            "dhan_api_base": "https://api.dhan.co/v2",
+            "yahoo_library": "yfinance"
+        }
+    }
+
+@api_router.post("/data-source/refresh")
+async def refresh_data_source(force: bool = True):
+    """
+    Manually trigger a data refresh.
+    Will try Dhan first, then Yahoo.
+    """
+    if not unified_service:
+        raise HTTPException(status_code=503, detail="Unified Data Service not available")
+    
+    try:
+        await unified_service.fetch_all_stocks(force=force)
+        cache_info = unified_service.get_cache_info()
+        
+        return {
+            "status": "success",
+            "message": f"Fetched {cache_info['stock_count']} stocks from {cache_info['data_source']}",
+            "data_source": cache_info["data_source"],
+            "stock_count": cache_info["stock_count"],
+            "scanners": cache_info["scanners"]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Thread pool for blocking yfinance operations
 executor = ThreadPoolExecutor(max_workers=10)
@@ -7115,11 +7213,60 @@ async def fetch_enhanced_stock_data(symbol: str) -> Optional[Dict]:
 async def get_day_gainers():
     """
     Advanced Day Gainers Scanner
-    Finds stocks with strong upward momentum + volume confirmation
-    Uses cached data when available to prevent rate limiting.
+    Data Source: DHAN API (primary) → Yahoo Finance (fallback)
+    Uses unified cache for consistent data across the platform.
     """
     try:
-        # Use cache if available, otherwise fetch fresh
+        # ═══════════════════════════════════════════════════════════════════════
+        # PRIORITY 1: Use Unified Service (Dhan → Yahoo)
+        # ═══════════════════════════════════════════════════════════════════════
+        if unified_service:
+            # Ensure data is fresh
+            cache_info = unified_service.get_cache_info()
+            if cache_info["is_stale"] or cache_info["stock_count"] == 0:
+                await unified_service.fetch_all_stocks()
+            
+            # Get pre-computed gainers from unified cache
+            unified_gainers = unified_service.get_gainers(15)
+            
+            if unified_gainers:
+                gainers = []
+                for stock in unified_gainers:
+                    # Add trading scores
+                    score_data = calculate_day_trading_score({
+                        "symbol": stock["symbol"],
+                        "price": stock.get("ltp", 0),
+                        "change_pct": stock.get("change_pct", 0),
+                        "volume": stock.get("volume", 0),
+                        "volume_ratio": stock.get("volume_ratio", 1),
+                        "day_high": stock.get("high", 0),
+                        "day_low": stock.get("low", 0),
+                    })
+                    
+                    gainers.append({
+                        "symbol": str(stock["symbol"]),
+                        "name": str(stock.get("name", stock["symbol"])),
+                        "price": float(stock.get("ltp", 0)),
+                        "change": f"+{float(stock.get('change_pct', 0)):.2f}%",
+                        "change_pct": float(stock.get("change_pct", 0)),
+                        "volume": int(stock.get("volume", 0)),
+                        "volume_ratio": float(stock.get("volume_ratio", 1)),
+                        "day_trading_score": int(score_data.get("score", 0)),
+                        "score": int(score_data.get("score", 0)),
+                        "signal": str(score_data.get("signal", "WATCH")),
+                        "signal_color": str(score_data.get("signal_color", "#eab308")),
+                        "target": float(score_data.get("target", stock.get("ltp", 0) * 1.02)),
+                        "stop_loss": float(score_data.get("stop_loss", stock.get("ltp", 0) * 0.98)),
+                        "signals": [str(s) for s in score_data.get("signals", [])[:3]],
+                        "data_source": stock.get("data_source", "unified")
+                    })
+                
+                logging.info(f"📊 Day Gainers: {len(gainers)} stocks from {cache_info['data_source']}")
+                return gainers
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # FALLBACK: Legacy method (if unified service unavailable)
+        # ═══════════════════════════════════════════════════════════════════════
         results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:40])
         
         valid_results = [r for r in results if r is not None and r.get("change_pct", 0) > 0]
@@ -7166,39 +7313,95 @@ async def get_day_gainers():
 async def get_day_losers():
     """
     Advanced Day Losers Scanner v2.0
-    Identifies heavily sold stocks for:
-    1. Short-selling opportunities (with volume confirmation)
-    2. Reversal/bounce candidates (oversold + divergence)
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    SCORING METHODOLOGY (-100 to +100 scale):
-    ═══════════════════════════════════════════════════════════════════════════════
-    
-    BEARISH FACTORS (Short candidates):
-    - Heavy selling (>3% down) with high volume = distribution
-    - Near day low (<15% of range) = continued weakness
-    - Gap down not recovering = trend confirmation
-    
-    BULLISH FACTORS (Reversal candidates):
-    - Oversold bounce from day low with volume pickup
-    - Near day high despite negative close = recovery attempt
-    - RSI divergence setup (price lower, momentum higher)
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    ENTRY RULES FOR SHORTS:
-    - Entry: Below day low breakdown OR on pullback to VWAP
-    - Stop Loss: Day high or 1.5× ATR above entry
-    - Target: 2-3% below entry for intraday
-    - Time: Avoid shorting after 2 PM (short covering risk)
-    
-    ENTRY RULES FOR REVERSALS:
-    - Entry: After clear higher low formation
-    - Stop Loss: Below day low
-    - Target: Previous close or VWAP
-    ═══════════════════════════════════════════════════════════════════════════════
+    Data Source: DHAN API (primary) → Yahoo Finance (fallback)
+    Uses unified cache for consistent data across the platform.
     """
     try:
-        # Use cache if available
+        # ═══════════════════════════════════════════════════════════════════════
+        # PRIORITY 1: Use Unified Service (Dhan → Yahoo)
+        # ═══════════════════════════════════════════════════════════════════════
+        if unified_service:
+            cache_info = unified_service.get_cache_info()
+            if cache_info["is_stale"] or cache_info["stock_count"] == 0:
+                await unified_service.fetch_all_stocks()
+            
+            unified_losers = unified_service.get_losers(15)
+            
+            if unified_losers:
+                losers = []
+                for stock in unified_losers:
+                    price = stock.get("ltp", 0)
+                    change_pct = stock.get("change_pct", 0)
+                    volume_ratio = stock.get("volume_ratio", 1)
+                    day_high = stock.get("high", price)
+                    day_low = stock.get("low", price)
+                    open_price = stock.get("open", price)
+                    prev_close = stock.get("close", price)
+                    
+                    # Calculate metrics
+                    day_range = max(day_high - day_low, price * 0.001)
+                    range_position = (price - day_low) / day_range if day_range > 0 else 0.5
+                    gap_pct = ((open_price - prev_close) / prev_close * 100) if prev_close > 0 else 0
+                    
+                    # Calculate short score
+                    short_score = 0
+                    signals = []
+                    
+                    if change_pct < -4: short_score += 30; signals.append(f"🔴 Capitulation ({change_pct:.1f}%)")
+                    elif change_pct < -3: short_score += 25; signals.append(f"Heavy Selling ({change_pct:.1f}%)")
+                    elif change_pct < -2: short_score += 18; signals.append(f"Selling Pressure ({change_pct:.1f}%)")
+                    elif change_pct < -1: short_score += 10
+                    
+                    if volume_ratio > 2.5: short_score += 30; signals.append(f"💥 Distribution Volume ({volume_ratio:.1f}×)")
+                    elif volume_ratio > 1.8: short_score += 22; signals.append(f"Heavy Volume ({volume_ratio:.1f}×)")
+                    elif volume_ratio > 1.3: short_score += 12
+                    elif volume_ratio < 0.7: short_score -= 15
+                    
+                    if range_position < 0.10: short_score += 20; signals.append("📉 At Day's Low")
+                    elif range_position < 0.25: short_score += 15; signals.append("Lower Range")
+                    elif range_position > 0.75: short_score -= 20; signals.append("🔄 Recovery Attempt")
+                    
+                    # Determine signal
+                    if short_score >= 70 and volume_ratio > 1.5:
+                        signal, signal_color = "SHORT", "#ef4444"
+                    elif short_score >= 50 and volume_ratio > 1.2:
+                        signal, signal_color = "WEAK", "#f97316"
+                    elif range_position > 0.6 and change_pct < -1:
+                        signal, signal_color = "REVERSAL", "#22c55e"
+                    elif short_score >= 30:
+                        signal, signal_color = "WATCH", "#eab308"
+                    else:
+                        signal, signal_color = "AVOID", "#9ca3af"
+                    
+                    atr_estimate = day_range
+                    stop_loss = day_high + (atr_estimate * 0.2) if signal in ["SHORT", "WEAK"] else day_low - (atr_estimate * 0.2)
+                    target = price - (atr_estimate * 1.5) if signal in ["SHORT", "WEAK"] else prev_close
+                    
+                    losers.append({
+                        "symbol": str(stock["symbol"]),
+                        "name": str(stock.get("name", stock["symbol"])),
+                        "price": float(price),
+                        "change": f"{float(change_pct):.2f}%",
+                        "change_pct": float(change_pct),
+                        "volume": int(stock.get("volume", 0)),
+                        "volume_ratio": float(volume_ratio),
+                        "short_score": int(max(0, min(100, short_score))),
+                        "signal": str(signal),
+                        "signal_color": str(signal_color),
+                        "target": float(round(target, 2)),
+                        "stop_loss": float(round(stop_loss, 2)),
+                        "range_position": float(round(range_position * 100, 0)),
+                        "gap_pct": float(round(gap_pct, 2)),
+                        "signals": [str(s) for s in signals[:3]],
+                        "data_source": stock.get("data_source", "unified")
+                    })
+                
+                logging.info(f"📊 Day Losers: {len(losers)} stocks from {cache_info['data_source']}")
+                return losers
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # FALLBACK: Legacy method (if unified service unavailable)
+        # ═══════════════════════════════════════════════════════════════════════
         results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:40])
         
         valid_results = [r for r in results if r is not None and r.get("change_pct", 0) < 0]
@@ -7376,75 +7579,74 @@ async def get_day_losers():
 async def get_high_volume_scanner():
     """
     Advanced High Volume Scanner v2.0
+    Data Source: DHAN API (primary) → Yahoo Finance (fallback)
     Detects Institutional Activity Through Unusual Volume Patterns
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    PURPOSE:
-    ═══════════════════════════════════════════════════════════════════════════════
-    High volume is the #1 indicator of institutional activity in markets.
-    When big players (FIIs, DIIs, mutual funds) buy or sell, they MUST
-    transact large volumes. This scanner finds those footprints.
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    METHODOLOGY:
-    ═══════════════════════════════════════════════════════════════════════════════
-    
-    1. VOLUME RATIO CALCULATION
-       Volume Ratio = Today's Volume / 20-day Average Volume
-       
-       Interpretation:
-       - > 3.0× : Exceptional volume - major event (breakout/breakdown/news)
-       - > 2.0× : High volume - significant institutional activity
-       - > 1.5× : Above average - worth monitoring
-       - < 0.5× : Low volume - no conviction, avoid
-    
-    2. PRICE-VOLUME RELATIONSHIP (Key to interpretation)
-       
-       a) ACCUMULATION PATTERN (Bullish)
-          - Volume surge (>2×) + Price up (>1%) = Institutions buying
-          - Action: Look for entry on pullback
-       
-       b) DISTRIBUTION PATTERN (Bearish)
-          - Volume surge (>2×) + Price down (<-1%) = Institutions selling
-          - Action: Avoid fresh longs, consider shorts
-       
-       c) BREAKOUT SETUP
-          - Volume surge (>2.5×) + Price near day high (>90% range)
-          - Action: Enter on confirmation close above resistance
-       
-       d) CLIMAX / EXHAUSTION
-          - Extreme volume (>4×) + Extended move (>3% either direction)
-          - Action: Wait for pullback, don't chase
-    
-    3. VOLUME CONTEXT ANALYSIS
-       - Compare with average volume
-       - Check if volume matches the price move magnitude
-       - Identify divergences (big move on low volume = weak)
-    
-    ═══════════════════════════════════════════════════════════════════════════════
-    ENTRY/EXIT RULES:
-    ═══════════════════════════════════════════════════════════════════════════════
-    
-    FOR ACCUMULATION SIGNALS:
-    - Entry: On pullback to VWAP or 20 EMA next day
-    - Stop Loss: Below day's low
-    - Target: 3-5% or previous resistance
-    - Position Size: Standard (1-2% risk)
-    
-    FOR BREAKOUT SIGNALS:
-    - Entry: On close above day high (next candle)
-    - Stop Loss: Below breakout candle low
-    - Target: ATR × 2-3 projection
-    - Position Size: Reduced (0.5-1% risk) due to extended price
-    
-    FOR DISTRIBUTION/EXHAUSTION:
-    - Action: Avoid longs, exit existing longs if stop hit
-    - Do not short immediately; wait for rally to resistance
-    
-    ═══════════════════════════════════════════════════════════════════════════════
     """
     try:
-        # Use cache if available
+        # ═══════════════════════════════════════════════════════════════════════
+        # PRIORITY 1: Use Unified Service (Dhan → Yahoo)
+        # ═══════════════════════════════════════════════════════════════════════
+        if unified_service:
+            cache_info = unified_service.get_cache_info()
+            if cache_info["is_stale"] or cache_info["stock_count"] == 0:
+                await unified_service.fetch_all_stocks()
+            
+            unified_high_volume = unified_service.get_high_volume(20)
+            
+            if unified_high_volume:
+                processed_stocks = []
+                for stock in unified_high_volume:
+                    vol_ratio = stock.get("volume_ratio", 1)
+                    change_pct = stock.get("change_pct", 0)
+                    price = stock.get("ltp", 0)
+                    day_high = stock.get("high", price)
+                    day_low = stock.get("low", price)
+                    volume = stock.get("volume", 0)
+                    avg_volume = stock.get("avg_volume", 1)
+                    
+                    day_range = max(day_high - day_low, price * 0.001)
+                    range_position = (price - day_low) / day_range if day_range > 0 else 0.5
+                    
+                    # Signal classification
+                    if vol_ratio > 2.0 and change_pct > 1.0 and range_position > 0.6:
+                        signal, signal_color, action = "ACCUMULATION", "#22c55e", "BUY ON PULLBACK"
+                    elif vol_ratio > 2.5 and range_position > 0.85 and change_pct > 0.5:
+                        signal, signal_color, action = "BREAKOUT ALERT", "#8b5cf6", "WATCH FOR CLOSE"
+                    elif vol_ratio > 2.0 and change_pct < -1.0:
+                        signal, signal_color, action = "DISTRIBUTION", "#ef4444", "AVOID LONGS"
+                    elif vol_ratio > 3.5 and abs(change_pct) > 3.0:
+                        signal, signal_color, action = "CLIMAX MOVE", "#f97316", "WAIT FOR PULLBACK"
+                    else:
+                        signal, signal_color, action = "HIGH VOLUME", "#eab308", "MONITOR"
+                    
+                    processed_stocks.append({
+                        "symbol": str(stock["symbol"]),
+                        "name": str(stock.get("name", stock["symbol"])),
+                        "price": float(round(price, 2)),
+                        "change": f"{'+' if change_pct >= 0 else ''}{change_pct:.2f}%",
+                        "change_pct": float(round(change_pct, 2)),
+                        "volume": int(volume),
+                        "avg_volume": int(avg_volume),
+                        "volume_ratio": float(round(vol_ratio, 2)),
+                        "range_position": float(round(range_position * 100, 0)),
+                        "signal": str(signal),
+                        "signal_color": str(signal_color),
+                        "action": str(action),
+                        "data_source": stock.get("data_source", "unified")
+                    })
+                
+                sorted_stocks = sorted(processed_stocks, key=lambda x: x.get("volume_ratio", 1), reverse=True)
+                
+                logging.info(f"📊 High Volume: {len(sorted_stocks)} stocks from {cache_info['data_source']}")
+                return {
+                    "timestamp": datetime.now().isoformat(),
+                    "data_source": cache_info['data_source'],
+                    "stocks": sorted_stocks[:20]
+                }
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # FALLBACK: Legacy method (if unified service unavailable)
+        # ═══════════════════════════════════════════════════════════════════════
         results = await get_stocks_from_cache_or_fetch(FNO_STOCKS[:50])
         
         valid_results = [r for r in results if r is not None]
@@ -15164,20 +15366,40 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logging.error(f"Failed to start alert broadcaster: {e}")
     
-    # Initialize cache with fresh data and start auto-refresh (every 3 minutes)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    # UNIFIED DATA SERVICE - Primary Data Source (DHAN → Yahoo fallback)
+    # ═══════════════════════════════════════════════════════════════════════════════
+    try:
+        if unified_service:
+            # Fetch initial data (Dhan first, then Yahoo)
+            cache_info = unified_service.get_cache_info()
+            if cache_info["stock_count"] > 0:
+                logging.info(f"✅ Unified cache loaded: {cache_info['stock_count']} stocks from {cache_info['data_source']}")
+            else:
+                logging.info("📦 Unified cache empty, fetching data...")
+                await unified_service.fetch_all_stocks()
+                cache_info = unified_service.get_cache_info()
+                logging.info(f"✅ Fetched {cache_info['stock_count']} stocks from {cache_info['data_source']}")
+            
+            # Start auto-refresh (every 3 minutes)
+            unified_service.start_auto_refresh()
+            logging.info(f"🔄 Unified auto-refresh started (Dhan: {cache_info['dhan_enabled']})")
+    except Exception as e:
+        logging.error(f"Failed to initialize unified service: {e}")
+    
+    # Initialize legacy cache (for backward compatibility)
     try:
         if data_cache:
             # Check if cache is already valid (from file)
             if data_cache.is_cache_valid():
-                logging.info(f"✅ Cache loaded from file: {data_cache.get_cache_info()['stock_count']} stocks")
+                logging.info(f"✅ Legacy cache loaded from file: {data_cache.get_cache_info()['stock_count']} stocks")
             else:
-                logging.info("📦 Cache will be refreshed on first request or auto-refresh")
+                logging.info("📦 Legacy cache will be refreshed on first request")
             
             # Start auto-refresh every 3 minutes (runs in background)
             data_cache.start_auto_refresh(fetch_all_fno_stocks_for_cache)
-            logging.info("🔄 Cache auto-refresh started (every 3 minutes)")
     except Exception as e:
-        logging.error(f"Failed to initialize cache: {e}")
+        logging.error(f"Failed to initialize legacy cache: {e}")
     
     yield  # Server is running
     
@@ -15190,7 +15412,12 @@ async def lifespan(app: FastAPI):
         except asyncio.CancelledError:
             pass
     
-    # Stop cache auto-refresh
+    # Stop unified service auto-refresh
+    if unified_service:
+        unified_service.stop_auto_refresh()
+        await unified_service.close()
+    
+    # Stop legacy cache auto-refresh
     if data_cache:
         data_cache.stop_auto_refresh()
     
