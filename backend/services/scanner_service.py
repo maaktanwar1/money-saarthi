@@ -68,23 +68,23 @@ class ScannerService:
                 if score >= min_score:
                     # Calculate targets and stop loss
                     atr = stock.get("atr", 0)
-                    entry = stock.get("ltp", 0)
+                    entry = round(stock.get("ltp", 0), 2)
                     
                     results.append({
                         "symbol": stock.get("symbol"),
                         "security_id": stock.get("security_id"),
                         "ltp": entry,
-                        "change_percent": stock.get("change_percent", 0),
+                        "change_percent": round(stock.get("change_percent", 0), 2),
                         "volume": stock.get("volume", 0),
-                        "volume_ratio": details.get("volume_ratio", 0),
+                        "volume_ratio": round(details.get("volume_ratio", 0), 2),
                         "score": score,
                         "score_details": details,
                         "signal": "BUY",
                         "confidence": self._score_to_confidence(score),
                         "entry": entry,
-                        "stop_loss": round(entry - (1.5 * atr), 2) if atr else None,
-                        "target_1": round(entry + (1.5 * 1.5 * atr), 2) if atr else None,
-                        "target_2": round(entry + (2.5 * 1.5 * atr), 2) if atr else None,
+                        "stop_loss": round(entry - (1.5 * atr), 2) if atr else round(entry * 0.93, 2),
+                        "target_1": round(entry + (1.5 * 1.5 * atr), 2) if atr else round(entry * 1.05, 2),
+                        "target_2": round(entry + (2.5 * 1.5 * atr), 2) if atr else round(entry * 1.08, 2),
                         "risk_reward": "1:1.5 / 1:2.5",
                         "timestamp": datetime.now().isoformat()
                     })
@@ -248,21 +248,21 @@ class ScannerService:
                 
                 if score >= min_score:
                     atr = stock.get("atr", 0)
-                    entry = stock.get("ltp", 0)
+                    entry = round(stock.get("ltp", 0), 2)
                     
                     results.append({
                         "symbol": stock.get("symbol"),
                         "security_id": stock.get("security_id"),
                         "ltp": entry,
-                        "change_percent": stock.get("change_percent", 0),
+                        "change_percent": round(stock.get("change_percent", 0), 2),
                         "volume": stock.get("volume", 0),
                         "score": score,
                         "score_details": details,
                         "signal": signal_type,
                         "confidence": self._score_to_confidence(score),
                         "entry": entry,
-                        "stop_loss": round(entry + (1.5 * atr), 2) if signal_type == "SHORT" and atr else round(entry - (1 * atr), 2) if atr else None,
-                        "target_1": round(entry - (1.5 * atr), 2) if signal_type == "SHORT" and atr else round(entry + (2 * atr), 2) if atr else None,
+                        "stop_loss": round(entry + (1.5 * atr), 2) if signal_type == "SHORT" and atr else round(entry - (1 * atr), 2) if atr else round(entry * 1.03, 2) if signal_type == "SHORT" else round(entry * 0.97, 2),
+                        "target_1": round(entry - (1.5 * atr), 2) if signal_type == "SHORT" and atr else round(entry + (2 * atr), 2) if atr else round(entry * 0.95, 2) if signal_type == "SHORT" else round(entry * 1.05, 2),
                         "timestamp": datetime.now().isoformat()
                     })
             except Exception as e:
@@ -383,21 +383,21 @@ class ScannerService:
                 
                 if score >= min_score:
                     atr = stock.get("atr", 0)
-                    entry = stock.get("ltp", 0)
+                    entry = round(stock.get("ltp", 0), 2)
                     
                     results.append({
                         "symbol": stock.get("symbol"),
                         "security_id": stock.get("security_id"),
                         "ltp": entry,
-                        "change_percent": stock.get("change_percent", 0),
+                        "change_percent": round(stock.get("change_percent", 0), 2),
                         "score": score,
                         "score_details": details,
                         "trend": trend,
                         "signal": "BUY" if trend == "bullish" else "SHORT",
                         "confidence": self._score_to_confidence(score),
                         "entry": entry,
-                        "stop_loss": round(entry - (2 * atr), 2) if trend == "bullish" and atr else round(entry + (2 * atr), 2) if atr else None,
-                        "target": round(entry + (4 * atr), 2) if trend == "bullish" and atr else round(entry - (4 * atr), 2) if atr else None,
+                        "stop_loss": round(entry - (2 * atr), 2) if trend == "bullish" and atr else round(entry + (2 * atr), 2) if atr else round(entry * 0.95, 2) if trend == "bullish" else round(entry * 1.05, 2),
+                        "target": round(entry + (4 * atr), 2) if trend == "bullish" and atr else round(entry - (4 * atr), 2) if atr else round(entry * 1.10, 2) if trend == "bullish" else round(entry * 0.90, 2),
                         "holding_period": "5-10 days",
                         "timestamp": datetime.now().isoformat()
                     })
@@ -531,7 +531,7 @@ class ScannerService:
                     results.append({
                         "symbol": stock.get("symbol"),
                         "security_id": stock.get("security_id"),
-                        "ltp": stock.get("ltp"),
+                        "ltp": round(stock.get("ltp", 0), 2),
                         "mfi": analysis["mfi"],
                         "mfi_signal": analysis["mfi_signal"],
                         "divergence": analysis["divergence"],
@@ -702,8 +702,8 @@ class ScannerService:
                     results.append({
                         "symbol": stock.get("symbol"),
                         "security_id": stock.get("security_id"),
-                        "ltp": stock.get("ltp"),
-                        "change_percent": stock.get("change_percent", 0),
+                        "ltp": round(stock.get("ltp", 0), 2),
+                        "change_percent": round(stock.get("change_percent", 0), 2),
                         "volume": volume,
                         "avg_volume": avg_volume,
                         "volume_ratio": round(volume_ratio, 2),

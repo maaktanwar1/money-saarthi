@@ -251,14 +251,14 @@ async def health_check():
     return {
         "status": "healthy", 
         "service": "money-saarthi-api", 
-        "version": "2.3.0",  # Updated version - Firestore migration
+        "version": "2.4.0",  # Updated version - NSE India primary
         "database": db_status,
         "database_type": "firestore",
         "data_service": {
             "status": unified_status,
             "source": data_source,
             "stocks_cached": stock_count,
-            "dhan_enabled": unified_service._dhan_available if unified_service else False
+            "nse_enabled": True  # NSE India is always available
         }
     }
 
@@ -271,7 +271,7 @@ async def api_health_check():
 async def get_data_source_status():
     """
     Get current data source status and configuration.
-    Shows which API (Dhan/Yahoo) is being used for data.
+    Shows which API (NSE/Yahoo) is being used for data.
     """
     if not unified_service:
         return {
@@ -282,14 +282,14 @@ async def get_data_source_status():
     cache_info = unified_service.get_cache_info()
     
     return {
-        "primary_source": "dhan" if cache_info["dhan_enabled"] else "yahoo_finance",
+        "primary_source": "nse_india",
         "current_source": cache_info["data_source"],
-        "dhan_configured": cache_info["dhan_enabled"],
+        "nse_configured": cache_info.get("nse_enabled", True),
         "cache_status": {
             "stock_count": cache_info["stock_count"],
             "last_fetch": cache_info["last_fetch"],
-            "last_dhan_success": cache_info["last_dhan_success"],
-            "last_yahoo_success": cache_info["last_yahoo_success"],
+            "last_nse_success": cache_info.get("last_nse_success"),
+            "last_yahoo_success": cache_info.get("last_yahoo_success"),
             "is_stale": cache_info["is_stale"],
             "is_fetching": cache_info["is_fetching"],
             "seconds_since_fetch": cache_info["seconds_since_fetch"]
@@ -15898,19 +15898,16 @@ async def lifespan(app: FastAPI):
     # ═══════════════════════════════════════════════════════════════════════════════
     try:
         if unified_service:
-            # Fetch initial data (Dhan first, then Yahoo)
+            # Force fresh data fetch (no cache)
             cache_info = unified_service.get_cache_info()
-            if cache_info["stock_count"] > 0:
-                logging.info(f"✅ Unified cache loaded: {cache_info['stock_count']} stocks from {cache_info['data_source']}")
-            else:
-                logging.info("📦 Unified cache empty, fetching data...")
-                await unified_service.fetch_all_stocks()
-                cache_info = unified_service.get_cache_info()
-                logging.info(f"✅ Fetched {cache_info['stock_count']} stocks from {cache_info['data_source']}")
+            logging.info("📦 Fetching fresh data from NSE India...")
+            await unified_service.fetch_all_stocks(force=True)
+            cache_info = unified_service.get_cache_info()
+            logging.info(f"✅ Fetched {cache_info['stock_count']} stocks from {cache_info['data_source']}")
             
             # Start auto-refresh (every 3 minutes)
             unified_service.start_auto_refresh()
-            logging.info(f"🔄 Unified auto-refresh started (Dhan: {cache_info['dhan_enabled']})")
+            logging.info(f"🔄 Unified auto-refresh started (NSE primary)")
     except Exception as e:
         logging.error(f"Failed to initialize unified service: {e}")
     

@@ -3,12 +3,12 @@ Unified Data Service - Single Source of Truth for Money Saarthi
 ===============================================================
 
 PRIORITY ORDER:
-1. DHAN API (Primary) - Live data with Greeks, OI, IV
-2. Yahoo Finance (Fallback) - Free data when Dhan unavailable
+1. NSE India API (Primary) - Official NSE data
+2. Yahoo Finance (Fallback) - Free data when NSE unavailable
 
 This service:
-- Fetches data from Dhan first
-- Falls back to Yahoo Finance if Dhan fails/unavailable
+- Fetches data from NSE India first
+- Falls back to Yahoo Finance if NSE fails/unavailable
 - Caches all data centrally
 - Auto-refreshes every 3 minutes
 - Persists data for 5 days
@@ -36,10 +36,9 @@ logger = logging.getLogger(__name__)
 # CONFIGURATION
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# Dhan API Configuration
-DHAN_BASE_URL = "https://api.dhan.co/v2"
-DHAN_ACCESS_TOKEN = os.getenv("DHAN_ACCESS_TOKEN", "")
-DHAN_CLIENT_ID = os.getenv("DHAN_CLIENT_ID", "")
+# NSE India API Configuration
+NSE_BASE_URL = "https://www.nseindia.com"
+NSE_API_URL = "https://www.nseindia.com/api"
 
 # Cache Configuration
 CACHE_DIR = Path(__file__).parent.parent / "cache"
@@ -144,8 +143,8 @@ class UnifiedDataService:
     Single source of truth for all market data.
     
     Priority:
-    1. Dhan API (if credentials available)
-    2. Yahoo Finance (fallback)
+    1. NSE India API (Primary - Official data)
+    2. Yahoo Finance (Fallback)
     
     Features:
     - Central cache for all data
@@ -155,6 +154,15 @@ class UnifiedDataService:
     """
     
     _instance = None
+    
+    # NSE Headers for API requests
+    NSE_HEADERS = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/json, text/plain, */*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Connection': 'keep-alive',
+        'Referer': 'https://www.nseindia.com/'
+    }
     
     def __new__(cls):
         if cls._instance is None:
@@ -180,7 +188,7 @@ class UnifiedDataService:
             },
             "meta": {
                 "last_fetch": None,
-                "last_dhan_success": None,
+                "last_nse_success": None,
                 "last_yahoo_success": None,
                 "data_source": None,
                 "stock_count": 0
@@ -192,17 +200,17 @@ class UnifiedDataService:
         self._fetch_lock = asyncio.Lock()  # Lock for thread-safe fetching
         self._auto_refresh_task = None
         self._http_client = None
-        self._dhan_available = bool(DHAN_ACCESS_TOKEN)
+        self._nse_cookies = {}
         
-        # Rate limiting for Dhan
-        self._last_dhan_call = 0
-        self._dhan_rate_limit = asyncio.Lock()
+        # Rate limiting for NSE
+        self._last_nse_call = 0
+        self._nse_rate_limit = asyncio.Lock()
         
         # Load cached data on startup
         self._load_from_file()
         
         self._initialized = True
-        logger.info(f"✅ UnifiedDataService initialized. Dhan: {'enabled' if self._dhan_available else 'disabled'}")
+        logger.info(f"✅ UnifiedDataService initialized with NSE India as primary source")
     
     # ═══════════════════════════════════════════════════════════════════════════
     # FILE PERSISTENCE
@@ -253,216 +261,214 @@ class UnifiedDataService:
             self._http_client = None
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # DHAN API METHODS
+    # NSE INDIA API METHODS
     # ═══════════════════════════════════════════════════════════════════════════
     
-    def _get_dhan_headers(self) -> Dict[str, str]:
-        """Get Dhan API headers - requires BOTH access-token AND client-id"""
-        return {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "access-token": DHAN_ACCESS_TOKEN,
-            "client-id": DHAN_CLIENT_ID  # Required for market data endpoints
-        }
+    async def _get_nse_cookies(self) -> Dict[str, str]:
+        """Get session cookies from NSE for API access"""
+        try:
+            await self._ensure_client()
+            response = await self._http_client.get(
+                NSE_BASE_URL,
+                headers=self.NSE_HEADERS,
+                follow_redirects=True
+            )
+            self._nse_cookies = dict(response.cookies)
+            return self._nse_cookies
+        except Exception as e:
+            logger.error(f"Error getting NSE cookies: {e}")
+            return {}
     
-    async def _dhan_rate_limit_wait(self, endpoint_type: str = "quote"):
-        """Enforce Dhan rate limits"""
-        async with self._dhan_rate_limit:
+    async def _nse_rate_limit_wait(self):
+        """Enforce NSE rate limits - 1 request per second"""
+        async with self._nse_rate_limit:
             now = datetime.now().timestamp()
-            if endpoint_type == "option_chain":
-                wait_time = 3 - (now - self._last_dhan_call)  # 1 req/3sec
-            else:
-                wait_time = 1 - (now - self._last_dhan_call)  # 1 req/sec
+            wait_time = 1 - (now - self._last_nse_call)
             
             if wait_time > 0:
                 await asyncio.sleep(wait_time)
-            self._last_dhan_call = datetime.now().timestamp()
+            self._last_nse_call = datetime.now().timestamp()
     
-    async def _fetch_from_dhan(self, symbols: List[str]) -> Tuple[Dict[str, Any], bool]:
+    async def _fetch_from_nse(self, index_name: str = "NIFTY 50") -> Tuple[Dict[str, Any], bool]:
         """
-        Fetch stock data from Dhan API
+        Fetch stock data from NSE India API
         
         Returns:
             Tuple of (data dict, success bool)
         """
-        if not self._dhan_available:
-            return {}, False
-        
         await self._ensure_client()
         
         try:
-            # Build request for LTP data
-            nse_eq_ids = []
-            symbol_to_id = {}
-            
-            for symbol in symbols:
-                if symbol in DHAN_SYMBOL_MAP:
-                    info = DHAN_SYMBOL_MAP[symbol]
-                    if info["exchange_segment"] == "NSE_EQ":
-                        nse_eq_ids.append(int(info["security_id"]))
-                        symbol_to_id[info["security_id"]] = symbol
-            
-            if not nse_eq_ids:
-                return {}, False
+            # Get fresh cookies
+            if not self._nse_cookies:
+                await self._get_nse_cookies()
             
             # Rate limit
-            await self._dhan_rate_limit_wait("quote")
+            await self._nse_rate_limit_wait()
             
-            # Fetch OHLC data
-            request_data = {"NSE_EQ": nse_eq_ids}
+            # Fetch index stocks data
+            url = f"{NSE_API_URL}/equity-stockIndices"
             
-            response = await self._http_client.post(
-                f"{DHAN_BASE_URL}/marketfeed/ohlc",
-                headers=self._get_dhan_headers(),
-                json=request_data
+            response = await self._http_client.get(
+                url,
+                params={"index": index_name},
+                headers=self.NSE_HEADERS,
+                cookies=self._nse_cookies
             )
             
             if response.status_code != 200:
-                logger.warning(f"Dhan API error: {response.status_code}")
+                logger.warning(f"NSE API error: {response.status_code}")
+                # Try refreshing cookies
+                await self._get_nse_cookies()
                 return {}, False
             
             result = response.json()
             stocks_data = {}
             
-            # Process response - Dhan returns {"data":{"NSE_EQ":{"security_id":{...}}}}
-            for segment, items in result.get("data", {}).items():
-                # items is a dict with security_id as keys
-                if isinstance(items, dict):
-                    for security_id, item_data in items.items():
-                        symbol = symbol_to_id.get(str(security_id))
-                        
-                        if symbol and isinstance(item_data, dict):
-                            ltp = item_data.get("last_price", 0)
-                            ohlc = item_data.get("ohlc", {})
-                            open_price = ohlc.get("open", 0)
-                            high = ohlc.get("high", 0)
-                            low = ohlc.get("low", 0)
-                            prev_close = ohlc.get("close", open_price)
-                            volume = item_data.get("volume", 0)
-                            
-                            change = ltp - prev_close if prev_close else 0
-                            change_pct = (change / prev_close * 100) if prev_close else 0
-                            
-                            stocks_data[symbol] = {
-                                "symbol": symbol,
-                                "ltp": ltp,
-                                "open": open_price,
-                                "high": high,
-                                "low": low,
-                                "close": prev_close,
-                                "change": round(change, 2),
-                                "change_pct": round(change_pct, 2),
-                                "volume": volume,
-                                "data_source": "dhan",
-                                "timestamp": datetime.now().isoformat()
-                            }
+            # Process NSE response
+            for item in result.get("data", []):
+                symbol = item.get("symbol", "")
+                if not symbol or symbol == index_name:
+                    continue
+                
+                ltp = item.get("lastPrice", 0)
+                open_price = item.get("open", 0)
+                high = item.get("dayHigh", 0)
+                low = item.get("dayLow", 0)
+                prev_close = item.get("previousClose", 0)
+                change = item.get("change", 0)
+                change_pct = item.get("pChange", 0)
+                volume = item.get("totalTradedVolume", 0)
+                
+                stocks_data[symbol] = {
+                    "symbol": symbol,
+                    "ltp": round(ltp, 2),
+                    "open": round(open_price, 2),
+                    "high": round(high, 2),
+                    "low": round(low, 2),
+                    "prev_close": round(prev_close, 2),
+                    "close": round(prev_close, 2),
+                    "change": round(change, 2),
+                    "change_percent": round(change_pct, 2),
+                    "change_pct": round(change_pct, 2),
+                    "volume": volume,
+                    "avg_volume": volume,  # NSE doesn't provide avg, use current
+                    "data_source": "nse_india",
+                    "timestamp": datetime.now().isoformat()
+                }
             
-            logger.info(f"✅ Dhan: Fetched {len(stocks_data)} stocks")
+            logger.info(f"✅ NSE India: Fetched {len(stocks_data)} stocks from {index_name}")
             return stocks_data, True
             
         except Exception as e:
-            logger.error(f"Dhan fetch error: {e}")
+            logger.error(f"NSE fetch error: {e}")
             return {}, False
     
-    async def fetch_option_chain_from_dhan(self, symbol: str, expiry: str = None) -> Dict[str, Any]:
-        """Fetch option chain from Dhan API"""
-        if not self._dhan_available:
-            return {}
+    async def _fetch_all_fno_from_nse(self) -> Tuple[Dict[str, Any], bool]:
+        """Fetch all F&O stocks by fetching multiple indices"""
+        all_stocks = {}
+        success = False
         
+        # Fetch from multiple indices to get all F&O stocks
+        indices = ["NIFTY 50", "NIFTY NEXT 50", "NIFTY BANK", "NIFTY MIDCAP 50"]
+        
+        for index in indices:
+            try:
+                stocks, ok = await self._fetch_from_nse(index)
+                if ok:
+                    all_stocks.update(stocks)
+                    success = True
+                await asyncio.sleep(0.5)  # Small delay between requests
+            except Exception as e:
+                logger.error(f"Error fetching {index}: {e}")
+        
+        logger.info(f"✅ NSE India Total: {len(all_stocks)} unique stocks")
+        return all_stocks, success
+    
+    async def fetch_option_chain_from_nse(self, symbol: str) -> Dict[str, Any]:
+        """Fetch option chain from NSE India API"""
         await self._ensure_client()
         
         try:
-            symbol_info = DHAN_SYMBOL_MAP.get(symbol.upper())
-            if not symbol_info:
-                return {}
+            # Get fresh cookies
+            if not self._nse_cookies:
+                await self._get_nse_cookies()
             
-            await self._dhan_rate_limit_wait("option_chain")
+            await self._nse_rate_limit_wait()
             
-            # Get expiry list if not provided
-            if not expiry:
-                expiry_data = {
-                    "UnderlyingScrip": int(symbol_info["security_id"]),
-                    "ExchangeSegment": symbol_info["exchange_segment"]
-                }
-                
-                response = await self._http_client.post(
-                    f"{DHAN_BASE_URL}/optionchain/expirylist",
-                    headers=self._get_dhan_headers(),
-                    json=expiry_data
-                )
-                
-                if response.status_code == 200:
-                    expiries = response.json().get("data", [])
-                    expiry = expiries[0] if expiries else None
+            # Determine endpoint based on symbol
+            if symbol.upper() in ['NIFTY', 'BANKNIFTY', 'FINNIFTY', 'MIDCPNIFTY']:
+                endpoint = f"{NSE_API_URL}/option-chain-indices"
+            else:
+                endpoint = f"{NSE_API_URL}/option-chain-equities"
             
-            if not expiry:
-                return {}
-            
-            # Fetch option chain
-            await self._dhan_rate_limit_wait("option_chain")
-            
-            chain_data = {
-                "UnderlyingScrip": int(symbol_info["security_id"]),
-                "ExchangeSegment": symbol_info["exchange_segment"],
-                "Expiry": expiry
-            }
-            
-            response = await self._http_client.post(
-                f"{DHAN_BASE_URL}/optionchain",
-                headers=self._get_dhan_headers(),
-                json=chain_data
+            response = await self._http_client.get(
+                endpoint,
+                params={"symbol": symbol.upper()},
+                headers=self.NSE_HEADERS,
+                cookies=self._nse_cookies
             )
             
-            if response.status_code == 200:
-                result = response.json()
-                option_data = result.get("data", {})
-                
-                processed = {
-                    "symbol": symbol,
-                    "expiry": expiry,
-                    "underlying_price": option_data.get("UnderlyingPrice", 0),
-                    "timestamp": datetime.now().isoformat(),
-                    "data_source": "dhan",
-                    "strikes": []
+            if response.status_code != 200:
+                logger.warning(f"NSE Option Chain API error: {response.status_code}")
+                await self._get_nse_cookies()  # Refresh cookies
+                return {}
+            
+            result = response.json()
+            records = result.get("records", {})
+            
+            processed = {
+                "symbol": symbol.upper(),
+                "expiry_dates": records.get("expiryDates", []),
+                "underlying_price": records.get("underlyingValue", 0),
+                "timestamp": datetime.now().isoformat(),
+                "data_source": "nse_india",
+                "strikes": []
+            }
+            
+            for item in records.get("data", []):
+                strike = {
+                    "strike_price": item.get("strikePrice", 0),
+                    "expiry_date": item.get("expiryDate", ""),
+                    "call": {},
+                    "put": {}
                 }
                 
-                for strike_data in option_data.get("Data", []):
-                    strike = {
-                        "strike_price": strike_data.get("StrikePrice", 0),
-                        "call": {
-                            "oi": strike_data.get("CE_OI", 0),
-                            "oi_change": strike_data.get("CE_OI_Change", 0),
-                            "volume": strike_data.get("CE_Volume", 0),
-                            "ltp": strike_data.get("CE_LTP", 0),
-                            "iv": strike_data.get("CE_IV", 0),
-                            "delta": strike_data.get("CE_Delta", 0),
-                            "gamma": strike_data.get("CE_Gamma", 0),
-                            "theta": strike_data.get("CE_Theta", 0),
-                            "vega": strike_data.get("CE_Vega", 0),
-                        },
-                        "put": {
-                            "oi": strike_data.get("PE_OI", 0),
-                            "oi_change": strike_data.get("PE_OI_Change", 0),
-                            "volume": strike_data.get("PE_Volume", 0),
-                            "ltp": strike_data.get("PE_LTP", 0),
-                            "iv": strike_data.get("PE_IV", 0),
-                            "delta": strike_data.get("PE_Delta", 0),
-                            "gamma": strike_data.get("PE_Gamma", 0),
-                            "theta": strike_data.get("PE_Theta", 0),
-                            "vega": strike_data.get("PE_Vega", 0),
-                        }
+                # Process CE (Call)
+                if item.get("CE"):
+                    ce = item["CE"]
+                    strike["call"] = {
+                        "oi": ce.get("openInterest", 0),
+                        "oi_change": ce.get("changeinOpenInterest", 0),
+                        "volume": ce.get("totalTradedVolume", 0),
+                        "ltp": ce.get("lastPrice", 0),
+                        "iv": ce.get("impliedVolatility", 0),
+                        "bid": ce.get("bidprice", 0),
+                        "ask": ce.get("askPrice", 0),
                     }
-                    processed["strikes"].append(strike)
                 
-                # Cache it
-                self._cache["option_chains"][symbol] = processed
-                logger.info(f"✅ Dhan: Fetched option chain for {symbol}")
-                return processed
+                # Process PE (Put)
+                if item.get("PE"):
+                    pe = item["PE"]
+                    strike["put"] = {
+                        "oi": pe.get("openInterest", 0),
+                        "oi_change": pe.get("changeinOpenInterest", 0),
+                        "volume": pe.get("totalTradedVolume", 0),
+                        "ltp": pe.get("lastPrice", 0),
+                        "iv": pe.get("impliedVolatility", 0),
+                        "bid": pe.get("bidprice", 0),
+                        "ask": pe.get("askPrice", 0),
+                    }
+                
+                processed["strikes"].append(strike)
             
-            return {}
+            # Cache it
+            self._cache["option_chains"][symbol.upper()] = processed
+            logger.info(f"✅ NSE India: Fetched option chain for {symbol}")
+            return processed
             
         except Exception as e:
-            logger.error(f"Dhan option chain error: {e}")
+            logger.error(f"NSE option chain error: {e}")
             return {}
     
     # ═══════════════════════════════════════════════════════════════════════════
@@ -550,7 +556,7 @@ class UnifiedDataService:
     
     async def fetch_all_stocks(self, symbols: List[str] = None, force: bool = False) -> Dict[str, Any]:
         """
-        Fetch stock data with DHAN FIRST priority, fallback to Yahoo.
+        Fetch stock data with NSE INDIA FIRST priority, fallback to Yahoo.
         
         Args:
             symbols: List of symbols to fetch (default: FNO_STOCKS)
@@ -579,24 +585,24 @@ class UnifiedDataService:
         
         try:
             # ═══════════════════════════════════════════════════════════════════
-            # PRIORITY 1: TRY DHAN FIRST
+            # PRIORITY 1: TRY NSE INDIA FIRST (Official Data)
             # ═══════════════════════════════════════════════════════════════════
-            if self._dhan_available:
-                logger.info("🔄 Fetching from DHAN (primary)...")
-                dhan_data, dhan_success = await self._fetch_from_dhan(symbols)
-                
-                if dhan_success and dhan_data:
-                    stocks_data.update(dhan_data)
-                    data_source = "dhan"
-                    self._cache["meta"]["last_dhan_success"] = datetime.now().isoformat()
+            logger.info("🔄 Fetching from NSE India (primary)...")
+            nse_data, nse_success = await self._fetch_all_fno_from_nse()
+            
+            if nse_success and nse_data:
+                stocks_data.update(nse_data)
+                data_source = "nse_india"
+                self._cache["meta"]["last_nse_success"] = datetime.now().isoformat()
             
             # ═══════════════════════════════════════════════════════════════════
             # PRIORITY 2: FALLBACK TO YAHOO FOR MISSING SYMBOLS
             # ═══════════════════════════════════════════════════════════════════
             missing_symbols = [s for s in symbols if s not in stocks_data]
             
-            if missing_symbols:
-                logger.info(f"🔄 Fetching {len(missing_symbols)} missing stocks from Yahoo...")
+            if missing_symbols and len(missing_symbols) > len(symbols) // 2:
+                # NSE failed or returned very few stocks, use Yahoo as backup
+                logger.info(f"🔄 NSE returned few stocks, using Yahoo for {len(missing_symbols)} stocks...")
                 yahoo_data, yahoo_success = await self._fetch_from_yahoo(missing_symbols)
                 
                 if yahoo_success:
@@ -604,7 +610,7 @@ class UnifiedDataService:
                     if not data_source:
                         data_source = "yahoo_finance"
                     else:
-                        data_source = "dhan+yahoo"
+                        data_source = "nse+yahoo"
                     self._cache["meta"]["last_yahoo_success"] = datetime.now().isoformat()
             
             # ═══════════════════════════════════════════════════════════════════
@@ -706,11 +712,11 @@ class UnifiedDataService:
             "stock_count": meta.get("stock_count", 0),
             "data_source": meta.get("data_source", "none"),
             "last_fetch": meta.get("last_fetch"),
-            "last_dhan_success": meta.get("last_dhan_success"),
+            "last_nse_success": meta.get("last_nse_success"),
             "last_yahoo_success": meta.get("last_yahoo_success"),
             "seconds_since_fetch": round(time_since),
             "is_stale": time_since > CACHE_REFRESH_MINUTES * 60,
-            "dhan_enabled": self._dhan_available,
+            "nse_enabled": True,  # NSE is always available (no credentials needed)
             "is_fetching": self._is_fetching,
             "scanners": {
                 "gainers": len(self._cache.get("scanners", {}).get("gainers", [])),
@@ -807,12 +813,12 @@ async def fetch_multiple_prices(symbols: List[str]) -> Dict[str, Dict]:
     return result
 
 
-async def get_option_chain(symbol: str, expiry: str = None) -> Dict[str, Any]:
-    """Quick helper to get option chain (Dhan priority)"""
+async def get_option_chain(symbol: str) -> Dict[str, Any]:
+    """Quick helper to get option chain from NSE India"""
     service = get_unified_service()
     
-    # Try to fetch from Dhan
-    chain = await service.fetch_option_chain_from_dhan(symbol, expiry)
+    # Try to fetch from NSE India
+    chain = await service.fetch_option_chain_from_nse(symbol)
     if chain:
         return chain
     
