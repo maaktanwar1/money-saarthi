@@ -1,6 +1,16 @@
-# Money Saarthi - Your Smart Financial Companion
+# Money Saarthi 5 - Your Smart Financial Companion
 
+**Version:** 5.0 (Clean Build - Google Cloud)  
 **Tagline:** Your Smart Financial Companion for F&O Trading
+
+## 🏗️ Architecture
+
+```
+Frontend: Firebase Hosting (moneysaarthi.in)
+Backend:  Google Cloud Run (asia-south1)
+Database: Google Cloud Firestore
+Data:     Dhan API → Yahoo Finance fallback
+```
 
 ## 🎯 What is Money Saarthi?
 

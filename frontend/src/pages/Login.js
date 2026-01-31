@@ -5,8 +5,9 @@ import {
   Layers, Brain, Users, Gift, ChevronRight, Sparkles
 } from 'lucide-react';
 import MoneySaarthiLogo from '../components/MoneySaarthiLogo';
+import { convertReferral } from '../services/ReferralService';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '517321998192-gu0hj5qc1chlau76fvkqrndslfvrh9ja.apps.googleusercontent.com';
 
 // Features showcase
@@ -74,6 +75,8 @@ export default function Login() {
       if (data.user) {
         localStorage.setItem('user', JSON.stringify(data.user));
         if (data.session_id) localStorage.setItem('session_id', data.session_id);
+        // Track referral conversion
+        convertReferral(data.user.user_id, data.user.email);
         window.location.href = '/';
       }
     } catch (err) {
@@ -104,6 +107,8 @@ export default function Login() {
       if (data.user) {
         localStorage.setItem('user', JSON.stringify(data.user));
         if (data.session_id) localStorage.setItem('session_id', data.session_id);
+        // Track referral conversion for email signup
+        convertReferral(data.user.user_id, data.user.email);
         window.location.href = '/';
       }
     } catch (err) {

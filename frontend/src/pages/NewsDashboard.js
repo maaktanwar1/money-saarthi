@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
 
-const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 const NewsDashboard = () => {
   const [activeTab, setActiveTab] = useState('live-feed');

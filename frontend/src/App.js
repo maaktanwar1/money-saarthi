@@ -6,6 +6,7 @@ import { ThemeProvider } from './components/ThemeProvider';
 import { WebSocketProvider } from './context/WebSocketContext';
 import { DataProvider } from './store/DataProvider';
 import ErrorBoundary from './components/ErrorBoundary';
+import ShareButton from './components/ShareButton';
 import './App.css';
 
 // Create React Query client
@@ -20,9 +21,9 @@ const queryClient = new QueryClient({
   },
 });
 
-// Loading Component
+// Loading Component - Emergent
 const PageLoader = () => (
-  <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+  <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
     <div className="w-10 h-10 border-4 border-violet-500/30 border-t-violet-500 rounded-full animate-spin" />
   </div>
 );
@@ -122,6 +123,9 @@ const WheelStrategy = lazy(() => import('./pages/WheelStrategy'));
 // Nifty Trading Strategies Tool
 const NiftyStrategies = lazy(() => import('./pages/NiftyStrategies'));
 
+// Trade Algo - Auto-fetch trades & AI suggestions
+const TradeAlgo = lazy(() => import('./pages/tools/TradeAlgo'));
+
 // Lazy Loaded Pages - Other
 const IPODashboard = lazy(() => import('./pages/IPODashboard'));
 const CryptoPage = lazy(() => import('./pages/CryptoPage'));
@@ -134,6 +138,7 @@ const AdminPanel = lazy(() => import('./pages/AdminPanel'));
 
 // Lazy Loaded Pages - Legal & Security
 const SecuritySettings = lazy(() => import('./pages/SecuritySettings'));
+const UserSettings = lazy(() => import('./pages/UserSettings'));
 import { SEBIDisclaimerPage, PrivacyPolicyPage, TermsOfServicePage } from './pages/LegalPages';
 import UpstoxCallback from './pages/UpstoxCallback';
 
@@ -263,6 +268,9 @@ function AppRouter() {
         {/* Nifty Trading Strategies Tool */}
         <Route path="/tools/nifty-strategies" element={<PremiumRoute featureName="Nifty Strategies"><NiftyStrategies /></PremiumRoute>} />
         
+        {/* Trade Algo - Auto-fetch trades & AI suggestions */}
+        <Route path="/tools/trade-algo" element={<PremiumRoute featureName="Trade Algo"><TradeAlgo /></PremiumRoute>} />
+        
         {/* Admin */}
         <Route path="/admin" element={<ProtectedRoute><AdminPanel /></ProtectedRoute>} />
         <Route path="/admin/delta-neutral" element={<ProtectedRoute><DeltaNeutralStrategy /></ProtectedRoute>} />
@@ -273,6 +281,7 @@ function AppRouter() {
         <Route path="/admin/wheel-strategy" element={<ProtectedRoute><WheelStrategy /></ProtectedRoute>} />
         
         {/* Settings & Legal */}
+        <Route path="/settings" element={<ProtectedRoute><UserSettings /></ProtectedRoute>} />
         <Route path="/settings/security" element={<ProtectedRoute><SecuritySettings /></ProtectedRoute>} />
         <Route path="/legal/sebi-disclaimer" element={<SEBIDisclaimerPage />} />
         <Route path="/legal/privacy-policy" element={<PrivacyPolicyPage />} />
@@ -291,6 +300,7 @@ function App() {
             <WebSocketProvider autoConnect={true}>
               <BrowserRouter>
                 <AppRouter />
+                <ShareButton />
               </BrowserRouter>
             </WebSocketProvider>
           </DataProvider>

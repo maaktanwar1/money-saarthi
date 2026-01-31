@@ -15,7 +15,7 @@ import TradingViewChart, {
 } from '../components/TradingViewChart';
 import { useLivePrice, useWebSocketContext } from '../context/WebSocketContext';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 // Popular stocks for quick access

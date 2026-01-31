@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 import { 
   TrendingUp, Calculator, List, PieChart, BookOpen, 
   Crown, Zap, Target, Moon, Sun, Plus, X, RefreshCw,
   LogOut, User, BarChart3, Activity, Newspaper, Calendar,
   Bitcoin, Shield, Lock, Cpu, Layers, GitBranch, Gauge,
-  TrendingDown, Play, Pause, Settings, DollarSign, Clock
+  TrendingDown, Play, Pause, Settings, DollarSign, Clock, Sparkles
 } from "lucide-react";
 import MoneySaarthiLogo from "../components/MoneySaarthiLogo";
 import MarketTicker from "../components/MarketTicker";
@@ -425,82 +426,123 @@ function Dashboard() {
     return <DashboardSkeleton darkMode={isDark} />;
   }
 
+  // Emergent animation variants
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: { 
+      opacity: 1,
+      transition: { staggerChildren: 0.1, delayChildren: 0.1 }
+    }
+  };
+  
+  const itemVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { 
+      opacity: 1, 
+      y: 0,
+      transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] }
+    }
+  };
+
   return (
-    <div className={`min-h-screen ${darkMode ? 'bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900' : 'bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50'} ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+    <div className="min-h-screen bg-[#09090b] text-white">
+      {/* Ambient Background Gradients */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-violet-600/20 rounded-full blur-3xl" />
+        <div className="absolute top-1/2 -left-40 w-80 h-80 bg-purple-600/15 rounded-full blur-3xl" />
+        <div className="absolute -bottom-40 right-1/3 w-72 h-72 bg-fuchsia-600/10 rounded-full blur-3xl" />
+      </div>
       
       {/* Live Market Ticker */}
-      <MarketTicker darkMode={darkMode} />
+      <MarketTicker darkMode={true} />
       
-      <div className="min-h-screen p-8">
+      <motion.div 
+        className="relative min-h-screen p-4 md:p-8"
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+      >
         
-        {/* HEADER */}
-        <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 mb-8 rounded-2xl shadow-xl`}>
-          <div className="flex flex-row items-center justify-between gap-6">
-            <div className="flex items-center space-x-4">
+        {/* HEADER - Emergent Glass */}
+        <motion.div 
+          variants={itemVariants}
+          className="backdrop-blur-2xl bg-black/40 border border-white/[0.08] p-5 md:p-6 mb-6 rounded-2xl shadow-2xl shadow-black/20"
+        >
+          <div className="flex flex-row items-center justify-between gap-4 md:gap-6">
+            <div className="flex items-center space-x-3 md:space-x-4">
               <MoneySaarthiLogo size="md" showText={true} />
               {/* Performance: Show background refresh indicator */}
               {refreshing && (
-                <span className="text-xs px-2 py-1 bg-blue-500/20 text-blue-400 rounded-full">
-                  Updating...
-                </span>
+                <motion.span 
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="text-xs px-3 py-1 bg-violet-500/20 text-violet-400 rounded-full border border-violet-500/30 flex items-center gap-1"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Syncing...
+                </motion.span>
               )}
             </div>
-            <div className="flex items-center space-x-4 flex-wrap justify-center">
+            <div className="flex items-center space-x-2 md:space-x-3 flex-wrap justify-center">
               {user && (
-                <div className="flex items-center gap-3 px-4 py-2 bg-white/10 rounded-xl">
+                <div className="flex items-center gap-2 px-3 py-2 bg-white/5 border border-white/[0.08] rounded-xl">
                   <User className="w-5 h-5" />
                   <span className="font-medium">{user.name}</span>
                 </div>
               )}
-              <button
+              <motion.button
                 onClick={handleRefresh}
                 disabled={refreshing}
-                className={`p-3 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all ${refreshing ? 'animate-spin opacity-50' : ''}`}
+                whileTap={{ scale: 0.92 }}
+                className={`p-2.5 bg-white/5 hover:bg-white/10 border border-white/[0.08] rounded-xl transition-all ${refreshing ? 'animate-spin opacity-50' : ''}`}
                 data-testid="refresh-button"
               >
-                <RefreshCw className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => setDarkMode(!darkMode)}
-                className={`p-3 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all`}
-                data-testid="theme-toggle"
-              >
-                {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-              </button>
+                <RefreshCw className="w-5 h-5 text-zinc-400" />
+              </motion.button>
               <Link to="/courses">
-                <button className="bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2">
-                  <BookOpen className="w-5 h-5" />
-                  Courses
-                </button>
+                <motion.button 
+                  whileTap={{ scale: 0.95 }}
+                  className="bg-gradient-to-r from-violet-600 to-purple-600 text-white font-semibold py-2.5 px-5 rounded-xl hover:shadow-lg hover:shadow-violet-500/25 transition-all flex items-center gap-2"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span className="hidden sm:inline">Courses</span>
+                </motion.button>
               </Link>
               <Link to="/pricing">
-                <button className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2">
-                  <Crown className="w-5 h-5" />
-                  Pricing
-                </button>
+                <motion.button 
+                  whileTap={{ scale: 0.95 }}
+                  className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold py-2.5 px-5 rounded-xl hover:shadow-lg hover:shadow-emerald-500/25 transition-all flex items-center gap-2"
+                >
+                  <Crown className="w-4 h-4" />
+                  <span className="hidden sm:inline">Pro</span>
+                </motion.button>
               </Link>
               {subscriptionStatus?.is_admin && (
                 <Link to="/admin">
-                  <button className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2">
-                    <Shield className="w-5 h-5" />
-                    Admin
-                  </button>
+                  <motion.button 
+                    whileTap={{ scale: 0.95 }}
+                    className="bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold py-2.5 px-5 rounded-xl hover:shadow-lg hover:shadow-amber-500/25 transition-all flex items-center gap-2"
+                  >
+                    <Shield className="w-4 h-4" />
+                    <span className="hidden sm:inline">Admin</span>
+                  </motion.button>
                 </Link>
               )}
-              <button
+              <motion.button
                 onClick={handleLogout}
-                className="bg-gradient-to-r from-red-500 to-pink-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all flex items-center gap-2"
+                whileTap={{ scale: 0.95 }}
+                className="bg-white/5 hover:bg-red-500/20 border border-white/[0.08] hover:border-red-500/30 text-zinc-400 hover:text-red-400 font-medium py-2.5 px-5 rounded-xl transition-all flex items-center gap-2"
                 data-testid="logout-button"
               >
-                <LogOut className="w-5 h-5" />
-                Logout
-              </button>
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">Logout</span>
+              </motion.button>
             </div>
           </div>
-        </div>
+        </motion.div>
 
-        {/* NAVIGATION TABS */}
-        <div className="flex flex-wrap gap-3 mb-8 mobile-nav-tabs">
+        {/* NAVIGATION TABS - Emergent */}
+        <motion.div variants={itemVariants} className="flex flex-wrap gap-2 md:gap-3 mb-6 mobile-nav-tabs">
           {[
             { id: 'scanners', label: 'Scanners', icon: BarChart3 },
             { id: 'algo', label: 'Algo Trading', icon: Cpu },
@@ -510,197 +552,234 @@ function Dashboard() {
             { id: 'news', label: 'News', icon: Newspaper },
             { id: 'calendar', label: 'Calendar', icon: Calendar },
           ].map(tab => (
-            <button
+            <motion.button
               key={tab.id}
               onClick={() => setActiveSection(tab.id)}
-              className={`px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 mobile-nav-tab ${
+              whileTap={{ scale: 0.95 }}
+              className={`px-4 md:px-5 py-2.5 rounded-xl font-medium transition-all flex items-center gap-2 mobile-nav-tab ${
                 activeSection === tab.id
-                  ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
-                  : darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'
+                  ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-lg shadow-violet-500/25'
+                  : 'bg-white/5 hover:bg-white/10 border border-white/[0.08] text-zinc-400 hover:text-white'
               }`}
               data-testid={`tab-${tab.id}`}
             >
-              <tab.icon className="w-5 h-5" />
-              <span>{tab.label}</span>
-            </button>
+              <tab.icon className="w-4 h-4" />
+              <span className="text-sm">{tab.label}</span>
+            </motion.button>
           ))}
-        </div>
+        </motion.div>
 
-        {/* MARKET STATS */}
+        {/* MARKET STATS - Emergent */}
         {marketStats && (
-          <div className="grid grid-cols-3 gap-4 mb-8 mobile-stats-grid" data-testid="market-stats">
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all cursor-pointer mobile-stat-card mobile-shadow`} onClick={() => handleStockClick('NIFTY')}>
-              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-stat-label`}>NIFTY 50</p>
-              <p className="text-2xl font-bold text-green-400 mobile-stat-value">{marketStats.nifty.price}</p>
-              <span className={`text-base mobile-stat-change ${marketStats.nifty.change.includes('+') ? 'text-green-400' : 'text-red-400'}`}>
+          <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4 mb-6 mobile-stats-grid" data-testid="market-stats">
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl cursor-pointer transition-all hover:border-emerald-500/30 hover:shadow-lg hover:shadow-emerald-500/10 mobile-stat-card" 
+              onClick={() => handleStockClick('NIFTY')}
+            >
+              <p className="text-zinc-500 text-xs uppercase tracking-wider mb-1 mobile-stat-label">NIFTY 50</p>
+              <p className="text-2xl font-bold text-white tracking-tight mobile-stat-value">{marketStats.nifty.price}</p>
+              <span className={`text-sm font-medium mobile-stat-change ${marketStats.nifty.change.includes('+') ? 'text-emerald-400' : 'text-red-400'}`}>
                 {marketStats.nifty.change}
               </span>
-            </div>
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all cursor-pointer mobile-stat-card mobile-shadow`} onClick={() => handleStockClick('BANKNIFTY')}>
-              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-stat-label`}>BANK NIFTY</p>
-              <p className="text-2xl font-bold text-red-400 mobile-stat-value">{marketStats.banknifty.price}</p>
-              <span className={`text-base mobile-stat-change ${marketStats.banknifty.change.includes('+') ? 'text-green-400' : 'text-red-400'}`}>
+            </motion.div>
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl cursor-pointer transition-all hover:border-red-500/30 hover:shadow-lg hover:shadow-red-500/10 mobile-stat-card" 
+              onClick={() => handleStockClick('BANKNIFTY')}
+            >
+              <p className="text-zinc-500 text-xs uppercase tracking-wider mb-1 mobile-stat-label">BANK NIFTY</p>
+              <p className="text-2xl font-bold text-white tracking-tight mobile-stat-value">{marketStats.banknifty.price}</p>
+              <span className={`text-sm font-medium mobile-stat-change ${marketStats.banknifty.change.includes('+') ? 'text-emerald-400' : 'text-red-400'}`}>
                 {marketStats.banknifty.change}
               </span>
-            </div>
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-xl hover:scale-105 transition-all cursor-pointer mobile-stat-card mobile-shadow`} onClick={() => handleStockClick('SENSEX')}>
-              <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-stat-label`}>SENSEX</p>
-              <p className="text-2xl font-bold text-blue-400 mobile-stat-value">{marketStats.sensex?.price || '75,000'}</p>
-              <span className={`text-base mobile-stat-change ${marketStats.sensex?.change?.includes('+') ? 'text-green-400' : 'text-red-400'}`}>
+            </motion.div>
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl cursor-pointer transition-all hover:border-violet-500/30 hover:shadow-lg hover:shadow-violet-500/10 mobile-stat-card" 
+              onClick={() => handleStockClick('SENSEX')}
+            >
+              <p className="text-zinc-500 text-xs uppercase tracking-wider mb-1 mobile-stat-label">SENSEX</p>
+              <p className="text-2xl font-bold text-white tracking-tight mobile-stat-value">{marketStats.sensex?.price || '75,000'}</p>
+              <span className={`text-sm font-medium mobile-stat-change ${marketStats.sensex?.change?.includes('+') ? 'text-emerald-400' : 'text-red-400'}`}>
                 {marketStats.sensex?.change || '+0.5%'}
               </span>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         )}
 
-        {/* SCANNERS SECTION */}
+        {/* SCANNERS SECTION - Emergent */}
         {activeSection === 'scanners' && (
-          <div className="grid grid-cols-3 gap-6 mb-8">
+          <motion.div 
+            variants={itemVariants}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6"
+          >
             
             {/* DAY GAINERS */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-yellow-400 mobile-section-header">
-                <Zap className="w-7 h-7 mr-3" />
-                Day Gainers F&O
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-amber-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-amber-500/20 rounded-lg">
+                  <Zap className="w-5 h-5 text-amber-400" />
+                </div>
+                <span className="bg-gradient-to-r from-amber-400 to-orange-400 bg-clip-text text-transparent">Day Gainers F&O</span>
               </h3>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {dayGainers.length > 0 ? dayGainers.slice(0, 4).map((stock, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all mobile-stock-card mobile-shadow`}
+                  <motion.div 
+                    key={idx}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="bg-white/5 hover:bg-white/10 border border-white/[0.05] p-3 rounded-xl cursor-pointer transition-all mobile-stock-card"
                     onClick={() => handleStockClick(stock.symbol)}
                   >
                     <div className="flex justify-between items-center mobile-stock-content">
                       <div>
-                        <p className="font-bold text-lg mobile-symbol">{stock.symbol}</p>
-                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-subtext`}>Vol: {stock.volume} | OI: {stock.oi_change}</p>
+                        <p className="font-semibold text-white mobile-symbol">{stock.symbol}</p>
+                        <p className="text-zinc-500 text-xs mobile-subtext">Vol: {stock.volume} | OI: {stock.oi_change}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-base mobile-price">{stock.price}</p>
-                        <p className="text-green-400 font-bold text-base mobile-change">{stock.change}</p>
+                        <p className="font-medium text-white mobile-price">{stock.price}</p>
+                        <p className="text-emerald-400 font-medium text-sm mobile-change">{stock.change}</p>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )) : (
-                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Loading gainers...</p>
+                  <p className="text-zinc-500 text-center py-6 text-sm">Loading gainers...</p>
                 )}
               </div>
             </div>
 
-            {/* DAY LOSERS */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-red-400 mobile-section-header">
-                <TrendingUp className="w-7 h-7 mr-3 rotate-180" />
-                Day Losers F&O
+            {/* DAY LOSERS - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-red-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-red-500/20 rounded-lg">
+                  <TrendingDown className="w-5 h-5 text-red-400" />
+                </div>
+                <span className="bg-gradient-to-r from-red-400 to-pink-400 bg-clip-text text-transparent">Day Losers F&O</span>
               </h3>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {dayLosers.length > 0 ? dayLosers.slice(0, 4).map((stock, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all mobile-stock-card mobile-shadow`}
+                  <motion.div 
+                    key={idx}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="bg-white/5 hover:bg-white/10 border border-white/[0.05] p-3 rounded-xl cursor-pointer transition-all mobile-stock-card"
                     onClick={() => handleStockClick(stock.symbol)}
                   >
                     <div className="flex justify-between items-center mobile-stock-content">
                       <div>
-                        <p className="font-bold text-lg mobile-symbol">{stock.symbol}</p>
-                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-subtext`}>Vol: {stock.volume} | OI: {stock.oi_change}</p>
+                        <p className="font-semibold text-white mobile-symbol">{stock.symbol}</p>
+                        <p className="text-zinc-500 text-xs mobile-subtext">Vol: {stock.volume} | OI: {stock.oi_change}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-base mobile-price">{stock.price}</p>
-                        <p className="text-red-400 font-bold text-base mobile-change">{stock.change}</p>
+                        <p className="font-medium text-white mobile-price">{stock.price}</p>
+                        <p className="text-red-400 font-medium text-sm mobile-change">{stock.change}</p>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )) : (
-                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>No losers today!</p>
+                  <p className="text-zinc-500 text-center py-6 text-sm">No losers today!</p>
                 )}
               </div>
             </div>
 
-            {/* HIGH VOLUME GAINERS */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-orange-400 mobile-section-header">
-                <Activity className="w-7 h-7 mr-3" />
-                High Volume Auto
+            {/* HIGH VOLUME - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-orange-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-orange-500/20 rounded-lg">
+                  <Activity className="w-5 h-5 text-orange-400" />
+                </div>
+                <span className="bg-gradient-to-r from-orange-400 to-amber-400 bg-clip-text text-transparent">High Volume Auto</span>
               </h3>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {highVolume.length > 0 ? highVolume.map((stock, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all mobile-stock-card mobile-shadow`}
+                  <motion.div 
+                    key={idx}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="bg-white/5 hover:bg-white/10 border border-white/[0.05] p-3 rounded-xl cursor-pointer transition-all mobile-stock-card"
                     onClick={() => handleStockClick(stock.symbol)}
                   >
                     <div className="flex justify-between items-center mobile-stock-content">
                       <div>
-                        <p className="font-bold text-lg mobile-symbol">{stock.symbol}</p>
-                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-subtext`}>
+                        <p className="font-semibold text-white mobile-symbol">{stock.symbol}</p>
+                        <p className="text-zinc-500 text-xs mobile-subtext">
                           Vol: {stock.volume} ({stock.volume_ratio})
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-base mobile-price">{stock.price}</p>
-                        <p className={`text-sm font-bold mobile-change ${
-                          stock.signal === "STRONG BUY" ? "text-emerald-400" : 
-                          stock.signal === "BUY" ? "text-green-400" : "text-yellow-400"
+                        <p className="font-medium text-white mobile-price">{stock.price}</p>
+                        <p className={`text-xs font-semibold px-2 py-0.5 rounded-full mobile-change ${
+                          stock.signal === "STRONG BUY" ? "bg-emerald-500/20 text-emerald-400" : 
+                          stock.signal === "BUY" ? "bg-green-500/20 text-green-400" : "bg-amber-500/20 text-amber-400"
                         }`}>
                           {stock.signal}
                         </p>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )) : (
-                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>Scanning...</p>
+                  <p className="text-zinc-500 text-center py-6 text-sm">Scanning...</p>
                 )}
               </div>
             </div>
 
-            {/* SWING SCANNER */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-emerald-400 mobile-section-header">
-                <TrendingUp className="w-7 h-7 mr-3" />
-                Swing Scanner
+            {/* SWING SCANNER - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-emerald-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-emerald-500/20 rounded-lg">
+                  <TrendingUp className="w-5 h-5 text-emerald-400" />
+                </div>
+                <span className="bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">Swing Scanner</span>
               </h3>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {swingScanner.length > 0 ? swingScanner.map((stock, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all mobile-stock-card mobile-shadow`}
+                  <motion.div 
+                    key={idx}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="bg-white/5 hover:bg-white/10 border border-white/[0.05] p-3 rounded-xl cursor-pointer transition-all mobile-stock-card"
                     onClick={() => handleStockClick(stock.symbol)}
                   >
                     <div className="flex justify-between items-center mobile-stock-content">
                       <div>
-                        <p className="font-bold text-lg mobile-symbol">{stock.symbol}</p>
-                        <p className="text-emerald-400 font-semibold text-sm mobile-subtext">{stock.signal} • Target: {stock.target}</p>
+                        <p className="font-semibold text-white mobile-symbol">{stock.symbol}</p>
+                        <p className="text-emerald-400 text-xs mobile-subtext">{stock.signal} • Target: {stock.target}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-base mobile-price">{stock.price}</p>
-                        <p className="text-green-400 font-bold text-base mobile-change">{stock.change}</p>
+                        <p className="font-medium text-white mobile-price">{stock.price}</p>
+                        <p className="text-emerald-400 font-medium text-sm mobile-change">{stock.change}</p>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )) : (
-                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>No swing opportunities</p>
+                  <p className="text-zinc-500 text-center py-6 text-sm">No swing opportunities</p>
                 )}
               </div>
             </div>
 
-            {/* OPTION APEX */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-red-400 mobile-section-header">
-                <Target className="w-7 h-7 mr-3" />
-                Option Apex
+            {/* OPTION APEX - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-pink-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-pink-500/20 rounded-lg">
+                  <Target className="w-5 h-5 text-pink-400" />
+                </div>
+                <span className="bg-gradient-to-r from-pink-400 to-rose-400 bg-clip-text text-transparent">Option Apex</span>
               </h3>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {optionApex.map((option, idx) => (
-                  <div key={idx} className={`${darkMode ? 'bg-white/5' : 'bg-gray-100'} p-4 rounded-xl mobile-stock-card mobile-shadow`}>
+                  <div key={idx} className="bg-white/5 border border-white/[0.05] p-3 rounded-xl mobile-stock-card">
                     <div className="flex justify-between items-center mobile-stock-content">
                       <div>
-                        <p className="font-bold text-lg mobile-symbol">{option.symbol}</p>
-                        <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-subtext`}>OI: {option.oi} • {option.change}</p>
+                        <p className="font-semibold text-white mobile-symbol">{option.symbol}</p>
+                        <p className="text-zinc-500 text-xs mobile-subtext">OI: {option.oi} • {option.change}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-base mobile-price">{option.premium}</p>
-                        <p className={`font-bold text-base mobile-change ${option.signal === 'LONG' ? 'text-green-400' : 'text-red-400'}`}>{option.signal}</p>
+                        <p className="font-medium text-white mobile-price">{option.premium}</p>
+                        <p className={`text-xs font-semibold px-2 py-0.5 rounded-full mobile-change ${option.signal === 'LONG' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>{option.signal}</p>
                       </div>
                     </div>
                   </div>
@@ -708,20 +787,22 @@ function Dashboard() {
               </div>
             </div>
 
-            {/* SECTOR ROTATION */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-purple-400 mobile-section-header">
-                <BarChart3 className="w-7 h-7 mr-3" />
-                Sector Rotation
+            {/* SECTOR ROTATION - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-violet-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-violet-500/20 rounded-lg">
+                  <BarChart3 className="w-5 h-5 text-violet-400" />
+                </div>
+                <span className="bg-gradient-to-r from-violet-400 to-purple-400 bg-clip-text text-transparent">Sector Rotation</span>
               </h3>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 {sectorRotation.map((sector, idx) => (
-                  <div key={idx} className={`${darkMode ? 'bg-white/5' : 'bg-gray-100'} p-4 rounded-xl text-center mobile-stock-card mobile-shadow`}>
-                    <p className="font-bold text-base mobile-symbol">{sector.name}</p>
-                    <p className={`text-xl font-bold mt-1 mobile-price ${sector.change > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                  <div key={idx} className="bg-white/5 border border-white/[0.05] p-3 rounded-xl text-center mobile-stock-card">
+                    <p className="font-medium text-white text-sm mobile-symbol">{sector.name}</p>
+                    <p className={`text-lg font-bold mt-1 mobile-price ${sector.change > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                       {sector.change > 0 ? '+' : ''}{sector.change}%
                     </p>
-                    <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'} mobile-subtext`}>
+                    <p className="text-zinc-500 text-xs mobile-subtext">
                       {sector.trend}
                     </p>
                   </div>
@@ -729,62 +810,67 @@ function Dashboard() {
               </div>
             </div>
 
-            {/* POSITIONAL BUILDUPS */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl col-span-2 col-span-3 mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center text-cyan-400 mobile-section-header">
-                <Target className="w-7 h-7 mr-3" />
-                Positional Buildups
+            {/* POSITIONAL BUILDUPS - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl lg:col-span-3 mobile-scanner-section hover:border-cyan-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-cyan-500/20 rounded-lg">
+                  <Target className="w-5 h-5 text-cyan-400" />
+                </div>
+                <span className="bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">Positional Buildups</span>
               </h3>
               
-              {/* Buildup Type Tabs */}
-              <div className="flex flex-wrap gap-3 mb-6">
+              {/* Buildup Type Tabs - Emergent */}
+              <div className="flex flex-wrap gap-2 mb-4">
                 {[
                   { type: "long_buildup", label: "Long Build Up", color: "from-emerald-500 to-teal-500" },
                   { type: "short_buildup", label: "Short Build Up", color: "from-red-500 to-pink-500" },
-                  { type: "long_unwinding", label: "Long Unwinding", color: "from-orange-500 to-yellow-500" },
+                  { type: "long_unwinding", label: "Long Unwinding", color: "from-orange-500 to-amber-500" },
                   { type: "short_covering", label: "Short Covering", color: "from-blue-500 to-cyan-500" }
                 ].map(item => (
-                  <button
+                  <motion.button
                     key={item.type}
                     onClick={() => setBuildupType(item.type)}
-                    className={`px-4 py-2 rounded-xl font-semibold transition-all text-base mobile-nav-tab ${
+                    whileTap={{ scale: 0.95 }}
+                    className={`px-3 py-1.5 rounded-lg font-medium transition-all text-sm mobile-nav-tab ${
                       buildupType === item.type
-                        ? `bg-gradient-to-r ${item.color} text-white`
-                        : darkMode ? "bg-white/10 hover:bg-white/20" : "bg-gray-200 hover:bg-gray-300"
+                        ? `bg-gradient-to-r ${item.color} text-white shadow-lg`
+                        : "bg-white/5 hover:bg-white/10 border border-white/[0.08] text-zinc-400"
                     }`}
                   >
                     {item.label}
-                  </button>
+                  </motion.button>
                 ))}
               </div>
 
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {positionalBuildups.length > 0 ? positionalBuildups.map((buildup, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl cursor-pointer transition-all mobile-stock-card mobile-shadow`}
+                  <motion.div 
+                    key={idx}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="bg-white/5 hover:bg-white/10 border border-white/[0.05] p-3 rounded-xl cursor-pointer transition-all mobile-stock-card"
                     onClick={() => handleStockClick(buildup.symbol)}
                   >
                     <div className="flex justify-between items-start mb-2 mobile-stock-content">
                       <div>
-                        <p className="font-bold text-lg mobile-symbol">{buildup.symbol}</p>
-                        <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-600'} mobile-subtext`}>{buildup.date}</p>
+                        <p className="font-semibold text-white mobile-symbol">{buildup.symbol}</p>
+                        <p className="text-zinc-500 text-xs mobile-subtext">{buildup.date}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-base mobile-price">₹{buildup.price?.toFixed(2)}</p>
-                        <p className={`text-sm font-bold mobile-change ${buildup.price_change > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        <p className="font-medium text-white mobile-price">₹{buildup.price?.toFixed(2)}</p>
+                        <p className={`text-sm font-medium mobile-change ${buildup.price_change > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
                           {buildup.price_change > 0 ? '+' : ''}{buildup.price_change?.toFixed(2)}%
                         </p>
                       </div>
                     </div>
-                    <div className="flex justify-between text-sm mobile-subtext">
-                      <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Vol: {buildup.volume}</span>
-                      <span className={darkMode ? 'text-gray-400' : 'text-gray-600'}>OI: {buildup.oi_change}</span>
+                    <div className="flex justify-between text-xs text-zinc-500 mobile-subtext">
+                      <span>Vol: {buildup.volume}</span>
+                      <span>OI: {buildup.oi_change}</span>
                     </div>
-                  </div>
+                  </motion.div>
                 )) : (
-                  <div className="col-span-4 text-center py-8">
-                    <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+                  <div className="col-span-4 text-center py-6">
+                    <p className="text-zinc-500 text-sm">
                       No {buildupType.replace('_', ' ')} positions found
                     </p>
                   </div>
@@ -792,102 +878,112 @@ function Dashboard() {
               </div>
             </div>
 
-            {/* MARGIN CALCULATOR */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-8 rounded-2xl col-span-2 mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center mobile-section-header">
-                <Calculator className="w-7 h-7 mr-3" />
-                FNO Margin Calculator
+            {/* MARGIN CALCULATOR - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl lg:col-span-2 mobile-scanner-section hover:border-emerald-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 mobile-section-header">
+                <div className="p-2 bg-emerald-500/20 rounded-lg">
+                  <Calculator className="w-5 h-5 text-emerald-400" />
+                </div>
+                <span className="bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">FNO Margin Calculator</span>
               </h3>
-              <div className="grid grid-cols-3 gap-4 mb-6">
-                <select className={`p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl text-base`}>
-                  <option>NIFTY (65 lots)</option>
-                  <option>BANKNIFTY (30 lots)</option>
-                  <option>FINNIFTY (60 lots)</option>
-                  <option>RELIANCE (250)</option>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                <select className="p-3 bg-white/5 border border-white/[0.08] rounded-xl text-white text-sm focus:border-violet-500/50 focus:outline-none">
+                  <option value="nifty">NIFTY (65 lots)</option>
+                  <option value="banknifty">BANKNIFTY (30 lots)</option>
+                  <option value="finnifty">FINNIFTY (60 lots)</option>
+                  <option value="reliance">RELIANCE (250)</option>
                 </select>
                 <input 
                   type="number" 
                   defaultValue="24156" 
-                  className={`p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl text-base`}
+                  className="p-3 bg-white/5 border border-white/[0.08] rounded-xl text-white text-sm focus:border-violet-500/50 focus:outline-none"
                 />
-                <button 
+                <motion.button 
                   onClick={calculateMargin}
-                  className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3 px-4 rounded-xl hover:scale-105 transition-all text-base mobile-btn"
+                  whileTap={{ scale: 0.95 }}
+                  className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-semibold py-3 px-4 rounded-xl hover:shadow-lg hover:shadow-emerald-500/25 transition-all text-sm mobile-btn"
                 >
                   Calculate
-                </button>
+                </motion.button>
               </div>
               {marginResult && (
-                <div className="text-3xl font-bold text-emerald-400 text-center p-6 bg-emerald-500/10 rounded-2xl border border-emerald-500/30 mobile-stat-value">
+                <div className="text-2xl font-bold text-emerald-400 text-center p-5 bg-emerald-500/10 rounded-xl border border-emerald-500/20 mobile-stat-value">
                   ₹{marginResult.total_margin.toLocaleString('en-IN')}
-                  <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mt-2 mobile-subtext`}>
+                  <p className="text-zinc-500 text-xs mt-2 mobile-subtext">
                     Contract Value: ₹{marginResult.contract_value.toLocaleString('en-IN')}
                   </p>
                 </div>
               )}
             </div>
 
-            {/* WATCHLIST */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <h3 className="text-2xl font-bold mb-6 flex items-center justify-between mobile-section-header">
-                <span className="flex items-center">
-                  <List className="w-7 h-7 mr-3" />
-                  Watchlist
+            {/* WATCHLIST - Emergent */}
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-amber-500/20 transition-all">
+              <h3 className="text-lg font-semibold mb-4 flex items-center justify-between mobile-section-header">
+                <span className="flex items-center gap-2">
+                  <div className="p-2 bg-amber-500/20 rounded-lg">
+                    <List className="w-5 h-5 text-amber-400" />
+                  </div>
+                  <span className="bg-gradient-to-r from-amber-400 to-yellow-400 bg-clip-text text-transparent">Watchlist</span>
                 </span>
-                <button 
+                <motion.button 
                   onClick={() => setShowAddSymbol(!showAddSymbol)}
-                  className={`p-2 ${darkMode ? 'glass-dark hover:bg-white/20' : 'glass-light hover:bg-gray-200'} rounded-xl transition-all mobile-btn-icon`}
+                  whileTap={{ scale: 0.9 }}
+                  className="p-2 bg-white/5 hover:bg-white/10 border border-white/[0.08] rounded-lg transition-all mobile-btn-icon"
                 >
-                  <Plus className="w-5 h-5" />
-                </button>
+                  <Plus className="w-4 h-4 text-zinc-400" />
+                </motion.button>
               </h3>
               
               {showAddSymbol && (
-                <div className="mb-4 flex gap-2">
+                <div className="mb-3 flex gap-2">
                   <input
                     type="text"
                     value={newSymbol}
                     onChange={(e) => setNewSymbol(e.target.value)}
                     placeholder="Enter symbol (e.g., RELIANCE)"
-                    className={`flex-1 p-3 ${darkMode ? 'glass-dark' : 'bg-white border-2 border-gray-200'} rounded-xl text-base`}
+                    className="flex-1 p-2.5 bg-white/5 border border-white/[0.08] rounded-xl text-white text-sm placeholder-zinc-500 focus:border-violet-500/50 focus:outline-none"
                   />
-                  <button
+                  <motion.button
                     onClick={addToWatchlist}
-                    className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold py-3 px-6 rounded-xl hover:scale-105 transition-all text-base mobile-btn"
+                    whileTap={{ scale: 0.95 }}
+                    className="bg-gradient-to-r from-violet-600 to-purple-600 text-white font-medium py-2.5 px-4 rounded-xl hover:shadow-lg hover:shadow-violet-500/25 transition-all text-sm mobile-btn"
                   >
                     Add
-                  </button>
+                  </motion.button>
                 </div>
               )}
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {watchlist.slice(0, 5).map((item) => (
-                  <div 
-                    key={item.id} 
-                    className={`${darkMode ? 'bg-white/5 hover:bg-white/10' : 'bg-gray-100 hover:bg-gray-200'} p-4 rounded-xl flex justify-between items-center cursor-pointer transition-all mobile-stock-card mobile-shadow`}
+                  <motion.div 
+                    key={item.id}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="bg-white/5 hover:bg-white/10 border border-white/[0.05] p-3 rounded-xl flex justify-between items-center cursor-pointer transition-all mobile-stock-card"
                     onClick={() => handleStockClick(item.symbol)}
                   >
                     <div>
-                      <p className="font-bold text-lg mobile-symbol">{item.symbol}</p>
-                      <p className={`font-bold text-base mobile-change ${item.change?.includes('+') ? 'text-green-400' : 'text-red-400'}`}>{item.change}</p>
+                      <p className="font-semibold text-white mobile-symbol">{item.symbol}</p>
+                      <p className={`font-medium text-sm mobile-change ${item.change?.includes('+') ? 'text-emerald-400' : 'text-red-400'}`}>{item.change}</p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <p className="font-bold text-base mobile-price">{item.price}</p>
-                      <button
+                      <p className="font-medium text-white mobile-price">{item.price}</p>
+                      <motion.button
                         onClick={(e) => { e.stopPropagation(); removeFromWatchlist(item.id); }}
-                        className="p-2 hover:bg-red-500/20 rounded-lg transition-all mobile-btn-icon"
+                        whileTap={{ scale: 0.9 }}
+                        className="p-1.5 hover:bg-red-500/20 rounded-lg transition-all mobile-btn-icon"
                       >
                         <X className="w-4 h-4 text-red-400" />
-                      </button>
+                      </motion.button>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
                 {watchlist.length === 0 && (
-                  <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-center py-8`}>No items in watchlist</p>
+                  <p className="text-zinc-500 text-center py-6 text-sm">No items in watchlist</p>
                 )}
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* F&O BY SECTOR SECTION */}
@@ -895,31 +991,31 @@ function Dashboard() {
           <FNOBySector darkMode={darkMode} onStockClick={handleStockClick} />
         )}
 
-        {/* ========== ALGO TRADING SECTION ========== */}
+        {/* ========== ALGO TRADING SECTION - Emergent ========== */}
         {activeSection === 'algo' && (
-          <div className="space-y-8">
+          <motion.div variants={itemVariants} className="space-y-6">
             {/* Algo Trading Header */}
-            <div className={`${darkMode ? 'glass-dark' : 'glass-light'} p-6 rounded-2xl mobile-scanner-section`}>
-              <div className="flex items-center justify-between mb-4">
+            <div className="backdrop-blur-xl bg-white/5 border border-white/[0.08] p-5 rounded-2xl mobile-scanner-section hover:border-violet-500/20 transition-all">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center">
-                    <Cpu className="w-6 h-6 text-white" />
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/25">
+                    <Cpu className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-2xl font-bold mobile-section-header">Algo Trading Strategies</h2>
-                    <p className={`${darkMode ? 'text-gray-400' : 'text-gray-600'} text-sm mobile-subtext`}>
+                    <h2 className="text-xl font-semibold text-white mobile-section-header">Algo Trading Strategies</h2>
+                    <p className="text-zinc-500 text-xs mobile-subtext">
                       Paper trading with ₹5L virtual capital • Learn before you earn
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <div className="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/30">
-                    <p className="text-xs text-gray-400 mobile-subtext">Paper P&L</p>
-                    <p className="text-lg font-bold text-emerald-400 mobile-stat-value">+₹47,892</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <p className="text-[10px] text-zinc-500 mobile-subtext">Paper P&L</p>
+                    <p className="text-base font-bold text-emerald-400 mobile-stat-value">+₹47,892</p>
                   </div>
-                  <div className="px-4 py-2 rounded-xl bg-violet-500/20 border border-violet-500/30">
-                    <p className="text-xs text-gray-400 mobile-subtext">Win Rate</p>
-                    <p className="text-lg font-bold text-violet-400 mobile-stat-value">78%</p>
+                  <div className="px-3 py-2 rounded-xl bg-violet-500/10 border border-violet-500/20">
+                    <p className="text-[10px] text-zinc-500 mobile-subtext">Win Rate</p>
+                    <p className="text-base font-bold text-violet-400 mobile-stat-value">78%</p>
                   </div>
                 </div>
               </div>

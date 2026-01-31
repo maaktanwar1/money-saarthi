@@ -10,7 +10,7 @@ import {
   Command as CommandIcon, Globe, Bitcoin, DollarSign, RefreshCw
 } from 'lucide-react';
 
-const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 // Icon mapping
 const ICON_MAP = {

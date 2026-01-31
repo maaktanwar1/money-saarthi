@@ -1,5 +1,6 @@
 import { useState, useEffect, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { 
   TrendingUp, TrendingDown, Zap, Target, BarChart3, 
   PieChart, Lock, ChevronRight, Layers, ScanLine, Brain,
@@ -9,7 +10,26 @@ import {
 import PageLayout from '../components/PageLayout';
 import StockChartModal from '../components/StockChartModal';
 
-const API = (process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001') + '/api';
+const API = (process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app') + '/api';
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EMERGENT ANIMATION VARIANTS
+// ═══════════════════════════════════════════════════════════════════════════════
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.05, delayChildren: 0.1 }
+  }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 15, scale: 0.95 },
+  visible: { 
+    opacity: 1, y: 0, scale: 1,
+    transition: { type: "spring", stiffness: 300, damping: 24 }
+  }
+};
 
 // Check subscription status
 const hasAccess = (user) => {
@@ -138,37 +158,48 @@ const colors = {
   blue: { bg: 'bg-blue-500/10', border: 'border-blue-500/30', text: 'text-blue-400', gradient: 'from-blue-600 to-indigo-700' },
 };
 
-// Feature Card Component - Compact for mobile
-const FeatureCard = memo(({ feature, isPremium, onClick }) => {
+// Feature Card Component - Emergent Glass with Motion
+const FeatureCard = memo(({ feature, isPremium, onClick, index }) => {
   const c = colors[feature.color];
   const Icon = feature.icon;
   const locked = feature.premium && !isPremium;
 
   return (
-    <div 
+    <motion.div 
+      variants={itemVariants}
+      whileTap={{ scale: 0.97 }}
       onClick={() => onClick(locked ? '/pricing' : feature.path)}
-      className={`group relative p-2.5 sm:p-5 rounded-xl sm:rounded-2xl border ${c.border} ${c.bg} cursor-pointer transition-all duration-200 active:scale-[0.98] sm:hover:scale-[1.02]`}
+      className={`group relative p-3 sm:p-5 rounded-xl sm:rounded-2xl border ${c.border} cursor-pointer transition-all duration-300 overflow-hidden`}
     >
+      {/* Glass background */}
+      <div className={`absolute inset-0 ${c.bg} backdrop-blur-sm`} />
+      
+      {/* Hover glow */}
+      <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 bg-gradient-to-br ${c.gradient} transition-opacity duration-500`} style={{ opacity: 0.05 }} />
+
       {/* Lock Badge */}
       {locked && (
-        <div className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 flex items-center gap-0.5 px-1 sm:px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40">
-          <Lock className="w-2 h-2 sm:w-3 sm:h-3 text-amber-400" />
+        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 backdrop-blur-sm">
+          <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-400" />
         </div>
       )}
 
-      {/* Icon */}
-      <div className={`w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl ${c.bg} border ${c.border} flex items-center justify-center mb-1.5 sm:mb-4`}>
-        <Icon className={`w-4 h-4 sm:w-6 sm:h-6 ${c.text}`} />
+      {/* Icon - Enhanced with glow */}
+      <div className={`relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-xl bg-gradient-to-br ${c.gradient} flex items-center justify-center mb-2 sm:mb-4 shadow-lg group-hover:scale-105 transition-transform duration-300`}>
+        <Icon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
       </div>
 
       {/* Content */}
-      <h3 className="text-[11px] sm:text-lg font-semibold text-white mb-0.5 truncate">
+      <h3 className="relative text-xs sm:text-lg font-semibold text-white mb-0.5 truncate group-hover:text-white/90">
         {feature.title}
       </h3>
-      <p className="text-[9px] sm:text-sm text-gray-400 leading-tight line-clamp-1 sm:line-clamp-2">
+      <p className="relative text-[10px] sm:text-sm text-zinc-400 leading-tight line-clamp-2">
         {feature.desc}
       </p>
-    </div>
+      
+      {/* Arrow indicator */}
+      <ChevronRight className="absolute bottom-3 right-3 w-4 h-4 text-zinc-600 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all sm:block hidden" />
+    </motion.div>
   );
 });
 
@@ -458,10 +489,27 @@ export default function HomePage() {
       {/* MOBILE VERSION - Clean layout */}
       <div className="sm:hidden">
         <div className="px-4 py-3">
-          {/* Welcome Header */}
+          {/* Logo & Brand Card */}
+          <div className="flex items-center gap-3 p-3 mb-4 rounded-2xl bg-gradient-to-r from-violet-600/20 via-fuchsia-600/15 to-purple-600/20 border border-violet-500/30">
+            <div className="w-12 h-12 rounded-xl overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900 p-1.5 border border-white/10 flex-shrink-0">
+              <img 
+                src="/ms-logo-cropped.png" 
+                alt="Money Saarthi"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-zinc-300 bg-clip-text text-transparent">
+                Money Saarthi
+              </span>
+              <span className="text-xs text-violet-400">F&O Trading Companion</span>
+            </div>
+          </div>
+
+          {/* Welcome Card */}
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-xs text-gray-500">Welcome back</p>
+              <p className="text-xs text-gray-500">Welcome</p>
               <p className="text-lg font-bold text-white">{user?.name?.split(' ')[0] || 'Trader'}</p>
             </div>
             {!isPremium && (
@@ -616,41 +664,95 @@ export default function HomePage() {
 
       {/* DESKTOP VERSION - Original layout */}
       <div className="hidden sm:block min-h-screen px-4 md:p-6 lg:p-8">
+        {/* Logo & Brand Card - Desktop */}
+        <div className="flex items-center gap-4 p-4 mb-6 rounded-2xl bg-gradient-to-r from-violet-600/20 via-fuchsia-600/15 to-purple-600/20 border border-violet-500/30 max-w-md">
+          <div className="w-14 h-14 rounded-xl overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900 p-2 border border-white/10 flex-shrink-0">
+            <img 
+              src="/ms-logo-cropped.png" 
+              alt="Money Saarthi"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <div className="flex flex-col">
+            <span className="text-2xl font-bold tracking-tight bg-gradient-to-r from-white to-zinc-300 bg-clip-text text-transparent">
+              Money Saarthi
+            </span>
+            <span className="text-sm text-violet-400">F&O Trading Companion</span>
+          </div>
+        </div>
+
         {/* Hero Section */}
-        <section className="mb-8">
-          <div className="relative overflow-hidden rounded-3xl p-6 md:p-8 lg:p-10" style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.1) 50%, rgba(15, 15, 30, 0.95) 100%)' }}>
-            <div className="absolute top-0 right-0 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl" />
+        <motion.section 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="mb-8"
+        >
+          <div className="relative overflow-hidden rounded-3xl p-6 md:p-8 lg:p-10 border border-white/[0.08]" style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(168, 85, 247, 0.1) 50%, rgba(15, 15, 30, 0.95) 100%)' }}>
+            <div className="absolute top-0 right-0 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl animate-pulse" />
             <div className="absolute bottom-0 left-0 w-64 h-64 bg-fuchsia-500/10 rounded-full blur-3xl" />
             
             <div className="relative z-10">
-              <div className="flex items-center gap-2 mb-2">
-                <Sparkles className="w-5 h-5 text-violet-400" />
+              <motion.div 
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+                className="flex items-center gap-2 mb-2"
+              >
+                <Sparkles className="w-5 h-5 text-violet-400 animate-pulse" />
                 <span className="text-violet-300 text-sm font-medium">
-                  {user ? `Welcome, ${user.name?.split(' ')[0]}!` : 'Money Saarthi'}
+                  {user ? `Welcome, ${user.name?.split(' ')[0]}!` : 'Welcome'}
                 </span>
-              </div>
+              </motion.div>
 
-              <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3">
+              <motion.h1 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+                className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-3 tracking-tight"
+              >
                 Trading 
                 <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-pink-400 bg-clip-text text-transparent"> Command Center</span>
-              </h1>
+              </motion.h1>
 
-              <p className="text-gray-400 text-lg max-w-2xl mb-6">
+              <motion.p 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.4 }}
+                className="text-zinc-400 text-lg max-w-2xl mb-6"
+              >
                 Powerful tools for options trading, market analysis, and smart investment decisions.
-              </p>
+              </motion.p>
 
               {/* Market Indices - 6 cards */}
-              <div className="grid grid-cols-3 md:grid-cols-6 gap-2 max-w-5xl">
-                <StatCard label="NIFTY 50" value={marketData.nifty.value} change={marketData.nifty.change} percent={marketData.nifty.percent} positive={marketData.nifty.positive} tvSymbol="NSE:NIFTY" />
-                <StatCard label="BANK NIFTY" value={marketData.bankNifty.value} change={marketData.bankNifty.change} percent={marketData.bankNifty.percent} positive={marketData.bankNifty.positive} tvSymbol="NSE:BANKNIFTY" />
-                <StatCard label="FIN NIFTY" value={marketData.finNifty.value} change={marketData.finNifty.change} percent={marketData.finNifty.percent} positive={marketData.finNifty.positive} tvSymbol="NSE:FINNIFTY" />
-                <StatCard label="MIDCAP" value={marketData.midcapNifty.value} change={marketData.midcapNifty.change} percent={marketData.midcapNifty.percent} positive={marketData.midcapNifty.positive} tvSymbol="NSE:NIFTY_MID_SELECT" />
-                <StatCard label="SENSEX" value={marketData.sensex.value} change={marketData.sensex.change} percent={marketData.sensex.percent} positive={marketData.sensex.positive} tvSymbol="BSE:SENSEX" />
-                <StatCard label="INDIA VIX" value={marketData.vix.value} change={marketData.vix.change} percent={marketData.vix.percent} positive={marketData.vix.positive} tvSymbol="NSE:INDIAVIX" isVix={true} />
-              </div>
+              <motion.div 
+                variants={containerVariants}
+                initial="hidden"
+                animate="visible"
+                className="grid grid-cols-3 md:grid-cols-6 gap-2 max-w-5xl"
+              >
+                <motion.div variants={itemVariants}>
+                  <StatCard label="NIFTY 50" value={marketData.nifty.value} change={marketData.nifty.change} percent={marketData.nifty.percent} positive={marketData.nifty.positive} tvSymbol="NSE:NIFTY" />
+                </motion.div>
+                <motion.div variants={itemVariants}>
+                  <StatCard label="BANK NIFTY" value={marketData.bankNifty.value} change={marketData.bankNifty.change} percent={marketData.bankNifty.percent} positive={marketData.bankNifty.positive} tvSymbol="NSE:BANKNIFTY" />
+                </motion.div>
+                <motion.div variants={itemVariants}>
+                  <StatCard label="FIN NIFTY" value={marketData.finNifty.value} change={marketData.finNifty.change} percent={marketData.finNifty.percent} positive={marketData.finNifty.positive} tvSymbol="NSE:FINNIFTY" />
+                </motion.div>
+                <motion.div variants={itemVariants}>
+                  <StatCard label="MIDCAP" value={marketData.midcapNifty.value} change={marketData.midcapNifty.change} percent={marketData.midcapNifty.percent} positive={marketData.midcapNifty.positive} tvSymbol="NSE:NIFTY_MID_SELECT" />
+                </motion.div>
+                <motion.div variants={itemVariants}>
+                  <StatCard label="SENSEX" value={marketData.sensex.value} change={marketData.sensex.change} percent={marketData.sensex.percent} positive={marketData.sensex.positive} tvSymbol="BSE:SENSEX" />
+                </motion.div>
+                <motion.div variants={itemVariants}>
+                  <StatCard label="INDIA VIX" value={marketData.vix.value} change={marketData.vix.change} percent={marketData.vix.percent} positive={marketData.vix.positive} tvSymbol="NSE:INDIAVIX" isVix={true} />
+                </motion.div>
+              </motion.div>
             </div>
           </div>
-        </section>
+        </motion.section>
 
         {/* FNO Top Gainers & Losers */}
         <section className="mb-8">
@@ -716,11 +818,16 @@ export default function HomePage() {
               </Link>
             )}
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            {features.map(feature => (
-              <FeatureCard key={feature.title} feature={feature} isPremium={isPremium} onClick={goTo} />
+          <motion.div 
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-2 md:grid-cols-3 gap-4"
+          >
+            {features.map((feature, index) => (
+              <FeatureCard key={feature.title} feature={feature} isPremium={isPremium} onClick={goTo} index={index} />
             ))}
-          </div>
+          </motion.div>
         </section>
 
         {/* Bottom CTA */}

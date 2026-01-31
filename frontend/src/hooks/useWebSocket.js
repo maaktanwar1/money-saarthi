@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-// Derive WebSocket URL from backend URL if not explicitly set
+// Derive WebSocket URL from backend URL
 const getWebSocketUrl = () => {
   // First check for explicit WS URL
   if (process.env.REACT_APP_WS_URL) {
@@ -8,14 +8,9 @@ const getWebSocketUrl = () => {
   }
   
   // Derive from backend URL
-  const backendUrl = process.env.REACT_APP_BACKEND_URL;
-  if (backendUrl) {
-    // Convert http(s):// to ws(s)://
-    return backendUrl.replace(/^http/, 'ws');
-  }
-  
-  // Fallback for local development
-  return 'ws://localhost:8001';
+  const backendUrl = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
+  // Convert http(s):// to ws(s)://
+  return backendUrl.replace(/^http/, 'ws');
 };
 
 const BASE_WS_URL = getWebSocketUrl();

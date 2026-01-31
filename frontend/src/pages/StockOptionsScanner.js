@@ -8,7 +8,7 @@ import {
 import { Link } from 'react-router-dom';
 import PageLayout from '../components/PageLayout';
 
-const API = (process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001') + '/api';
+const API = (process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app') + '/api';
 
 // Default lot sizes (will be overridden by API)
 const DEFAULT_STOCK_LOT_SIZES = {

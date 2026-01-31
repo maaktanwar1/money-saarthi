@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Loader2, Search, Sparkles, TrendingUp, TrendingDown, ArrowRight, Lightbulb } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 function AIScreener() {
   const [query, setQuery] = useState('');

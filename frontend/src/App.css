@@ -8,17 +8,17 @@
   box-sizing: border-box;
 }
 
-/* CSS Variables for Theme - These are set dynamically by ThemeProvider */
+/* CSS Variables for Theme - Emergent.sh Design System */
 :root {
   --theme-primary: #8b5cf6;
-  --theme-secondary: #ec4899;
-  --theme-accent: #10b981;
-  --theme-background: #0f172a;
-  --theme-text: #ffffff;
-  --theme-card-bg: rgba(255, 255, 255, 0.08);
-  --theme-tab: rgba(255, 255, 255, 0.1);
+  --theme-secondary: #a855f7;
+  --theme-accent: #22c55e;
+  --theme-background: #09090b;
+  --theme-text: #fafafa;
+  --theme-card-bg: rgba(255, 255, 255, 0.05);
+  --theme-tab: rgba(255, 255, 255, 0.05);
   --theme-tab-active: #8b5cf6;
-  --theme-font: #ffffff;
+  --theme-font: #fafafa;
   --theme-positive: #22c55e;
   --theme-negative: #ef4444;
 }
@@ -29,8 +29,8 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: var(--theme-background);
-  color: var(--theme-text);
+  background-color: #09090b;
+  color: #fafafa;
 }
 
 /* Smooth animations */

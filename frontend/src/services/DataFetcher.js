@@ -10,7 +10,7 @@
 
 import axios from 'axios';
 
-const API_BASE = process.env.REACT_APP_API_URL || 'https://moneysaarthi-backend.onrender.com';
+const API_BASE = process.env.REACT_APP_API_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 // Request tracking for deduplication
 const pendingRequests = new Map();

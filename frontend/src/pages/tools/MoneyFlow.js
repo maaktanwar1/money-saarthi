@@ -7,7 +7,7 @@ import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Loader2, RefreshCcw, TrendingUp, TrendingDown, DollarSign, Activity, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 function MoneyFlow() {
   const [data, setData] = useState(null);

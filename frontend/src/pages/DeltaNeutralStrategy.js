@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import PageLayout from '../components/PageLayout';
 
-const API = (process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001') + '/api';
+const API = (process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app') + '/api';
 
 // Delta gauge component
 const DeltaGauge = ({ delta, minDelta = 15, maxDelta = 20, triggerDelta = 30 }) => {

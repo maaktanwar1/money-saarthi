@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 const ThemeContext = createContext();
@@ -14,21 +14,21 @@ export const useTheme = () => {
   return context;
 };
 
-// Dark theme (default)
+// Dark theme (Emergent.sh - True Black)
 const darkTheme = {
   primary_color: '#8b5cf6',
-  secondary_color: '#ec4899',
-  accent_color: '#10b981',
-  background_color: '#0f172a',
-  text_color: '#ffffff',
-  card_background: 'rgba(255, 255, 255, 0.08)',
-  tab_color: 'rgba(255, 255, 255, 0.1)',
+  secondary_color: '#a855f7',
+  accent_color: '#22c55e',
+  background_color: '#09090b',
+  text_color: '#fafafa',
+  card_background: 'rgba(255, 255, 255, 0.05)',
+  tab_color: 'rgba(255, 255, 255, 0.05)',
   tab_active_color: '#8b5cf6',
-  font_color: '#ffffff',
+  font_color: '#fafafa',
   positive_color: '#22c55e',
   negative_color: '#ef4444',
-  sidebar_bg: 'rgba(15, 15, 30, 0.98)',
-  border_color: 'rgba(255, 255, 255, 0.1)',
+  sidebar_bg: 'rgba(9, 9, 11, 0.98)',
+  border_color: 'rgba(255, 255, 255, 0.08)',
   mode: 'dark'
 };
 

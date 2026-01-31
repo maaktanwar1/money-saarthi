@@ -1,21 +1,93 @@
-import React, { useState } from 'react';
+import React, { useState, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import PageLayout from '../components/PageLayout';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
-import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Badge } from '../components/ui/badge';
 import {
   Brain, TrendingUp, LineChart, Calculator, Activity,
   BarChart2, Target, PieChart, Scale, Calendar, 
-  Zap, Search, ChevronRight, Clock, Eye, Layers,
+  Zap, Search, Clock, Eye, Layers,
   Waves, Gauge, Users, BookOpen, Star, ScanLine, Building2,
   ArrowUpRight, ArrowDownRight, DollarSign, Shield, Percent,
   LayoutGrid, List, Filter, Newspaper, Bitcoin, Bell, Briefcase,
-  TrendingDown, BarChart, CandlestickChart, Compass, Timer, Globe
+  TrendingDown, BarChart, CandlestickChart, Compass, Timer, Globe,
+  ChevronRight, Sparkles
 } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+// ═══════════════════════════════════════════════════════════════════════════════
+// EMERGENT ANIMATION VARIANTS
+// ═══════════════════════════════════════════════════════════════════════════════
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.06, delayChildren: 0.1 }
+  }
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 20, scale: 0.95 },
+  visible: { 
+    opacity: 1, y: 0, scale: 1,
+    transition: { type: "spring", stiffness: 300, damping: 24 }
+  }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, x: -10 },
+  visible: { 
+    opacity: 1, x: 0,
+    transition: { type: "spring", stiffness: 400, damping: 25 }
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EMERGENT TOOL CARD COMPONENT - Glassmorphic with motion
+// ═══════════════════════════════════════════════════════════════════════════════
+const ToolCard = memo(({ tool, colors, catColor, navigate, index }) => (
+  <motion.div 
+    variants={itemVariants}
+    whileTap={{ scale: 0.97 }}
+    onClick={() => navigate(tool.path)}
+    className="relative flex items-center gap-2.5 p-2.5 rounded-xl overflow-hidden
+      cursor-pointer group"
+  >
+    {/* Glass background with hover effect */}
+    <div className="absolute inset-0 bg-white/[0.02] group-hover:bg-white/[0.06] 
+      backdrop-blur-sm transition-all duration-300" />
+    <div className="absolute inset-0 border border-white/[0.04] group-hover:border-white/[0.12] 
+      rounded-xl transition-all duration-300" />
+    
+    {/* Glow effect on hover */}
+    <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500
+      bg-gradient-to-r ${catColor} blur-2xl`} style={{ opacity: 0, mixBlendMode: 'overlay' }} />
+    
+    {/* Icon container with gradient */}
+    <div className={`relative w-9 h-9 rounded-lg bg-gradient-to-br ${catColor} 
+      flex items-center justify-center flex-shrink-0 
+      shadow-lg group-hover:shadow-xl group-hover:scale-105 transition-all duration-300`}>
+      <tool.icon className="w-4 h-4 text-white" />
+    </div>
+    
+    {/* Content */}
+    <div className="relative flex-1 min-w-0">
+      <div className="flex items-center gap-1.5">
+        <span className="font-medium text-sm text-white/90 group-hover:text-white truncate transition-colors">
+          {tool.name}
+        </span>
+        <span className={`${tool.badgeColor} text-white text-[8px] px-1.5 py-0.5 rounded-full 
+          font-semibold flex-shrink-0 shadow-sm`}>
+          {tool.badge}
+        </span>
+      </div>
+      <p className="text-[10px] text-zinc-500 truncate">{tool.description}</p>
+    </div>
+    
+    {/* Arrow indicator */}
+    <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white/60 
+      group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+  </motion.div>
+));
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // COMPLETE TOOL CATEGORIES - ALL TOOLS INCLUDED
@@ -155,7 +227,6 @@ const toolCategories = [
 function ToolsHub() {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(null); // null = All Tools
   
   const allTools = toolCategories.flatMap(cat => 
     cat.tools.map(tool => ({ ...tool, category: cat.id, categoryName: cat.name, categoryColor: cat.color }))
@@ -183,235 +254,198 @@ function ToolsHub() {
     return colorMap[color] || { bg: 'bg-purple-500/20', text: 'text-purple-400', border: 'border-purple-500/30' };
   };
 
-  // Get tools to display
-  const displayTools = selectedCategory ? selectedCategory.tools : allTools;
-
   return (
     <PageLayout 
       title="Tools Hub" 
       subtitle="All trading tools in one place"
       showBackButton={false}
     >
-      <div className="space-y-4">
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
-          <Input
-            placeholder="Search tools... (e.g., 'option chain', 'swing', 'signals')"
-            className="pl-10 h-12 text-base bg-white/5 border-white/10 focus:border-purple-500/50 rounded-xl"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="space-y-4"
+      >
+        {/* Search Bar - Emergent Glass */}
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.1 }}
+          className="relative"
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-violet-500/10 to-purple-500/10 rounded-2xl blur-xl" />
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-violet-400" />
+            <Input
+              placeholder="Search tools... (e.g., 'option chain', 'swing', 'signals')"
+              className="pl-12 h-14 text-base bg-white/[0.03] border-white/[0.08] 
+                focus:border-violet-500/50 focus:ring-2 focus:ring-violet-500/20 
+                rounded-2xl backdrop-blur-xl transition-all placeholder:text-zinc-500"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className="absolute right-4 top-1/2 -translate-y-1/2"
+              >
+                <Sparkles className="w-5 h-5 text-violet-400 animate-pulse" />
+              </motion.div>
+            )}
+          </div>
+        </motion.div>
 
         {/* Search Results */}
-        {filteredTools && (
-          <div className="rounded-2xl border border-white/10 overflow-hidden" style={{ backgroundColor: 'rgba(255, 255, 255, 0.03)' }}>
-            <div className="p-4 border-b border-white/10 bg-gradient-to-r from-purple-500/20 to-blue-500/20">
-              <h3 className="font-semibold flex items-center gap-2">
-                <Search className="w-4 h-4 text-purple-400" />
-                Search Results ({filteredTools.length})
-              </h3>
-            </div>
-            <div className="p-3">
-              {filteredTools.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredTools.map((tool) => {
-                    const colors = getToolColors(tool.categoryColor);
-                    return (
-                      <div 
-                        key={tool.id}
-                        onClick={() => navigate(tool.path)}
-                        className="flex items-center gap-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 
-                          cursor-pointer transition-all active:scale-[0.98]"
-                      >
-                        <div className={`w-10 h-10 rounded-lg ${colors.bg} flex items-center justify-center`}>
-                          <tool.icon className={`w-5 h-5 ${colors.text}`} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <span className="text-sm font-medium text-white truncate block">{tool.name}</span>
-                          <span className="text-xs text-gray-400">{tool.categoryName}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center py-8 text-gray-400">
-                  <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>No tools found for "{searchQuery}"</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Tree/Leader Style Layout */}
-        {!searchQuery && (
-          <div className="flex gap-0 rounded-2xl border border-white/10 overflow-hidden min-h-[500px]"
-            style={{ backgroundColor: 'rgba(255, 255, 255, 0.02)' }}>
-            
-            {/* Left Side - Category Menu */}
-            <div className="w-[140px] flex-shrink-0 border-r border-white/10 bg-black/20">
-              {/* All Tools Option */}
-              <div className="relative">
-                <button
-                  onClick={() => setSelectedCategory(null)}
-                  className={`w-full p-3 flex flex-col items-center gap-2 transition-all relative
-                    ${selectedCategory === null 
-                      ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white' 
-                      : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
-                >
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center
-                    ${selectedCategory === null ? 'bg-white/20' : 'bg-purple-500/20'}`}>
-                    <LayoutGrid className={`w-5 h-5 ${selectedCategory === null ? 'text-white' : 'text-purple-400'}`} />
-                  </div>
-                  <span className="text-[10px] font-medium text-center leading-tight">
-                    All Tools
+        <AnimatePresence mode="wait">
+          {filteredTools && (
+            <motion.div 
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="rounded-2xl border border-white/[0.08] overflow-hidden backdrop-blur-xl"
+              style={{ backgroundColor: 'rgba(255, 255, 255, 0.02)' }}
+            >
+              <div className="p-4 border-b border-white/[0.08] bg-gradient-to-r from-violet-500/20 via-purple-500/15 to-fuchsia-500/20">
+                <h3 className="font-semibold flex items-center gap-2 text-white">
+                  <Search className="w-4 h-4 text-violet-400" />
+                  Search Results 
+                  <span className="bg-violet-500/30 text-violet-300 text-xs px-2 py-0.5 rounded-full">
+                    {filteredTools.length}
                   </span>
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold
-                    ${selectedCategory === null ? 'bg-white/20 text-white' : 'bg-white/10 text-gray-400'}`}>
-                    {allTools.length}
-                  </span>
-                </button>
-                {selectedCategory === null && (
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-0.5 bg-gradient-to-r from-white/50 to-white/20" />
-                )}
+                </h3>
               </div>
-
-              {/* Category Buttons */}
-              {toolCategories.map((cat, index) => {
-                const Icon = cat.icon;
-                const isSelected = selectedCategory?.id === cat.id;
-                const colors = getToolColors(cat.color);
-                
-                return (
-                  <div key={cat.id} className="relative">
-                    <button
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`w-full p-3 flex flex-col items-center gap-2 transition-all relative
-                        ${isSelected 
-                          ? `bg-gradient-to-r ${cat.color} text-white` 
-                          : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
-                    >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center
-                        ${isSelected ? 'bg-white/20' : colors.bg}`}>
-                        <Icon className={`w-5 h-5 ${isSelected ? 'text-white' : colors.text}`} />
-                      </div>
-                      <span className="text-[10px] font-medium text-center leading-tight">
-                        {cat.name.split(' ')[0]}
-                      </span>
-                      <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold
-                        ${isSelected ? 'bg-white/20 text-white' : 'bg-white/10 text-gray-400'}`}>
-                        {cat.tools.length}
-                      </span>
-                    </button>
-                    {isSelected && (
-                      <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-0.5 bg-gradient-to-r from-white/50 to-white/20" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            
-            {/* Right Side - Tools Grid */}
-            <div className="flex-1 p-4 overflow-y-auto">
-              {/* Category Header */}
-              <div className={`mb-4 p-4 rounded-xl bg-gradient-to-r ${selectedCategory ? selectedCategory.color : 'from-purple-500 to-blue-500'}`}>
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
-                    {selectedCategory ? (
-                      <selectedCategory.icon className="w-6 h-6 text-white" />
-                    ) : (
-                      <LayoutGrid className="w-6 h-6 text-white" />
-                    )}
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-white">
-                      {selectedCategory ? selectedCategory.name : 'All Tools'}
-                    </h2>
-                    <p className="text-white/70 text-xs">
-                      {selectedCategory ? selectedCategory.description : 'Browse all trading tools'}
-                    </p>
-                  </div>
-                  <div className="ml-auto">
-                    <span className="bg-white/20 text-white text-sm px-3 py-1 rounded-lg font-medium">
-                      {displayTools.length} tools
-                    </span>
-                  </div>
-                </div>
-              </div>
-              
-              {/* Tools Grid with Leader Lines */}
-              <div className="relative">
-                {/* Vertical Leader Line */}
-                <div className="absolute left-5 top-0 bottom-0 w-px bg-gradient-to-b from-white/20 via-white/10 to-transparent" />
-                
-                <div className="space-y-2">
-                  {displayTools.map((tool, index) => {
-                    const toolColor = selectedCategory ? selectedCategory.color : tool.categoryColor;
-                    const colors = getToolColors(toolColor);
-                    return (
-                      <div key={tool.id} className="relative flex items-center">
-                        {/* Horizontal Leader Line */}
-                        <div className="absolute left-5 w-4 h-px bg-white/20" />
-                        
-                        {/* Tool Card */}
-                        <div 
+              <motion.div 
+                variants={containerVariants}
+                initial="hidden"
+                animate="visible"
+                className="p-3"
+              >
+                {filteredTools.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {filteredTools.map((tool, index) => {
+                      const colors = getToolColors(tool.categoryColor);
+                      return (
+                        <motion.div 
+                          key={tool.id}
+                          variants={cardVariants}
+                          whileTap={{ scale: 0.97 }}
                           onClick={() => navigate(tool.path)}
-                          className={`ml-10 flex-1 flex items-center gap-3 p-3 rounded-xl border 
-                            ${colors.border} bg-white/5 hover:bg-white/10 
-                            cursor-pointer transition-all hover:translate-x-1 active:scale-[0.99]`}
+                          className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] 
+                            border border-white/[0.05] hover:border-white/[0.12]
+                            cursor-pointer transition-all group"
                         >
-                          {/* Tool Icon */}
-                          <div className={`w-11 h-11 rounded-xl ${colors.bg} flex items-center justify-center flex-shrink-0`}>
+                          <div className={`w-10 h-10 rounded-lg ${colors.bg} flex items-center justify-center
+                            group-hover:scale-105 transition-transform`}>
                             <tool.icon className={`w-5 h-5 ${colors.text}`} />
                           </div>
-                          
-                          {/* Tool Info */}
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-medium text-sm text-white">{tool.name}</span>
-                              <span className={`${tool.badgeColor} text-white text-[9px] px-1.5 py-0.5 rounded font-semibold`}>
-                                {tool.badge}
-                              </span>
-                              {!selectedCategory && (
-                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-gray-400">
-                                  {tool.categoryName}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-gray-400 truncate">{tool.description}</p>
+                            <span className="text-sm font-medium text-white truncate block">{tool.name}</span>
+                            <span className="text-xs text-zinc-500">{tool.categoryName}</span>
                           </div>
-                          
-                          {/* Arrow */}
-                          <ChevronRight className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                        </div>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <motion.div 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="text-center py-8 text-zinc-400"
+                  >
+                    <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p>No tools found for "{searchQuery}"</p>
+                  </motion.div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Tools Grid - Emergent Layout with Staggered Animation */}
+        {!searchQuery && (
+          <motion.div 
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="space-y-4"
+          >
+            {toolCategories.map((cat, catIndex) => {
+              const colors = getToolColors(cat.color);
+              return (
+                <motion.div 
+                  key={cat.id} 
+                  variants={cardVariants}
+                  className="relative rounded-2xl overflow-hidden"
+                >
+                  {/* Glass background with gradient overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-white/[0.04] to-white/[0.01] backdrop-blur-2xl" />
+                  <div className="absolute inset-0 border border-white/[0.06] rounded-2xl" />
+                  
+                  {/* Ambient glow */}
+                  <div className={`absolute -top-20 -right-20 w-40 h-40 bg-gradient-to-br ${cat.color} opacity-10 blur-3xl`} />
+                  
+                  {/* Category Header - Enhanced with gradient */}
+                  <div className={`relative px-4 py-3 bg-gradient-to-r ${cat.color}`}>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center 
+                        shadow-lg ring-1 ring-white/20">
+                        <cat.icon className="w-5 h-5 text-white" />
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
+                      <div className="flex-1">
+                        <h2 className="text-base font-bold text-white tracking-tight">{cat.name}</h2>
+                        <p className="text-xs text-white/70">{cat.description}</p>
+                      </div>
+                      <div className="bg-white/20 text-white text-xs px-2.5 py-1 rounded-full font-semibold 
+                        shadow-inner backdrop-blur-sm">
+                        {cat.tools.length} tools
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Tools List - Emergent Glass Items with Stagger */}
+                  <motion.div 
+                    variants={containerVariants}
+                    className="relative p-2 space-y-1"
+                  >
+                    {cat.tools.map((tool, index) => (
+                      <ToolCard 
+                        key={tool.id}
+                        tool={tool}
+                        colors={colors}
+                        catColor={cat.color}
+                        navigate={navigate}
+                        index={index}
+                      />
+                    ))}
+                  </motion.div>
+                </motion.div>
+              );
+            })}
+          </motion.div>
         )}
         
-        {/* Quick Stats Footer */}
-        <div className="flex flex-wrap items-center justify-center gap-6 py-4 text-sm text-gray-400">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-purple-400" />
-            <span>{allTools.length} Total Tools</span>
+        {/* Quick Stats Footer - Enhanced */}
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5 }}
+          className="flex flex-wrap items-center justify-center gap-6 py-6 text-sm"
+        >
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.03] border border-white/[0.06]">
+            <Layers className="w-4 h-4 text-violet-400" />
+            <span className="text-zinc-400">{allTools.length} Total Tools</span>
           </div>
-          <div className="flex items-center gap-2">
-            <LayoutGrid className="w-4 h-4 text-blue-400" />
-            <span>{toolCategories.length} Categories</span>
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.03] border border-white/[0.06]">
+            <LayoutGrid className="w-4 h-4 text-cyan-400" />
+            <span className="text-zinc-400">{toolCategories.length} Categories</span>
           </div>
-          <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-green-400" />
-            <span>Real-time Data</span>
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.03] border border-white/[0.06]">
+            <Zap className="w-4 h-4 text-emerald-400" />
+            <span className="text-zinc-400">Real-time Data</span>
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
     </PageLayout>
   );
 }

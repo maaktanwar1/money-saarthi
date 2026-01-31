@@ -7,7 +7,7 @@ import {
 import { Link } from 'react-router-dom';
 import PageLayout from '../components/PageLayout';
 
-const API = (process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001') + '/api';
+const API = (process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app') + '/api';
 
 // Performance Chart Component
 const PerformanceChart = ({ data }) => {

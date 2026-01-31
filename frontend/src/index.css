@@ -2,195 +2,701 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ========================================
+   🚀 EMERGENT.SH DESIGN SYSTEM
+   Money Saarthi - Premium SaaS Aesthetic
+   Glassmorphism • Framer Motion Ready
+   ======================================== */
+
+/* ===== CSS VARIABLES ===== */
+:root {
+  /* Safe Areas */
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  
+  /* Navigation Heights */
+  --header-height: 64px;
+  --bottom-nav-height: 80px;
+  
+  /* Emergent Colors - True Black */
+  --bg-primary: #09090b;
+  --bg-secondary: #18181b;
+  --bg-tertiary: #27272a;
+  --bg-elevated: rgba(24, 24, 27, 0.95);
+  
+  /* Glassmorphism */
+  --glass-bg: rgba(9, 9, 11, 0.7);
+  --glass-bg-light: rgba(255, 255, 255, 0.03);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.12);
+  --glass-blur: blur(24px) saturate(150%);
+  
+  /* Accent Colors */
+  --accent-violet: #8b5cf6;
+  --accent-purple: #a855f7;
+  --accent-fuchsia: #d946ef;
+  --accent-green: #22c55e;
+  --accent-red: #ef4444;
+  --accent-orange: #f97316;
+  --accent-yellow: #eab308;
+  --accent-blue: #3b82f6;
+  --accent-teal: #14b8a6;
+  
+  /* Typography */
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-disabled: #52525b;
+  
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  
+  /* Border Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+  
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-glow-violet: 0 0 40px rgba(139, 92, 246, 0.35);
+  --shadow-glow-green: 0 0 30px rgba(34, 197, 94, 0.3);
+  --shadow-glow-red: 0 0 30px rgba(239, 68, 68, 0.3);
+}
+
+/* ===== GLOBAL STYLES ===== */
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
-    margin: 0;
-    font-family:
-        -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
-        "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
-        sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  font-feature-settings: "kern" 1, "liga" 1, "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.5;
+  letter-spacing: -0.011em;
 }
 
 code {
-    font-family:
-        source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ===== EMERGENT TOUCH FEEDBACK ===== */
+.ios-touch,
+.mobile-card,
+.mobile-stock-card,
+.mobile-tab,
+.mobile-nav-tab,
+.mobile-icon-btn,
+.ios-nav-item,
+.emergent-card,
+.emergent-btn {
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), 
+              opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+              background 0.2s ease,
+              border-color 0.2s ease,
+              box-shadow 0.2s ease;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.ios-touch:active,
+.mobile-card:active,
+.mobile-stock-card:active,
+.mobile-tab:active,
+.mobile-nav-tab:active,
+.mobile-icon-btn:active,
+.emergent-card:active,
+.emergent-btn:active {
+  transform: scale(0.97);
+}
+
+/* ===== MOMENTUM SCROLLING ===== */
+.ios-scroll,
+.mobile-content,
+.mobile-tabs-container,
+.mobile-scroll-section {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+
+/* Hide scrollbars but allow scrolling */
+.ios-scroll::-webkit-scrollbar,
+.mobile-tabs-container::-webkit-scrollbar,
+.mobile-scroll-section::-webkit-scrollbar {
+  display: none;
 }
 
 /* ========================================
-   🎨 BEAUTIFUL MOBILE-FIRST DESIGN SYSTEM
-   Money Saarthi - Premium Trading Experience
+   🚀 EMERGENT COMPONENT STYLES
    ======================================== */
 
-/* Mobile Detection */
+/* Emergent Glass Card */
+.glass-card,
+.glass-dark,
+.glass-light {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-xl);
+  transition: all 0.2s ease;
+}
+
+.glass-card:hover,
+.glass-dark:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Emergent Interactive Card */
+.emergent-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-xl);
+  position: relative;
+  overflow: hidden;
+}
+
+.emergent-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.05), transparent 50%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.emergent-card:hover::before {
+  opacity: 1;
+}
+
+.emergent-card:hover {
+  border-color: rgba(139, 92, 246, 0.2);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 40px rgba(139, 92, 246, 0.1);
+}
+
+/* Emergent Button Styles */
+.emergent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  border: none;
+  cursor: pointer;
+}
+
+.emergent-btn-primary {
+  background: linear-gradient(135deg, var(--accent-violet), var(--accent-purple));
+  color: white;
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+}
+
+.emergent-btn-primary:hover {
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.45);
+  transform: translateY(-1px);
+}
+
+.emergent-btn-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.emergent-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.emergent-btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.emergent-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+
+/* Emergent Input Styles */
+.emergent-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  font-size: 15px;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.emergent-input:focus {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(139, 92, 246, 0.5);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+.emergent-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Emergent Badge */
+.emergent-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.emergent-badge-violet {
+  background: rgba(139, 92, 246, 0.15);
+  color: var(--accent-violet);
+}
+
+.emergent-badge-green {
+  background: rgba(34, 197, 94, 0.15);
+  color: var(--accent-green);
+}
+
+.emergent-badge-red {
+  background: rgba(239, 68, 68, 0.15);
+  color: var(--accent-red);
+}
+
+/* Emergent Divider */
+.emergent-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  border: none;
+  margin: 24px 0;
+}
+
+/* ========================================
+   📱 MOBILE-FIRST DESIGN
+   ======================================== */
+
 @media (max-width: 768px) {
-  /* ========================================
-     📱 MOBILE LAYOUT FOUNDATION
-     ======================================== */
-  
-  /* Hide desktop sidebar on mobile */
-  .desktop-sidebar {
-    display: none !important;
+  /* ===== HIDE DESKTOP ELEMENTS ===== */
+  .desktop-sidebar { 
+    display: none !important; 
   }
   
-  /* Show mobile bottom nav */
-  .mobile-bottom-nav {
-    display: flex !important;
+  .mobile-bottom-nav { 
+    display: flex !important; 
   }
   
-  /* Remove desktop sidebar padding */
-  .mobile-no-sidebar-padding {
-    padding-left: 0 !important;
-    margin-left: 0 !important;
+  .mobile-no-sidebar-padding { 
+    padding-left: 0 !important; 
+    margin-left: 0 !important; 
   }
 
   /* ========================================
-     🎯 PREMIUM MOBILE HEADER
+     🍎 iOS GLASSMORPHIC HEADER
+     Dynamic Island Inspired
      ======================================== */
   
   .mobile-header {
     position: sticky;
     top: 0;
     z-index: 100;
-    background: linear-gradient(180deg, rgba(15, 15, 30, 0.98) 0%, rgba(15, 15, 30, 0.95) 100%);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 12px 16px;
+    padding-top: calc(14px + var(--safe-area-top));
+    padding-bottom: 14px;
+    padding-left: var(--ios-spacing-md);
+    padding-right: var(--ios-spacing-md);
+    
+    /* Premium Glassmorphism */
+    background: var(--ios-glass-bg);
+    backdrop-filter: var(--ios-glass-blur);
+    -webkit-backdrop-filter: var(--ios-glass-blur);
+    border-bottom: 0.5px solid var(--ios-glass-border);
+    
+    /* Subtle glow */
+    box-shadow: 
+      0 1px 0 rgba(255, 255, 255, 0.05),
+      0 4px 20px rgba(0, 0, 0, 0.3);
   }
   
   .mobile-header-content {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--ios-spacing-sm);
   }
   
+  /* Logo Section */
   .mobile-logo {
     display: flex;
     align-items: center;
     gap: 10px;
+    text-decoration: none;
   }
   
   .mobile-logo-icon {
-    width: 36px;
-    height: 36px;
-    background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
-    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 50%, #F97316 100%);
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+    box-shadow: 
+      0 4px 15px rgba(139, 92, 246, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    position: relative;
+  }
+  
+  .mobile-logo-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 50%);
+    pointer-events: none;
   }
   
   .mobile-logo-text {
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 700;
-    background: linear-gradient(135deg, #8b5cf6, #ec4899);
+    letter-spacing: -0.4px;
+    background: linear-gradient(135deg, #FFFFFF 0%, rgba(255,255,255,0.85) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
   
+  /* Header Action Buttons */
   .mobile-header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
   
   .mobile-icon-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
     background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 0.5px solid rgba(255, 255, 255, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #9ca3af;
-    transition: all 0.2s ease;
+    color: var(--ios-text-secondary);
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-icon-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 100%);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  
+  .mobile-icon-btn:active::before {
+    opacity: 1;
   }
   
   .mobile-icon-btn:active {
-    transform: scale(0.95);
-    background: rgba(139, 92, 246, 0.2);
-    color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.25);
+    border-color: rgba(139, 92, 246, 0.3);
+    color: #FFFFFF;
+  }
+
+  /* Notification Badge */
+  .mobile-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #FF453A 0%, #FF2D55 100%);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(255, 69, 58, 0.5);
   }
 
   /* ========================================
-     💎 PREMIUM MARKET STATS BAR
+     🍎 iOS MAIN CONTENT AREA
+     ======================================== */
+  
+  .mobile-content {
+    min-height: calc(100vh - 120px);
+    min-height: calc(100dvh - 120px);
+    padding-bottom: calc(var(--ios-bottom-nav-height) + var(--safe-area-bottom) + 24px);
+    -webkit-overflow-scrolling: touch;
+    background: var(--ios-bg-primary);
+  }
+
+  .mobile-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+    background: var(--ios-bg-primary);
+  }
+
+  /* ========================================
+     🍎 iOS PREMIUM BOTTOM NAVIGATION
+     ======================================== */
+  
+  .ios-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    
+    /* Premium Glassmorphism */
+    background: rgba(18, 18, 22, 0.85);
+    backdrop-filter: blur(30px) saturate(200%);
+    -webkit-backdrop-filter: blur(30px) saturate(200%);
+    border-top: 0.5px solid rgba(255, 255, 255, 0.15);
+    
+    /* Premium shadow */
+    box-shadow: 
+      0 -4px 30px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    
+    padding-bottom: var(--safe-area-bottom);
+  }
+  
+  .ios-bottom-nav-content {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    height: var(--ios-bottom-nav-height);
+    padding: 0 var(--ios-spacing-sm);
+    max-width: 100%;
+  }
+  
+  /* Nav Item */
+  .ios-nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 0;
+    min-height: 44px;
+    min-width: 44px;
+    color: rgba(156, 163, 175, 0.7);
+    text-decoration: none;
+    position: relative;
+  }
+  
+  .ios-nav-item:active {
+    transform: scale(0.9);
+  }
+  
+  .ios-nav-item.active {
+    color: #8B5CF6;
+  }
+  
+  .ios-nav-item.active::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #8B5CF6, #EC4899);
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+  }
+  
+  .ios-nav-icon {
+    width: 26px;
+    height: 26px;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  
+  .ios-nav-item.active .ios-nav-icon {
+    transform: scale(1.15);
+  }
+  
+  .ios-nav-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  
+  /* Center FAB Button */
+  .ios-nav-fab {
+    position: relative;
+    top: -16px;
+    z-index: 10;
+  }
+  
+  .ios-nav-fab-btn {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #8B5CF6 0%, #A855F7 50%, #EC4899 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    position: relative;
+    
+    /* Glow effect */
+    box-shadow: 
+      0 6px 25px rgba(139, 92, 246, 0.55),
+      0 0 0 5px rgba(139, 92, 246, 0.15),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  
+  .ios-nav-fab-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.3) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  
+  .ios-nav-fab-btn:active {
+    transform: scale(0.92);
+    box-shadow: 
+      0 3px 15px rgba(139, 92, 246, 0.4),
+      0 0 0 3px rgba(139, 92, 246, 0.1);
+  }
+  
+  .ios-nav-fab-btn svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* ========================================
+     💎 iOS MARKET STATUS BAR
      ======================================== */
   
   .mobile-market-bar {
     display: flex;
-    gap: 8px;
-    padding: 12px 16px;
+    gap: 10px;
+    padding: 14px var(--ios-spacing-md);
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     background: rgba(255, 255, 255, 0.02);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
   }
   
-  .mobile-market-bar::-webkit-scrollbar {
-    display: none;
+  .mobile-market-bar::-webkit-scrollbar { 
+    display: none; 
   }
   
   .mobile-market-chip {
     flex-shrink: 0;
-    padding: 8px 14px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 10px 16px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 0.5px solid rgba(255, 255, 255, 0.08);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: max-content;
+    backdrop-filter: blur(10px);
   }
   
   .mobile-market-chip-label {
     font-size: 11px;
-    font-weight: 600;
-    color: #9ca3af;
+    font-weight: 700;
+    color: var(--ios-text-tertiary);
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
   
   .mobile-market-chip-value {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--ios-text-primary);
   }
   
   .mobile-market-chip-change {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 6px;
-    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 8px;
   }
   
   .mobile-market-chip-change.positive {
-    background: rgba(34, 197, 94, 0.15);
-    color: #22c55e;
+    background: rgba(48, 209, 88, 0.15);
+    color: var(--ios-green);
   }
   
   .mobile-market-chip-change.negative {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
+    background: rgba(255, 69, 58, 0.15);
+    color: var(--ios-red);
   }
 
   /* ========================================
-     🎪 PREMIUM TAB NAVIGATION - BIGGER
+     🎪 iOS PREMIUM TAB NAVIGATION
      ======================================== */
   
   .mobile-tabs-container {
-    padding: 16px;
+    padding: var(--ios-spacing-md);
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
   
-  .mobile-tabs-container::-webkit-scrollbar {
-    display: none;
+  .mobile-tabs-container::-webkit-scrollbar { 
+    display: none; 
   }
   
   .mobile-tabs {
@@ -201,18 +707,19 @@ code {
   
   .mobile-tab {
     flex-shrink: 0;
-    padding: 14px 22px;
-    border-radius: 30px;
+    padding: 14px 24px;
+    border-radius: 50px;
     font-size: 14px;
     font-weight: 700;
-    color: #9ca3af;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    color: var(--ios-text-secondary);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     align-items: center;
     gap: 10px;
     white-space: nowrap;
+    position: relative;
+    overflow: hidden;
   }
   
   .mobile-tab svg {
@@ -221,25 +728,20 @@ code {
   }
   
   .mobile-tab.active {
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(236, 72, 153, 0.25) 100%);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(236, 72, 153, 0.2) 100%);
     border: 1px solid rgba(139, 92, 246, 0.5);
-    color: #ffffff;
-    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
-  }
-  
-  .mobile-tab:active {
-    transform: scale(0.97);
+    color: var(--ios-text-primary);
+    box-shadow: 
+      0 4px 20px rgba(139, 92, 246, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
-  /* ========================================
-     🎪 DASHBOARD NAV TABS - PREMIUM BIGGER
-     ======================================== */
-  
+  /* Dashboard Nav Tabs */
   .mobile-nav-tabs {
     display: flex !important;
     overflow-x: auto !important;
     gap: 10px !important;
-    padding: 16px !important;
+    padding: var(--ios-spacing-md) !important;
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
     -webkit-overflow-scrolling: touch !important;
@@ -254,158 +756,203 @@ code {
     padding: 14px 24px !important;
     font-size: 14px !important;
     font-weight: 700 !important;
-    border-radius: 30px !important;
+    border-radius: 50px !important;
     white-space: nowrap !important;
     min-height: 52px !important;
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
-    background: rgba(255, 255, 255, 0.06) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
   
   .mobile-nav-tab svg {
     width: 20px !important;
     height: 20px !important;
   }
-  
-  .mobile-nav-tab:active {
-    transform: scale(0.96) !important;
-  }
 
   /* ========================================
-     📦 PREMIUM CARD DESIGN
+     📦 iOS PREMIUM GLASSMORPHIC CARDS
      ======================================== */
   
   .mobile-card {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+    background: linear-gradient(
+      145deg, 
+      rgba(255, 255, 255, 0.08) 0%, 
+      rgba(255, 255, 255, 0.03) 100%
+    );
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
-    padding: 16px;
-    margin: 0 16px 12px 16px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    transition: all 0.3s ease;
+    border-radius: var(--ios-radius-xl);
+    padding: var(--ios-spacing-md);
+    margin: 0 var(--ios-spacing-md) var(--ios-spacing-md) var(--ios-spacing-md);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+    pointer-events: none;
   }
   
   .mobile-card:active {
-    transform: scale(0.98);
     border-color: rgba(139, 92, 246, 0.3);
+    background: linear-gradient(
+      145deg, 
+      rgba(139, 92, 246, 0.12) 0%, 
+      rgba(139, 92, 246, 0.04) 100%
+    );
   }
   
   .mobile-card-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    margin-bottom: var(--ios-spacing-md);
   }
   
   .mobile-card-title {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    color: #ffffff;
+    color: var(--ios-text-primary);
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
   }
   
   .mobile-card-title-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(236, 72, 153, 0.3) 100%);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(236, 72, 153, 0.2) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
   
   .mobile-card-badge {
     font-size: 10px;
     font-weight: 700;
-    padding: 4px 10px;
+    padding: 5px 12px;
     border-radius: 20px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
   
   .mobile-card-badge.live {
-    background: rgba(34, 197, 94, 0.2);
-    color: #22c55e;
-    animation: pulse-glow 2s infinite;
+    background: rgba(48, 209, 88, 0.2);
+    color: var(--ios-green);
+    box-shadow: 0 0 15px rgba(48, 209, 88, 0.3);
+    animation: live-pulse 2s ease-in-out infinite;
   }
   
-  @keyframes pulse-glow {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
-    50% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+  @keyframes live-pulse {
+    0%, 100% { 
+      box-shadow: 0 0 15px rgba(48, 209, 88, 0.3);
+      opacity: 1;
+    }
+    50% { 
+      box-shadow: 0 0 25px rgba(48, 209, 88, 0.5);
+      opacity: 0.85;
+    }
   }
 
   /* ========================================
-     📈 STOCK LIST ITEMS - PREMIUM STYLE
+     📈 iOS PREMIUM STOCK LIST ITEMS
      ======================================== */
   
   .mobile-stock-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px;
-    border-radius: 16px;
+    padding: 16px;
+    border-radius: var(--ios-radius-lg);
     background: rgba(255, 255, 255, 0.04);
-    margin-bottom: 8px;
-    transition: all 0.2s ease;
+    margin-bottom: 10px;
     border: 1px solid transparent;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-stock-item::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 60px;
+    background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.03));
+    pointer-events: none;
   }
   
   .mobile-stock-item:active {
-    background: rgba(139, 92, 246, 0.15);
-    border-color: rgba(139, 92, 246, 0.3);
-    transform: scale(0.98);
+    background: rgba(139, 92, 246, 0.12);
+    border-color: rgba(139, 92, 246, 0.25);
   }
   
   .mobile-stock-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
   }
   
   .mobile-stock-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 800;
-    color: #ffffff;
+    color: #FFFFFF;
     text-transform: uppercase;
+    position: relative;
+  }
+  
+  .mobile-stock-icon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 50%);
+    pointer-events: none;
   }
   
   .mobile-stock-icon.bullish {
-    background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
-    box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
+    background: linear-gradient(135deg, #30D158 0%, #28A745 100%);
+    box-shadow: 0 4px 15px rgba(48, 209, 88, 0.35);
   }
   
   .mobile-stock-icon.bearish {
-    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+    background: linear-gradient(135deg, #FF453A 0%, #DC3545 100%);
+    box-shadow: 0 4px 15px rgba(255, 69, 58, 0.35);
   }
   
   .mobile-stock-icon.neutral {
-    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+    background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+    box-shadow: 0 4px 15px rgba(139, 92, 246, 0.35);
   }
   
   .mobile-stock-info h4 {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 2px;
+    color: var(--ios-text-primary);
+    margin-bottom: 3px;
+    letter-spacing: -0.3px;
   }
   
   .mobile-stock-info p {
-    font-size: 12px;
-    color: #9ca3af;
+    font-size: 13px;
+    color: var(--ios-text-secondary);
   }
   
   .mobile-stock-right {
@@ -413,52 +960,57 @@ code {
   }
   
   .mobile-stock-price {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 2px;
+    color: var(--ios-text-primary);
+    margin-bottom: 3px;
+    font-variant-numeric: tabular-nums;
   }
   
   .mobile-stock-change {
     font-size: 13px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 8px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 10px;
     display: inline-block;
+    font-variant-numeric: tabular-nums;
   }
   
   .mobile-stock-change.positive {
-    background: rgba(34, 197, 94, 0.15);
-    color: #22c55e;
+    background: rgba(48, 209, 88, 0.15);
+    color: var(--ios-green);
   }
   
   .mobile-stock-change.negative {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
+    background: rgba(255, 69, 58, 0.15);
+    color: var(--ios-red);
   }
 
   /* ========================================
-     📊 PREMIUM MARKET STATS - EXTRA BIG VERTICAL
+     📊 iOS PREMIUM MARKET STATS GRID
      ======================================== */
   
   .mobile-stats-grid {
     display: grid !important;
     grid-template-columns: 1fr !important;
     gap: 14px !important;
-    padding: 0 16px !important;
-    margin-bottom: 24px !important;
+    padding: 0 var(--ios-spacing-md) !important;
+    margin-bottom: var(--ios-spacing-lg) !important;
   }
   
   .mobile-stat-card {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    border-radius: 24px !important;
-    padding: 24px 20px !important;
+    background: linear-gradient(
+      145deg, 
+      rgba(255, 255, 255, 0.08) 0%, 
+      rgba(255, 255, 255, 0.03) 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: var(--ios-radius-xl) !important;
+    padding: 22px 20px !important;
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
     text-align: left !important;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
     position: relative;
     overflow: hidden;
   }
@@ -470,14 +1022,9 @@ code {
     left: 0;
     bottom: 0;
     width: 4px;
-    background: linear-gradient(180deg, #8b5cf6, #ec4899);
+    background: linear-gradient(180deg, #8B5CF6, #EC4899);
     opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-  
-  .mobile-stat-card:active {
-    transform: scale(0.98);
-    border-color: rgba(139, 92, 246, 0.5) !important;
+    transition: opacity 0.2s ease;
   }
   
   .mobile-stat-card:active::before {
@@ -485,55 +1032,57 @@ code {
   }
   
   .mobile-stat-label {
-    font-size: 13px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
-    color: #9ca3af !important;
+    color: var(--ios-text-tertiary) !important;
     text-transform: uppercase !important;
     letter-spacing: 1px !important;
     margin-bottom: 6px !important;
   }
   
   .mobile-stat-value {
-    font-size: 32px !important;
+    font-size: 28px !important;
     font-weight: 800 !important;
-    color: #ffffff !important;
+    color: var(--ios-text-primary) !important;
     line-height: 1.1 !important;
+    font-variant-numeric: tabular-nums !important;
   }
   
   .mobile-stat-change {
     font-size: 15px !important;
     font-weight: 700 !important;
     padding: 8px 16px !important;
-    border-radius: 16px !important;
+    border-radius: 14px !important;
     display: inline-block !important;
+    font-variant-numeric: tabular-nums !important;
   }
 
   /* ========================================
-     🎴 PREMIUM SCANNER SECTIONS - VERTICAL STACK
+     🎴 iOS PREMIUM SCANNER SECTIONS
      ======================================== */
   
-  /* FORCE DASHBOARD GRIDS TO SINGLE COLUMN - BUT ALLOW 2-COL FOR TOOLS */
+  /* Force single column layout */
   .grid.grid-cols-3,
   .grid.grid-cols-6 {
     display: grid !important;
     grid-template-columns: 1fr !important;
-    gap: 8px !important;
+    gap: 12px !important;
   }
   
-  /* Allow 2-column grids for Quick Tools */
+  /* Keep 2-column for tools grid */
   .grid.grid-cols-2 {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    gap: 8px !important;
+    gap: 12px !important;
   }
   
-  /* Remove any horizontal overflow */
+  /* Fix overflow */
   .overflow-x-auto,
   .overflow-x-scroll {
     overflow-x: visible !important;
   }
   
-  /* Force flex containers to wrap vertically */
+  /* Stack flex containers */
   .flex.gap-6,
   .flex.flex-row {
     flex-direction: column !important;
@@ -541,38 +1090,58 @@ code {
   }
   
   .mobile-scanner-section {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-radius: 28px !important;
-    padding: 24px !important;
-    margin: 0 16px 20px 16px !important;
+    background: linear-gradient(
+      145deg, 
+      rgba(255, 255, 255, 0.06) 0%, 
+      rgba(255, 255, 255, 0.02) 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: var(--ios-radius-2xl) !important;
+    padding: 22px !important;
+    margin: 0 var(--ios-spacing-md) 18px var(--ios-spacing-md) !important;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-scanner-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
   }
   
   .mobile-section-header {
-    font-size: 22px !important;
+    font-size: 20px !important;
     font-weight: 800 !important;
-    margin-bottom: 20px !important;
+    margin-bottom: 18px !important;
     display: flex !important;
     align-items: center !important;
-    gap: 14px !important;
+    gap: 12px !important;
+    letter-spacing: -0.3px !important;
   }
   
   .mobile-section-header svg {
-    width: 28px !important;
-    height: 28px !important;
+    width: 26px !important;
+    height: 26px !important;
   }
 
   /* ========================================
-     📈 PREMIUM STOCK CARDS - EXTRA BIG
+     📈 iOS PREMIUM STOCK CARDS
      ======================================== */
   
   .mobile-stock-card {
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
-    border-radius: 20px !important;
-    padding: 22px !important;
-    margin-bottom: 14px !important;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    background: linear-gradient(
+      145deg, 
+      rgba(255, 255, 255, 0.06) 0%, 
+      rgba(255, 255, 255, 0.02) 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: var(--ios-radius-lg) !important;
+    padding: 18px !important;
+    margin-bottom: 12px !important;
     position: relative;
     overflow: hidden;
   }
@@ -584,14 +1153,18 @@ code {
     right: 0;
     width: 80px;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.05));
+    background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.04));
     pointer-events: none;
   }
   
   .mobile-stock-card:active {
     transform: scale(0.98) !important;
-    border-color: rgba(139, 92, 246, 0.4) !important;
-    background: linear-gradient(145deg, rgba(139, 92, 246, 0.15) 0%, rgba(139, 92, 246, 0.05) 100%) !important;
+    border-color: rgba(139, 92, 246, 0.35) !important;
+    background: linear-gradient(
+      145deg, 
+      rgba(139, 92, 246, 0.12) 0%, 
+      rgba(139, 92, 246, 0.04) 100%
+    ) !important;
   }
   
   .mobile-stock-content {
@@ -601,263 +1174,65 @@ code {
   }
   
   .mobile-symbol {
-    font-size: 20px !important;
+    font-size: 18px !important;
     font-weight: 800 !important;
-    color: #ffffff !important;
+    color: var(--ios-text-primary) !important;
     letter-spacing: -0.3px !important;
-    margin-bottom: 6px !important;
+    margin-bottom: 4px !important;
   }
   
   .mobile-subtext {
     font-size: 13px !important;
-    color: #9ca3af !important;
+    color: var(--ios-text-secondary) !important;
     font-weight: 500 !important;
   }
   
   .mobile-price {
-    font-size: 22px !important;
+    font-size: 20px !important;
     font-weight: 800 !important;
-    color: #ffffff !important;
-    margin-bottom: 6px !important;
+    color: var(--ios-text-primary) !important;
+    margin-bottom: 4px !important;
+    font-variant-numeric: tabular-nums !important;
   }
   
   .mobile-change {
-    font-size: 16px !important;
+    font-size: 15px !important;
     font-weight: 700 !important;
-    padding: 8px 16px !important;
-    border-radius: 14px !important;
+    padding: 6px 14px !important;
+    border-radius: 12px !important;
     display: inline-block !important;
+    font-variant-numeric: tabular-nums !important;
   }
   
-  /* Green/Red backgrounds for change badges */
-  .mobile-stock-card .text-green-400.mobile-change {
-    background: rgba(34, 197, 94, 0.2) !important;
+  /* Change badge colors */
+  .mobile-stock-card .text-green-400.mobile-change,
+  .mobile-stock-card .text-emerald-400.mobile-change {
+    background: rgba(48, 209, 88, 0.18) !important;
   }
   
   .mobile-stock-card .text-red-400.mobile-change {
-    background: rgba(239, 68, 68, 0.2) !important;
+    background: rgba(255, 69, 58, 0.18) !important;
   }
   
-  .mobile-stock-card .text-emerald-400.mobile-change,
   .mobile-stock-card .text-yellow-400.mobile-change {
-    background: rgba(139, 92, 246, 0.2) !important;
+    background: rgba(255, 214, 10, 0.18) !important;
+  }
+  
+  .mobile-stock-card .text-blue-400.mobile-change {
+    background: rgba(10, 132, 255, 0.18) !important;
   }
 
   /* ========================================
-     🎯 BOTTOM NAVIGATION BAR
-     ======================================== */
-  
-  .mobile-bottom-nav {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 9999;
-    background: linear-gradient(180deg, rgba(15, 15, 30, 0.95) 0%, rgba(15, 15, 30, 0.98) 100%);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    padding: 8px 16px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
-    display: none;
-  }
-  
-  .mobile-nav-items {
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-  }
-  
-  .mobile-nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 8px 16px;
-    border-radius: 16px;
-    color: #6b7280;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    position: relative;
-  }
-  
-  .mobile-nav-item svg {
-    width: 22px;
-    height: 22px;
-  }
-  
-  .mobile-nav-item span {
-    font-size: 10px;
-    font-weight: 600;
-  }
-  
-  .mobile-nav-item.active {
-    color: #8b5cf6;
-    background: rgba(139, 92, 246, 0.15);
-  }
-  
-  .mobile-nav-item.active::before {
-    content: '';
-    position: absolute;
-    top: -8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 24px;
-    height: 3px;
-    background: linear-gradient(90deg, #8b5cf6, #ec4899);
-    border-radius: 0 0 4px 4px;
-  }
-  
-  .mobile-nav-item:active {
-    transform: scale(0.9);
-  }
-  
-  /* Center FAB Button */
-  .mobile-nav-fab {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    box-shadow: 0 4px 20px rgba(139, 92, 246, 0.5);
-    margin-top: -28px;
-    border: 3px solid rgba(15, 15, 30, 0.98);
-    transition: all 0.3s ease;
-  }
-  
-  .mobile-nav-fab:active {
-    transform: scale(0.9);
-    box-shadow: 0 2px 10px rgba(139, 92, 246, 0.3);
-  }
-  
-  .mobile-nav-fab svg {
-    width: 26px;
-    height: 26px;
-  }
-
-  /* ========================================
-     🔍 SEARCH MODAL
-     ======================================== */
-  
-  .mobile-search-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    background: rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-  
-  .mobile-search-container {
-    padding: 16px;
-  }
-  
-  .mobile-search-input {
-    width: 100%;
-    padding: 14px 16px 14px 48px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    color: #ffffff;
-    font-size: 16px;
-    outline: none;
-    transition: all 0.2s ease;
-  }
-  
-  .mobile-search-input:focus {
-    border-color: #8b5cf6;
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
-  }
-  
-  .mobile-search-input::placeholder {
-    color: #6b7280;
-  }
-
-  /* ========================================
-     🎴 SECTION DIVIDERS
-     ======================================== */
-  
-  .mobile-section-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: #ffffff;
-    padding: 16px 16px 12px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  
-  .mobile-section-title span {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  
-  .mobile-section-title svg {
-    width: 18px;
-    height: 18px;
-    color: #8b5cf6;
-  }
-  
-  .mobile-see-all {
-    font-size: 12px;
-    font-weight: 600;
-    color: #8b5cf6;
-    padding: 6px 12px;
-    border-radius: 20px;
-    background: rgba(139, 92, 246, 0.1);
-    transition: all 0.2s ease;
-  }
-  
-  .mobile-see-all:active {
-    background: rgba(139, 92, 246, 0.2);
-  }
-
-  /* ========================================
-     📜 HORIZONTAL SCROLL SECTIONS
-     ======================================== */
-  
-  .mobile-scroll-section {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding: 0 16px 16px 16px;
-    display: flex;
-    gap: 12px;
-  }
-  
-  .mobile-scroll-section::-webkit-scrollbar {
-    display: none;
-  }
-  
-  .mobile-scroll-card {
-    flex-shrink: 0;
-    width: 280px;
-    scroll-snap-align: start;
-    background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
-    padding: 16px;
-    transition: all 0.2s ease;
-  }
-  
-  .mobile-scroll-card:active {
-    transform: scale(0.98);
-  }
-
-  /* ========================================
-     🎨 QUICK ACTION BUTTONS
+     🎨 iOS PREMIUM QUICK ACTIONS
      ======================================== */
   
   .mobile-quick-actions {
     display: flex;
     gap: 10px;
-    padding: 0 16px 16px 16px;
+    padding: 0 var(--ios-spacing-md) var(--ios-spacing-md) var(--ios-spacing-md);
     overflow-x: auto;
     scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
   
   .mobile-quick-actions::-webkit-scrollbar {
@@ -866,31 +1241,176 @@ code {
   
   .mobile-quick-btn {
     flex-shrink: 0;
-    padding: 12px 20px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(236, 72, 153, 0.2) 100%);
+    padding: 14px 22px;
+    border-radius: var(--ios-radius-lg);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(236, 72, 153, 0.15) 100%);
     border: 1px solid rgba(139, 92, 246, 0.3);
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 600;
+    color: var(--ios-text-primary);
+    font-size: 14px;
+    font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 8px;
-    transition: all 0.2s ease;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-quick-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+    opacity: 0;
+    transition: opacity 0.15s ease;
   }
   
   .mobile-quick-btn:active {
-    transform: scale(0.95);
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.4) 0%, rgba(236, 72, 153, 0.4) 100%);
+    transform: scale(0.96);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.35) 0%, rgba(236, 72, 153, 0.3) 100%);
+  }
+  
+  .mobile-quick-btn:active::before {
+    opacity: 1;
   }
   
   .mobile-quick-btn svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
   }
 
   /* ========================================
-     🌟 PULL TO REFRESH
+     🔍 iOS SEARCH BAR
+     ======================================== */
+  
+  .mobile-search-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: rgba(0, 0, 0, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  
+  .mobile-search-container {
+    padding: var(--ios-spacing-md);
+    padding-top: calc(var(--ios-spacing-md) + var(--safe-area-top));
+  }
+  
+  .mobile-search-input {
+    width: 100%;
+    padding: 16px 20px 16px 52px;
+    border-radius: var(--ios-radius-lg);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--ios-text-primary);
+    font-size: 17px;
+    font-weight: 500;
+    outline: none;
+  }
+  
+  .mobile-search-input:focus {
+    border-color: var(--ios-purple);
+    box-shadow: 
+      0 0 0 4px rgba(139, 92, 246, 0.2),
+      0 4px 20px rgba(139, 92, 246, 0.15);
+  }
+  
+  .mobile-search-input::placeholder {
+    color: var(--ios-text-tertiary);
+    font-weight: 500;
+  }
+
+  /* ========================================
+     📋 iOS SECTION TITLES
+     ======================================== */
+  
+  .mobile-section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ios-text-primary);
+    padding: var(--ios-spacing-md);
+    padding-bottom: var(--ios-spacing-sm);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  
+  .mobile-section-title span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  .mobile-section-title svg {
+    width: 20px;
+    height: 20px;
+    color: var(--ios-purple);
+  }
+  
+  .mobile-see-all {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ios-purple);
+    padding: 8px 14px;
+    border-radius: 20px;
+    background: rgba(139, 92, 246, 0.12);
+  }
+  
+  .mobile-see-all:active {
+    background: rgba(139, 92, 246, 0.25);
+  }
+
+  /* ========================================
+     📜 iOS HORIZONTAL SCROLL SECTIONS
+     ======================================== */
+  
+  .mobile-scroll-section {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0 var(--ios-spacing-md) var(--ios-spacing-md) var(--ios-spacing-md);
+    display: flex;
+    gap: 14px;
+  }
+  
+  .mobile-scroll-section::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .mobile-scroll-card {
+    flex-shrink: 0;
+    width: 290px;
+    scroll-snap-align: start;
+    background: linear-gradient(
+      145deg, 
+      rgba(255, 255, 255, 0.07) 0%, 
+      rgba(255, 255, 255, 0.03) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--ios-radius-xl);
+    padding: var(--ios-spacing-md);
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .mobile-scroll-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  }
+  
+  .mobile-scroll-card:active {
+    transform: scale(0.98);
+    border-color: rgba(139, 92, 246, 0.3);
+  }
+
+  /* ========================================
+     🌟 iOS PULL TO REFRESH
      ======================================== */
   
   .mobile-pull-indicator {
@@ -898,59 +1418,24 @@ code {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #8b5cf6;
+    color: var(--ios-purple);
   }
   
   .mobile-pull-spinner {
-    width: 24px;
-    height: 24px;
-    border: 2px solid rgba(139, 92, 246, 0.2);
-    border-top-color: #8b5cf6;
+    width: 26px;
+    height: 26px;
+    border: 2.5px solid rgba(139, 92, 246, 0.2);
+    border-top-color: var(--ios-purple);
     border-radius: 50%;
-    animation: spin 0.8s linear infinite;
+    animation: ios-spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
   
-  @keyframes spin {
+  @keyframes ios-spin {
     to { transform: rotate(360deg); }
   }
 
   /* ========================================
-     📱 PAGE CONTAINER ADJUSTMENTS
-     ======================================== */
-  
-  .mobile-page {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
-    min-height: 100vh;
-    background: var(--theme-background, #0f172a);
-  }
-  
-  .mobile-content {
-    padding-top: 8px;
-  }
-
-  /* ========================================
-     🔔 NOTIFICATION BADGE
-     ======================================== */
-  
-  .mobile-badge {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-    color: white;
-    font-size: 10px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid rgba(15, 15, 30, 0.98);
-  }
-
-  /* ========================================
-     🎭 MODAL & BOTTOM SHEET
+     🎭 iOS BOTTOM SHEET / MODAL
      ======================================== */
   
   .mobile-bottom-sheet {
@@ -959,14 +1444,22 @@ code {
     left: 0;
     right: 0;
     z-index: 10001;
-    background: linear-gradient(180deg, rgba(30, 30, 50, 0.98) 0%, rgba(20, 20, 40, 0.98) 100%);
-    border-radius: 24px 24px 0 0;
+    background: rgba(28, 28, 30, 0.95);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    border-radius: var(--ios-radius-2xl) var(--ios-radius-2xl) 0 0;
     padding: 20px;
-    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    padding-bottom: calc(20px + var(--safe-area-bottom));
     transform: translateY(100%);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    max-height: 85vh;
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    max-height: 90vh;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    
+    /* Premium shadow */
+    box-shadow: 
+      0 -10px 40px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
   
   .mobile-bottom-sheet.open {
@@ -974,35 +1467,146 @@ code {
   }
   
   .mobile-sheet-handle {
-    width: 40px;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.3);
-    border-radius: 2px;
-    margin: 0 auto 16px auto;
+    width: 36px;
+    height: 5px;
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 2.5px;
+    margin: 0 auto 18px auto;
+  }
+  
+  .mobile-sheet-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ios-text-primary);
+    margin-bottom: var(--ios-spacing-md);
+    text-align: center;
   }
 
   /* ========================================
-     ✨ SKELETON LOADING
+     ✨ iOS SKELETON LOADING
      ======================================== */
   
   .mobile-skeleton {
-    background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 75%);
+    background: linear-gradient(
+      90deg, 
+      rgba(255,255,255,0.04) 0%,
+      rgba(255,255,255,0.08) 50%, 
+      rgba(255,255,255,0.04) 100%
+    );
     background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
-    border-radius: 8px;
+    animation: ios-shimmer 1.5s ease-in-out infinite;
+    border-radius: var(--ios-radius-sm);
   }
   
-  @keyframes shimmer {
+  @keyframes ios-shimmer {
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
   }
 
-  /* Hide elements on mobile */
+  /* ========================================
+     🔔 iOS NOTIFICATION BADGE
+     ======================================== */
+  
+  .mobile-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #FF453A 0%, #FF2D55 100%);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--ios-bg-primary);
+    box-shadow: 0 2px 8px rgba(255, 69, 58, 0.4);
+  }
+
+  /* ========================================
+     🎨 iOS BUTTONS
+     ======================================== */
+  
+  .mobile-btn {
+    min-height: 50px;
+    padding: 14px 24px;
+    border-radius: var(--ios-radius-lg);
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  
+  .mobile-btn-primary {
+    background: linear-gradient(135deg, #8B5CF6 0%, #A855F7 50%, #EC4899 100%);
+    color: white;
+    box-shadow: 
+      0 4px 15px rgba(139, 92, 246, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  
+  .mobile-btn-primary:active {
+    transform: scale(0.97);
+    box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
+  }
+  
+  .mobile-btn-secondary {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--ios-text-primary);
+  }
+  
+  .mobile-btn-secondary:active {
+    transform: scale(0.97);
+    background: rgba(255, 255, 255, 0.12);
+  }
+  
+  .mobile-btn-icon {
+    min-width: 48px;
+    min-height: 48px;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ios-text-secondary);
+  }
+  
+  .mobile-btn-icon:active {
+    transform: scale(0.92);
+    background: rgba(139, 92, 246, 0.2);
+    border-color: rgba(139, 92, 246, 0.3);
+    color: var(--ios-text-primary);
+  }
+
+  /* ========================================
+     📱 iOS PAGE ADJUSTMENTS
+     ======================================== */
+  
+  .mobile-page {
+    padding-bottom: calc(var(--ios-bottom-nav-height) + var(--safe-area-bottom) + 16px);
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--ios-bg-primary);
+  }
+
+  /* ========================================
+     🎯 VISIBILITY UTILITIES
+     ======================================== */
+  
   .hide-mobile {
     display: none !important;
   }
   
-  /* Show only on mobile */
   .show-mobile {
     display: block !important;
   }
@@ -1010,6 +1614,187 @@ code {
   .show-mobile-flex {
     display: flex !important;
   }
+
+  /* ========================================
+     📊 iOS PREMIUM DATA TABLES
+     ======================================== */
+  
+  .mobile-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  
+  .mobile-table-header {
+    background: rgba(255, 255, 255, 0.04);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  
+  .mobile-table-header th {
+    padding: 14px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ios-text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  
+  .mobile-table-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  
+  .mobile-table-row:active {
+    background: rgba(139, 92, 246, 0.1);
+  }
+  
+  .mobile-table-row td {
+    padding: 16px;
+    font-size: 14px;
+    color: var(--ios-text-primary);
+  }
+
+  /* ========================================
+     🎪 iOS TOGGLE / SWITCH
+     ======================================== */
+  
+  .mobile-switch {
+    width: 51px;
+    height: 31px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.1);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  
+  .mobile-switch.active {
+    background: var(--ios-green);
+  }
+  
+  .mobile-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 27px;
+    height: 27px;
+    border-radius: 14px;
+    background: white;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s ease;
+  }
+  
+  .mobile-switch.active::after {
+    transform: translateX(20px);
+  }
+
+  /* ========================================
+     💬 iOS TOAST / SNACKBAR
+     ======================================== */
+  
+  .mobile-toast {
+    position: fixed;
+    bottom: calc(var(--ios-bottom-nav-height) + var(--safe-area-bottom) + 20px);
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    padding: 14px 24px;
+    border-radius: var(--ios-radius-lg);
+    background: rgba(45, 45, 50, 0.95);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    color: var(--ios-text-primary);
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+    z-index: 10002;
+    opacity: 0;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .mobile-toast.show {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+  }
+  
+  .mobile-toast.success {
+    border-left: 4px solid var(--ios-green);
+  }
+  
+  .mobile-toast.error {
+    border-left: 4px solid var(--ios-red);
+  }
+
+  /* ========================================
+     🏷️ iOS CHIPS / TAGS
+     ======================================== */
+  
+  .mobile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ios-text-secondary);
+  }
+  
+  .mobile-chip.active {
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.25), rgba(236, 72, 153, 0.2));
+    border-color: rgba(139, 92, 246, 0.4);
+    color: var(--ios-text-primary);
+  }
+  
+  .mobile-chip svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* ========================================
+     📈 iOS PROGRESS BAR
+     ======================================== */
+  
+  .mobile-progress {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+  
+  .mobile-progress-bar {
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--ios-purple), var(--ios-pink));
+    transition: width 0.3s ease;
+  }
+
+  /* ========================================
+     🖼️ iOS AVATAR
+     ======================================== */
+  
+  .mobile-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    object-fit: cover;
+    border: 2px solid rgba(139, 92, 246, 0.3);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  }
+  
+  .mobile-avatar-lg {
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    border-width: 3px;
+  }
+
+  /* End of Mobile Styles */
 }
 
 /* ========================================

@@ -7,7 +7,7 @@ import { Badge } from '../../components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../../components/ui/dialog';
 import { Loader2, Wallet, TrendingUp, TrendingDown, ShoppingCart, Tag, RefreshCcw, RotateCcw, PlusCircle, MinusCircle } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 function PaperTrading() {
   const [portfolio, setPortfolio] = useState(null);

@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const WS_URL = API_BASE.replace('http', 'ws') + '/api/v2/dhan/stream';
 
 export const useDhanWebSocket = (options = {}) => {

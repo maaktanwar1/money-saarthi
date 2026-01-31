@@ -3,7 +3,7 @@ import { Check, Crown, Zap, TrendingUp, Copy, QrCode, CheckCircle, Clock, AlertC
 import axios from 'axios';
 import { useState, useEffect } from 'react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 function Pricing() {
   const navigate = useNavigate();

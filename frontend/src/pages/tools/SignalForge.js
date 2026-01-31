@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Zap, TrendingUp, TrendingDown, RefreshCw, Activity, BarChart2, Target, AlertTriangle, ArrowUp, ArrowDown, Layers, Brain } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 // Signal indicator component

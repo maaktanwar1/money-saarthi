@@ -25,7 +25,7 @@ import {
   Layers
 } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8001/api';
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app/api';
 
 const ToolsCacheStatus = () => {
   const [toolsData, setToolsData] = useState(null);

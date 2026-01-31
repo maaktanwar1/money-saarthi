@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { TrendingUp, TrendingDown, Circle } from 'lucide-react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 export default function MarketTicker() {
@@ -39,7 +39,10 @@ export default function MarketTicker() {
     };
   }, []);
 
-  const isMarketOpen = marketStatus?.markets?.some(m => 
+  // Check if Capital Market is open - API returns marketState array
+  const isMarketOpen = marketStatus?.marketState?.some(m => 
+    m.market === 'Capital Market' && m.marketStatus === 'Open'
+  ) || marketStatus?.markets?.some(m => 
     m.market === 'Capital Market' && m.marketStatus === 'Open'
   );
 

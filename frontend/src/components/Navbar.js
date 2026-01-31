@@ -142,10 +142,10 @@ export default function Navbar({ user, onLogout }) {
   return (
     <nav className="sticky top-0 z-[9999] backdrop-blur-xl border-b border-white/10" style={{ backgroundColor: 'var(--theme-background, #0f172a)' }}>
       {/* Top Bar */}
-      <div className="flex items-center justify-between px-4 py-3">
+      <div className="flex items-center justify-between px-4 py-2.5">
         <div className="flex items-center gap-4">
-          <Link to="/" className="flex items-center gap-3">
-            <MoneySaarthiLogo size="sm" showText={true} />
+          <Link to="/" className="flex items-center">
+            <MoneySaarthiLogo size="sm" showText={true} variant="compact" />
           </Link>
           
           {/* Search Bar */}

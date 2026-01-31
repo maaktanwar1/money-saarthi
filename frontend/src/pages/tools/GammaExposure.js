@@ -6,7 +6,7 @@ import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Loader2, RefreshCcw, Zap, TrendingUp, TrendingDown, AlertTriangle } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 function GammaExposure() {
   const [symbol, setSymbol] = useState('NIFTY');
@@ -65,42 +65,42 @@ function GammaExposure() {
               <Card className="bg-gradient-to-br from-blue-500/10 to-purple-500/10">
                 <CardContent className="p-4 text-center">
                   <div className="text-sm text-muted-foreground">Spot Price</div>
-                  <div className="text-2xl font-bold">₹{data.spot_price}</div>
+                  <div className="text-2xl font-bold">₹{data.spot_price?.toLocaleString()}</div>
                 </CardContent>
               </Card>
               <Card className="border-green-500/50">
                 <CardContent className="p-4 text-center">
                   <div className="text-sm text-green-500 flex items-center justify-center gap-1">
-                    <TrendingUp className="h-4 w-4" /> Zero Gamma
+                    <TrendingUp className="h-4 w-4" /> Max +GEX
                   </div>
-                  <div className="text-2xl font-bold">{data.key_levels?.zero_gamma_strike}</div>
-                  <div className="text-xs text-muted-foreground">Flip Point</div>
+                  <div className="text-2xl font-bold">{data.key_levels?.max_positive_gex_strike}</div>
+                  <div className="text-xs text-muted-foreground">Support Level</div>
                 </CardContent>
               </Card>
               <Card className="border-yellow-500/50">
                 <CardContent className="p-4 text-center">
                   <div className="text-sm text-yellow-500 flex items-center justify-center gap-1">
-                    <Zap className="h-4 w-4" /> Max Gamma
+                    <Zap className="h-4 w-4" /> Max -GEX
                   </div>
-                  <div className="text-2xl font-bold">{data.key_levels?.max_gamma_strike}</div>
-                  <div className="text-xs text-muted-foreground">Highest Activity</div>
+                  <div className="text-2xl font-bold">{data.key_levels?.max_negative_gex_strike}</div>
+                  <div className="text-xs text-muted-foreground">Resistance Level</div>
                 </CardContent>
               </Card>
-              <Card className={`${data.net_gex > 0 ? 'border-green-500/50 bg-green-500/5' : 'border-red-500/50 bg-red-500/5'}`}>
+              <Card className={`${data.summary?.net_gex_mn > 0 ? 'border-green-500/50 bg-green-500/5' : 'border-red-500/50 bg-red-500/5'}`}>
                 <CardContent className="p-4 text-center">
                   <div className="text-sm text-muted-foreground">Net GEX</div>
-                  <div className={`text-2xl font-bold ${data.net_gex > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {formatGex(data.net_gex)}
+                  <div className={`text-2xl font-bold ${data.summary?.net_gex_mn > 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {data.summary?.net_gex_mn?.toFixed(2)}M
                   </div>
-                  <Badge className={data.net_gex > 0 ? 'bg-green-500' : 'bg-red-500'}>
-                    {data.gex_regime}
+                  <Badge className={data.summary?.net_gex_mn > 0 ? 'bg-green-500' : 'bg-red-500'}>
+                    {data.summary?.gex_regime}
                   </Badge>
                 </CardContent>
               </Card>
             </div>
 
             {/* Market Implications */}
-            <Card className={`border-2 ${data.net_gex > 0 ? 'border-green-500/30' : 'border-red-500/30'}`}>
+            <Card className={`border-2 ${data.summary?.net_gex_mn > 0 ? 'border-green-500/30' : 'border-red-500/30'}`}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <AlertTriangle className="h-5 w-5 text-yellow-500" />
@@ -109,10 +109,10 @@ function GammaExposure() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className={`p-4 rounded-lg ${data.net_gex > 0 ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
-                    <h4 className="font-semibold mb-2">Current Regime: {data.gex_regime}</h4>
+                  <div className={`p-4 rounded-lg ${data.summary?.net_gex_mn > 0 ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+                    <h4 className="font-semibold mb-2">Current Regime: {data.summary?.gex_regime}</h4>
                     <p className="text-sm text-muted-foreground">
-                      {data.net_gex > 0 ? (
+                      {data.summary?.net_gex_mn > 0 ? (
                         "Positive GEX means market makers are long gamma. They will sell into rallies and buy dips, dampening volatility and keeping prices range-bound."
                       ) : (
                         "Negative GEX means market makers are short gamma. They will buy rallies and sell dips, amplifying moves and increasing volatility."
@@ -122,7 +122,7 @@ function GammaExposure() {
                   <div className="p-4 bg-muted/50 rounded-lg">
                     <h4 className="font-semibold mb-2">Trading Implications</h4>
                     <ul className="text-sm text-muted-foreground space-y-1">
-                      {data.net_gex > 0 ? (
+                      {data.summary?.net_gex_mn > 0 ? (
                         <>
                           <li>• Mean reversion strategies favored</li>
                           <li>• Sell premium strategies work well</li>
@@ -151,15 +151,16 @@ function GammaExposure() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {data.gex_by_strike?.map((row, i) => {
-                    const maxGex = Math.max(...data.gex_by_strike.map(r => Math.abs(r.net_gex)));
+                  {data.gex_data?.map((row, i) => {
+                    const maxGex = Math.max(...data.gex_data.map(r => Math.abs(r.net_gex)));
                     const barWidth = (Math.abs(row.net_gex) / maxGex) * 100;
+                    const isAtm = row.strike === data.atm_strike;
                     
                     return (
                       <div key={i} className="flex items-center gap-3">
                         <div className="w-20 text-right font-mono text-sm">
                           {row.strike}
-                          {row.is_atm && <Badge className="ml-1 text-xs">ATM</Badge>}
+                          {isAtm && <Badge className="ml-1 text-xs">ATM</Badge>}
                         </div>
                         <div className="flex-1 flex items-center">
                           {row.net_gex < 0 && (
@@ -181,7 +182,7 @@ function GammaExposure() {
                           )}
                         </div>
                         <div className={`w-24 text-right text-sm ${row.net_gex >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                          {formatGex(row.net_gex)}
+                          {row.net_gex?.toFixed(2)}M
                         </div>
                       </div>
                     );
@@ -207,18 +208,21 @@ function GammaExposure() {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.gex_by_strike?.map((row, i) => (
-                        <tr key={i} className={`border-b hover:bg-muted/50 ${row.is_atm ? 'bg-primary/5' : ''}`}>
-                          <td className="p-3 text-right font-semibold">{row.strike}</td>
-                          <td className="p-3 text-right text-green-500">{formatGex(row.call_gex)}</td>
-                          <td className="p-3 text-right text-red-500">{formatGex(row.put_gex)}</td>
-                          <td className={`p-3 text-right font-semibold ${row.net_gex >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                            {formatGex(row.net_gex)}
-                          </td>
-                          <td className="p-3 text-right">{row.call_oi?.toLocaleString()}</td>
-                          <td className="p-3 text-right">{row.put_oi?.toLocaleString()}</td>
-                        </tr>
-                      ))}
+                      {data.gex_data?.map((row, i) => {
+                        const isAtm = row.strike === data.atm_strike;
+                        return (
+                          <tr key={i} className={`border-b hover:bg-muted/50 ${isAtm ? 'bg-primary/5' : ''}`}>
+                            <td className="p-3 text-right font-semibold">{row.strike}</td>
+                            <td className="p-3 text-right text-green-500">{row.call_gex?.toFixed(2)}M</td>
+                            <td className="p-3 text-right text-red-500">{row.put_gex?.toFixed(2)}M</td>
+                            <td className={`p-3 text-right font-semibold ${row.net_gex >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                              {row.net_gex?.toFixed(2)}M
+                            </td>
+                            <td className="p-3 text-right">{row.call_oi?.toLocaleString()}</td>
+                            <td className="p-3 text-right">{row.put_oi?.toLocaleString()}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

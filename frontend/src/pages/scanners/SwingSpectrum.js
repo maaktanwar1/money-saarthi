@@ -6,7 +6,7 @@ import { Badge } from '../../components/ui/badge';
 import { Info, TrendingUp, TrendingDown, Activity, RefreshCw, Target, BarChart2, Clock, Zap } from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
 
-const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 export default function SwingSpectrum() {
   const [stocks, setStocks] = useState([]);

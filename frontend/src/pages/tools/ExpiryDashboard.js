@@ -1,23 +1,22 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import PageLayout from '../../components/PageLayout';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
-import { Badge } from '../../components/ui/badge';
-import { Loader2, RefreshCcw, Calendar, Target, TrendingUp, TrendingDown, Clock, AlertTriangle } from 'lucide-react';
+import { Loader2, RefreshCcw, Calendar, Target, TrendingUp, TrendingDown, AlertTriangle, Zap, BarChart2 } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 function ExpiryDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [selectedIndex, setSelectedIndex] = useState('nifty');
 
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
       const response = await fetch(`${API_BASE_URL}/api/options/expiry-dashboard`);
-      if (!response.ok) throw new Error('Failed to fetch');
+      if (!response.ok) throw new Error('Failed to fetch expiry data');
       const result = await response.json();
       setData(result);
     } catch (err) {
@@ -29,257 +28,266 @@ function ExpiryDashboard() {
 
   useEffect(() => { fetchData(); }, []);
 
+  // Get selected index data
+  const indexData = data?.[selectedIndex];
+  const otherIndex = selectedIndex === 'nifty' ? 'banknifty' : 'nifty';
+  const otherIndexData = data?.[otherIndex];
+
   return (
-    <PageLayout title="Expiry Dashboard" subtitle="Weekly expiry analysis and max pain levels" showBackButton={true}>
-      <div className="space-y-6">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-4">
-            <Button onClick={fetchData} disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCcw className="h-4 w-4 mr-2" />}
+    <PageLayout>
+      <motion.div 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-7xl mx-auto space-y-6"
+      >
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 flex items-center justify-center">
+              <Calendar className="w-6 h-6 text-amber-400" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Expiry Dashboard</h1>
+              <p className="text-zinc-400 text-sm">Weekly expiry analysis & max pain levels</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={fetchData}
+              disabled={loading}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-medium transition-all disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
               Refresh
-            </Button>
-            {data && (
-              <div className="flex items-center gap-2 text-sm">
-                <Calendar className="h-4 w-4" />
-                <span className="text-muted-foreground">Expiry:</span>
-                <Badge variant="outline">{data.expiry_date}</Badge>
-                <Clock className="h-4 w-4 ml-2" />
-                <Badge className={data.days_to_expiry <= 1 ? 'bg-red-500' : data.days_to_expiry <= 3 ? 'bg-yellow-500' : ''}>
-                  {data.days_to_expiry} days
-                </Badge>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </button>
+          </div>
+        </div>
 
-        {error && <Card className="border-red-500/50 bg-red-500/10"><CardContent className="p-4 text-red-500">{error}</CardContent></Card>}
-        {loading && !data && <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin" /></div>}
+        {/* Index Toggle */}
+        <div className="flex items-center gap-2 p-1 rounded-xl bg-white/5 w-fit">
+          <button
+            onClick={() => setSelectedIndex('nifty')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              selectedIndex === 'nifty' 
+                ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-lg' 
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            NIFTY
+          </button>
+          <button
+            onClick={() => setSelectedIndex('banknifty')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              selectedIndex === 'banknifty' 
+                ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-lg' 
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            BANKNIFTY
+          </button>
+        </div>
 
+        {/* Expiry Status Bar */}
         {data && (
-          <>
-            {/* Key Levels */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-              <Card className="bg-gradient-to-br from-blue-500/10 to-purple-500/10">
-                <CardContent className="p-4 text-center">
-                  <div className="text-sm text-muted-foreground">Spot Price</div>
-                  <div className="text-2xl font-bold">₹{data.spot_price}</div>
-                </CardContent>
-              </Card>
-              <Card className="border-2 border-yellow-500/50 bg-yellow-500/5">
-                <CardContent className="p-4 text-center">
-                  <Target className="h-5 w-5 mx-auto text-yellow-500 mb-1" />
-                  <div className="text-sm text-yellow-500">Max Pain</div>
-                  <div className="text-2xl font-bold">{data.max_pain}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {data.max_pain > data.spot_price ? (
-                      <span className="text-green-500">+{((data.max_pain - data.spot_price) / data.spot_price * 100).toFixed(2)}%</span>
-                    ) : (
-                      <span className="text-red-500">{((data.max_pain - data.spot_price) / data.spot_price * 100).toFixed(2)}%</span>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className={data.pcr > 1 ? 'border-green-500/50' : 'border-red-500/50'}>
-                <CardContent className="p-4 text-center">
-                  <div className="text-sm text-muted-foreground">PCR</div>
-                  <div className={`text-2xl font-bold ${data.pcr > 1 ? 'text-green-500' : 'text-red-500'}`}>
-                    {data.pcr}
-                  </div>
-                  <Badge className={data.pcr > 1.2 ? 'bg-green-500' : data.pcr < 0.8 ? 'bg-red-500' : ''}>
-                    {data.pcr > 1.2 ? 'Bullish' : data.pcr < 0.8 ? 'Bearish' : 'Neutral'}
-                  </Badge>
-                </CardContent>
-              </Card>
-              <Card className="border-green-500/50">
-                <CardContent className="p-4 text-center">
-                  <TrendingUp className="h-5 w-5 mx-auto text-green-500 mb-1" />
-                  <div className="text-sm text-green-500">Support</div>
-                  <div className="text-2xl font-bold">{data.key_levels?.support}</div>
-                </CardContent>
-              </Card>
-              <Card className="border-red-500/50">
-                <CardContent className="p-4 text-center">
-                  <TrendingDown className="h-5 w-5 mx-auto text-red-500 mb-1" />
-                  <div className="text-sm text-red-500">Resistance</div>
-                  <div className="text-2xl font-bold">{data.key_levels?.resistance}</div>
-                </CardContent>
-              </Card>
+          <div className="flex flex-wrap items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-zinc-500" />
+              <span className="text-zinc-400 text-sm">Date:</span>
+              <span className="text-white font-medium">{data.date} ({data.day_of_week})</span>
+            </div>
+            {data.is_expiry_day && (
+              <span className="px-3 py-1 rounded-full bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-semibold animate-pulse">
+                🔥 EXPIRY DAY
+              </span>
+            )}
+            <span className="text-xs text-zinc-500">Source: {data.source?.toUpperCase()}</span>
+          </div>
+        )}
+
+        {/* Error State */}
+        {error && (
+          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5" />
+            <span>{error}</span>
+            <button onClick={fetchData} className="ml-auto text-sm underline">Retry</button>
+          </div>
+        )}
+
+        {/* Loading State */}
+        {loading && !data && (
+          <div className="flex justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
+          </div>
+        )}
+
+        {/* Main Dashboard */}
+        {indexData && (
+          <motion.div
+            key={selectedIndex}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="space-y-6"
+          >
+            {/* Key Metrics */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              {/* Spot Price */}
+              <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/10 to-purple-500/10 border border-blue-500/20">
+                <div className="text-xs text-zinc-500 mb-1">Spot Price</div>
+                <div className="text-2xl font-bold text-white">₹{indexData.spot?.toLocaleString()}</div>
+              </div>
+
+              {/* ATM Strike */}
+              <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-xs text-zinc-500 mb-1">ATM Strike</div>
+                <div className="text-2xl font-bold text-violet-400">{indexData.atm_strike}</div>
+              </div>
+
+              {/* Max Pain */}
+              <div className="p-4 rounded-xl bg-gradient-to-br from-yellow-500/10 to-amber-500/10 border-2 border-yellow-500/30">
+                <div className="flex items-center gap-1 text-xs text-yellow-500 mb-1">
+                  <Target className="w-3 h-3" /> Max Pain
+                </div>
+                <div className="text-2xl font-bold text-yellow-400">{indexData.max_pain}</div>
+                <div className="text-xs mt-1">
+                  {indexData.max_pain > indexData.spot ? (
+                    <span className="text-green-400">+{((indexData.max_pain - indexData.spot) / indexData.spot * 100).toFixed(2)}%</span>
+                  ) : (
+                    <span className="text-red-400">{((indexData.max_pain - indexData.spot) / indexData.spot * 100).toFixed(2)}%</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Support */}
+              <div className="p-4 rounded-xl bg-gradient-to-br from-green-500/10 to-emerald-500/10 border border-green-500/30">
+                <div className="flex items-center gap-1 text-xs text-green-500 mb-1">
+                  <TrendingUp className="w-3 h-3" /> Support
+                </div>
+                <div className="text-2xl font-bold text-green-400">{indexData.key_levels?.support}</div>
+              </div>
+
+              {/* Resistance */}
+              <div className="p-4 rounded-xl bg-gradient-to-br from-red-500/10 to-rose-500/10 border border-red-500/30">
+                <div className="flex items-center gap-1 text-xs text-red-500 mb-1">
+                  <TrendingDown className="w-3 h-3" /> Resistance
+                </div>
+                <div className="text-2xl font-bold text-red-400">{indexData.key_levels?.resistance}</div>
+              </div>
             </div>
 
-            {/* OI Analysis */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-green-500 flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5" /> Top Put OI (Support Levels)
-                  </CardTitle>
-                  <CardDescription>Strikes with highest put open interest act as support</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {data.put_oi_buildup?.map((item, i) => (
-                      <div key={i} className="relative">
-                        <div className="flex justify-between items-center p-3 bg-green-500/5 rounded-lg z-10 relative">
-                          <div className="font-semibold">{item.strike}</div>
-                          <div className="text-right">
-                            <div className="font-semibold">{(item.oi / 100000).toFixed(2)}L</div>
-                            <div className={`text-xs ${item.change > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                              {item.change > 0 ? '+' : ''}{item.change}%
-                            </div>
-                          </div>
-                        </div>
-                        <div 
-                          className="absolute inset-0 bg-green-500/10 rounded-lg"
-                          style={{ width: `${(item.oi / Math.max(...data.put_oi_buildup.map(p => p.oi))) * 100}%` }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-red-500 flex items-center gap-2">
-                    <TrendingDown className="h-5 w-5" /> Top Call OI (Resistance Levels)
-                  </CardTitle>
-                  <CardDescription>Strikes with highest call open interest act as resistance</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {data.call_oi_buildup?.map((item, i) => (
-                      <div key={i} className="relative">
-                        <div className="flex justify-between items-center p-3 bg-red-500/5 rounded-lg z-10 relative">
-                          <div className="font-semibold">{item.strike}</div>
-                          <div className="text-right">
-                            <div className="font-semibold">{(item.oi / 100000).toFixed(2)}L</div>
-                            <div className={`text-xs ${item.change > 0 ? 'text-red-500' : 'text-green-500'}`}>
-                              {item.change > 0 ? '+' : ''}{item.change}%
-                            </div>
-                          </div>
-                        </div>
-                        <div 
-                          className="absolute inset-0 bg-red-500/10 rounded-lg"
-                          style={{ width: `${(item.oi / Math.max(...data.call_oi_buildup.map(c => c.oi))) * 100}%` }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+            {/* Expected Range */}
+            <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+              <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                <Zap className="w-4 h-4 text-amber-400" /> Expected Range Today
+              </h3>
+              <div className="flex items-center justify-center gap-6">
+                <div className="text-center">
+                  <div className="text-xs text-zinc-500">Low</div>
+                  <div className="text-xl font-bold text-red-400">{indexData.expected_range?.low?.toLocaleString()}</div>
+                </div>
+                <div className="flex-1 h-3 rounded-full bg-gradient-to-r from-red-500/30 via-yellow-500/30 to-green-500/30 relative max-w-md">
+                  {indexData.expected_range?.low && indexData.expected_range?.high && (
+                    <div 
+                      className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white shadow-lg border-2 border-violet-500"
+                      style={{ 
+                        left: `${Math.min(100, Math.max(0, ((indexData.spot - indexData.expected_range?.low) / (indexData.expected_range?.high - indexData.expected_range?.low) * 100)))}%` 
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="text-center">
+                  <div className="text-xs text-zinc-500">High</div>
+                  <div className="text-xl font-bold text-green-400">{indexData.expected_range?.high?.toLocaleString()}</div>
+                </div>
+              </div>
             </div>
 
-            {/* Expiry Strategy Suggestion */}
-            <Card className={`border-2 ${data.strategy_suggestion?.bias === 'Bullish' ? 'border-green-500/30' : data.strategy_suggestion?.bias === 'Bearish' ? 'border-red-500/30' : 'border-yellow-500/30'}`}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-yellow-500" />
-                  Expiry Trading Strategy
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 bg-muted/50 rounded-lg text-center">
-                    <div className="text-sm text-muted-foreground">Market Bias</div>
-                    <div className={`text-2xl font-bold ${
-                      data.strategy_suggestion?.bias === 'Bullish' ? 'text-green-500' :
-                      data.strategy_suggestion?.bias === 'Bearish' ? 'text-red-500' : 'text-yellow-500'
-                    }`}>
-                      {data.strategy_suggestion?.bias}
-                    </div>
-                  </div>
-                  <div className="p-4 bg-muted/50 rounded-lg text-center">
-                    <div className="text-sm text-muted-foreground">Expected Range</div>
-                    <div className="text-xl font-bold">
-                      {data.strategy_suggestion?.expected_range?.low} - {data.strategy_suggestion?.expected_range?.high}
-                    </div>
-                  </div>
-                  <div className="p-4 bg-muted/50 rounded-lg text-center">
-                    <div className="text-sm text-muted-foreground">Suggested Strategy</div>
-                    <div className="text-xl font-bold text-primary">
-                      {data.strategy_suggestion?.strategy}
-                    </div>
-                  </div>
+            {/* PCR Data Table */}
+            {indexData.pcr_data && indexData.pcr_data.length > 0 && (
+              <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden">
+                <div className="p-4 border-b border-white/[0.06]">
+                  <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <BarChart2 className="w-4 h-4 text-violet-400" /> OI Analysis by Strike
+                  </h3>
                 </div>
-              </CardContent>
-            </Card>
-
-            {/* Expiry Day Trading Tips */}
-            <Card>
-              <CardHeader><CardTitle>📚 Expiry Day Trading Tips</CardTitle></CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                  <div className="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-                    <h4 className="font-semibold text-yellow-600 mb-2">⚠️ Risk Management</h4>
-                    <ul className="text-muted-foreground space-y-1">
-                      <li>• Reduce position size on expiry day</li>
-                      <li>• Avoid holding overnight on Thursday</li>
-                      <li>• Time decay accelerates dramatically</li>
-                      <li>• IV crush can hurt option buyers</li>
-                    </ul>
-                  </div>
-                  <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-                    <h4 className="font-semibold text-blue-600 mb-2">📊 Key Observations</h4>
-                    <ul className="text-muted-foreground space-y-1">
-                      <li>• Max Pain acts like a magnet on expiry</li>
-                      <li>• High OI strikes are key support/resistance</li>
-                      <li>• Morning volatility is usually highest</li>
-                      <li>• Last hour can see sharp moves</li>
-                    </ul>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* OI Change Analysis */}
-            <Card>
-              <CardHeader>
-                <CardTitle>OI Change Analysis</CardTitle>
-                <CardDescription>Recent changes in open interest indicating market positioning</CardDescription>
-              </CardHeader>
-              <CardContent>
                 <div className="overflow-x-auto">
-                  <table className="w-full">
+                  <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b">
-                        <th className="text-right p-3">Strike</th>
-                        <th className="text-right p-3">Call OI</th>
-                        <th className="text-right p-3">Call Chg</th>
-                        <th className="text-right p-3">Put OI</th>
-                        <th className="text-right p-3">Put Chg</th>
-                        <th className="text-center p-3">Net Position</th>
+                      <tr className="border-b border-white/[0.06] text-zinc-500">
+                        <th className="p-3 text-center">Strike</th>
+                        <th className="p-3 text-right">Call OI (L)</th>
+                        <th className="p-3 text-right">Put OI (L)</th>
+                        <th className="p-3 text-center">PCR</th>
+                        <th className="p-3 text-center">Sentiment</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {data.oi_data?.map((row, i) => (
-                        <tr key={i} className={`border-b hover:bg-muted/50 ${row.strike === data.max_pain ? 'bg-yellow-500/10' : ''}`}>
-                          <td className="p-3 text-right font-semibold">
+                      {indexData.pcr_data.map((row, i) => (
+                        <tr 
+                          key={i} 
+                          className={`border-b border-white/[0.04] hover:bg-white/[0.03] transition-colors ${
+                            row.is_atm ? 'bg-yellow-500/10' : ''
+                          }`}
+                        >
+                          <td className="p-3 text-center font-semibold text-white">
                             {row.strike}
-                            {row.strike === data.max_pain && <Badge className="ml-2 text-xs bg-yellow-500">MAX PAIN</Badge>}
+                            {row.is_atm && (
+                              <span className="ml-2 px-1.5 py-0.5 text-[10px] rounded bg-yellow-500/30 text-yellow-400">ATM</span>
+                            )}
                           </td>
-                          <td className="p-3 text-right">{(row.call_oi / 100000).toFixed(2)}L</td>
-                          <td className={`p-3 text-right ${row.call_change > 0 ? 'text-red-500' : 'text-green-500'}`}>
-                            {row.call_change > 0 ? '+' : ''}{row.call_change}%
-                          </td>
-                          <td className="p-3 text-right">{(row.put_oi / 100000).toFixed(2)}L</td>
-                          <td className={`p-3 text-right ${row.put_change > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                            {row.put_change > 0 ? '+' : ''}{row.put_change}%
+                          <td className="p-3 text-right text-red-400">{row.ce_oi_lakh?.toFixed(1) || '-'}</td>
+                          <td className="p-3 text-right text-green-400">{row.pe_oi_lakh?.toFixed(1) || '-'}</td>
+                          <td className={`p-3 text-center font-semibold ${row.pcr > 1 ? 'text-green-400' : 'text-red-400'}`}>
+                            {row.pcr?.toFixed(2)}
                           </td>
                           <td className="p-3 text-center">
-                            <Badge className={row.put_oi > row.call_oi ? 'bg-green-500' : 'bg-red-500'}>
-                              {row.put_oi > row.call_oi ? 'Support' : 'Resistance'}
-                            </Badge>
+                            <span className={`px-2 py-1 rounded text-xs font-medium ${
+                              row.pcr > 1.2 ? 'bg-green-500/20 text-green-400' :
+                              row.pcr < 0.8 ? 'bg-red-500/20 text-red-400' :
+                              'bg-zinc-500/20 text-zinc-400'
+                            }`}>
+                              {row.pcr > 1.2 ? 'Bullish' : row.pcr < 0.8 ? 'Bearish' : 'Neutral'}
+                            </span>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </CardContent>
-            </Card>
-          </>
+              </div>
+            )}
+
+            {/* Trading Tips */}
+            {data.trading_tips && (
+              <div className="p-4 rounded-xl bg-gradient-to-br from-violet-500/10 to-purple-500/10 border border-violet-500/20">
+                <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400" /> Trading Tips
+                </h3>
+                <ul className="space-y-2">
+                  {data.trading_tips.map((tip, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm text-zinc-300">
+                      <span className="text-violet-400">•</span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Quick Comparison */}
+            {otherIndexData && (
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                <h3 className="text-xs text-zinc-500 mb-2">Quick Compare: {otherIndex.toUpperCase()}</h3>
+                <div className="flex flex-wrap items-center gap-4 text-sm">
+                  <span className="text-zinc-400">Spot: <span className="text-white font-medium">₹{otherIndexData.spot?.toLocaleString()}</span></span>
+                  <span className="text-zinc-400">Max Pain: <span className="text-yellow-400 font-medium">{otherIndexData.max_pain}</span></span>
+                  <span className="text-zinc-400">Support: <span className="text-green-400 font-medium">{otherIndexData.key_levels?.support}</span></span>
+                  <span className="text-zinc-400">Resistance: <span className="text-red-400 font-medium">{otherIndexData.key_levels?.resistance}</span></span>
+                </div>
+              </div>
+            )}
+          </motion.div>
         )}
-      </div>
+      </motion.div>
     </PageLayout>
   );
 }

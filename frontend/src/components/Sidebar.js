@@ -1,10 +1,10 @@
-import { useState, useEffect, memo, useCallback, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, memo, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Home, TrendingUp, TrendingDown, Zap, Target, BarChart3, 
   Calculator, PieChart, Newspaper, Calendar, BookOpen, Star, 
-  Settings, X, ChevronRight, Layers, Activity, Waves,
+  Settings, X, ChevronDown, Layers, Activity, Waves,
   Users, DollarSign, Bell, CandlestickChart, Timer, 
   ArrowUpRight, Search, LogOut, Flame, Bitcoin, List, Crown,
   Eye, Filter, Building2, Compass, Shield, Percent, Gauge, LayoutGrid, Brain, Briefcase, Scale
@@ -12,7 +12,7 @@ import {
 import MoneySaarthiLogo from './MoneySaarthiLogo';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// ALL TOOLS - FLAT LIST FOR SIDEBAR (Consolidated Phase 2)
+// ALL TOOLS - FLAT LIST FOR SIDEBAR
 // ═══════════════════════════════════════════════════════════════════════════════
 const allTools = [
   // Scanners
@@ -38,6 +38,7 @@ const allTools = [
   { path: '/tools/expiry-dashboard', label: 'Expiry Dashboard', icon: Timer, category: 'Options' },
   { path: '/tools/strategy-builder', label: 'Strategy Builder', icon: Layers, category: 'Options' },
   // Signals
+  { path: '/tools/trade-algo', label: 'Trade Algo', icon: Brain, category: 'Signals', isNew: true },
   { path: '/tools/signal-hub', label: 'Signal Hub', icon: Target, category: 'Signals', isNew: true },
   { path: '/tools/ai-screener', label: 'AI Screener', icon: Brain, category: 'Signals' },
   { path: '/tools/relative-strength', label: 'Relative Strength', icon: TrendingUp, category: 'Signals' },
@@ -84,157 +85,176 @@ const toolsByCategory = allTools.reduce((acc, tool) => {
 const categoryOrder = ['Scanners', 'Options', 'Signals', 'Market', 'Calculators', 'Utilities', 'More'];
 
 const colorMap = {
-  Scanners: { icon: TrendingUp, color: 'emerald', gradient: 'from-emerald-500 to-green-600', glow: 'emerald', border: 'border-emerald-500/30' },
-  Options: { icon: Layers, color: 'violet', gradient: 'from-violet-500 to-purple-600', glow: 'violet', border: 'border-violet-500/30' },
-  Signals: { icon: Target, color: 'purple', gradient: 'from-purple-500 to-pink-600', glow: 'purple', border: 'border-purple-500/30' },
-  Market: { icon: PieChart, color: 'orange', gradient: 'from-orange-500 to-red-600', glow: 'orange', border: 'border-orange-500/30' },
-  Calculators: { icon: Calculator, color: 'cyan', gradient: 'from-cyan-500 to-blue-600', glow: 'cyan', border: 'border-cyan-500/30' },
-  Utilities: { icon: Star, color: 'amber', gradient: 'from-amber-500 to-yellow-600', glow: 'amber', border: 'border-amber-500/30' },
-  More: { icon: ArrowUpRight, color: 'pink', gradient: 'from-pink-500 to-rose-600', glow: 'pink', border: 'border-pink-500/30' },
+  Scanners: { icon: TrendingUp, gradient: 'from-emerald-500 to-green-600', bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/20' },
+  Options: { icon: Layers, gradient: 'from-violet-500 to-purple-600', bg: 'bg-violet-500/10', text: 'text-violet-400', border: 'border-violet-500/20' },
+  Signals: { icon: Target, gradient: 'from-purple-500 to-pink-600', bg: 'bg-purple-500/10', text: 'text-purple-400', border: 'border-purple-500/20' },
+  Market: { icon: PieChart, gradient: 'from-orange-500 to-red-600', bg: 'bg-orange-500/10', text: 'text-orange-400', border: 'border-orange-500/20' },
+  Calculators: { icon: Calculator, gradient: 'from-cyan-500 to-blue-600', bg: 'bg-cyan-500/10', text: 'text-cyan-400', border: 'border-cyan-500/20' },
+  Utilities: { icon: Star, gradient: 'from-amber-500 to-yellow-600', bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/20' },
+  More: { icon: ArrowUpRight, gradient: 'from-pink-500 to-rose-600', bg: 'bg-pink-500/10', text: 'text-pink-400', border: 'border-pink-500/20' },
 };
 
-// Card-style NavItem with cool hover effects - Compact for mobile
-const NavItem = memo(({ item, isActive, onClick, index, categoryColor }) => {
-  const catInfo = colorMap[categoryColor];
-  return (
-    <Link
-      to={item.path}
-      onClick={onClick}
-      style={{ animationDelay: `${index * 30}ms` }}
-      className={`group flex items-center gap-2 p-2 sm:p-3 rounded-lg sm:rounded-xl text-xs sm:text-sm transition-all duration-200 animate-slideIn border backdrop-blur-sm ${
-        isActive
-          ? `bg-gradient-to-r ${catInfo?.gradient || 'from-violet-500 to-purple-600'} text-white shadow-lg border-transparent`
-          : `bg-white/5 ${catInfo?.border || 'border-white/10'} text-gray-400 hover:text-white hover:bg-white/10 active:scale-[0.98]`
-      }`}
-    >
-      <div className={`p-1.5 sm:p-2 rounded-md sm:rounded-lg transition-all duration-200 ${
-        isActive 
-          ? 'bg-white/20' 
-          : 'bg-white/5 group-hover:bg-white/15'
-      }`}>
-        <item.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-      </div>
-      <span className="flex-1 font-medium truncate">{item.label}</span>
-      {isActive && (
-        <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-white animate-pulse" />
-      )}
-    </Link>
-  );
-});
-
-// Desktop Category with side flyout dropdown using Portal
-const CategoryDesktop = memo(({ categoryName, tools, isExpanded, isActive, onToggle, pathname, onItemClick, navigate }) => {
+// ═══════════════════════════════════════════════════════════════════════════════
+// ACCORDION CATEGORY - Clean inline expansion
+// ═══════════════════════════════════════════════════════════════════════════════
+const AccordionCategory = memo(({ categoryName, tools, isExpanded, isActive, onToggle, pathname, onItemClick }) => {
   const catInfo = colorMap[categoryName];
   const CategoryIcon = catInfo?.icon || Star;
-  const buttonRef = useRef(null);
-  const [flyoutPosition, setFlyoutPosition] = useState({ top: 0, left: 0 });
-  
-  useEffect(() => {
-    if (isExpanded && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      setFlyoutPosition({
-        top: rect.top,
-        left: rect.right + 12
-      });
-    }
-  }, [isExpanded]);
-  
-  const handleItemClick = (path) => {
-    onItemClick();
-    navigate(path);
-  };
-  
-  const flyoutContent = isExpanded && (
-    <div 
-      className="fixed w-72 animate-fadeIn"
-      data-flyout="true"
-      style={{ 
-        top: flyoutPosition.top,
-        left: flyoutPosition.left,
-        maxHeight: 'calc(100vh - 100px)',
-        zIndex: 999999
-      }}
-    >
-      <div className="rounded-2xl overflow-hidden shadow-2xl" style={{ boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.9)' }}>
-        {/* Header with gradient */}
-        <div className="px-4 py-3 bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-white/20">
-            <CategoryIcon className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h3 className="font-bold text-white">{categoryName}</h3>
-            <p className="text-xs text-white/70">{tools.length} tools available</p>
-          </div>
-        </div>
-        {/* Tools grid - dark with scroll */}
-        <div className="p-3 grid gap-2 max-h-80 overflow-y-auto scrollbar-thin bg-slate-900">
-          {tools.map((item, index) => (
-            <div
-              key={item.path}
-              onClick={() => handleItemClick(item.path)}
-              style={{ animationDelay: `${index * 40}ms`, cursor: 'pointer' }}
-              className={`group flex items-center gap-3 p-3 rounded-xl text-sm transition-all duration-300 animate-slideIn border ${
-                pathname === item.path
-                  ? 'bg-gradient-to-r from-violet-500 to-pink-500 text-white shadow-lg border-transparent'
-                  : 'bg-slate-800 border-slate-700 text-gray-300 hover:text-white hover:bg-slate-700 hover:border-slate-600'
-              }`}
-            >
-              <div className={`p-2 rounded-lg transition-all duration-300 ${
-                pathname === item.path 
-                  ? 'bg-white/20' 
-                  : 'bg-slate-700 group-hover:bg-slate-600'
-              }`}>
-                <item.icon className="w-4 h-4" />
-              </div>
-              <span className="flex-1 font-medium">{item.label}</span>
-              {pathname === item.path && (
-                <div className="w-2 h-2 rounded-full bg-white animate-pulse shadow-lg shadow-white/50" />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
   
   return (
-    <div className="relative px-3 mb-2">
+    <div className="mb-1">
+      {/* Category Header */}
       <button
-        ref={buttonRef}
         onClick={() => onToggle(categoryName)}
-        className={`group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${
+        className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
           isExpanded
-            ? 'bg-slate-700 text-white shadow-lg border border-slate-600'
+            ? `${catInfo.bg} ${catInfo.text} ${catInfo.border} border`
             : isActive
-            ? 'bg-slate-800 text-white border border-slate-700'
-            : 'text-gray-400 hover:text-white hover:bg-slate-800/50'
+            ? 'bg-white/5 text-white'
+            : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.03]'
         }`}
       >
-        <div className={`p-2 rounded-lg transition-all duration-300 ${
-          isExpanded 
-            ? 'bg-slate-600' 
-            : 'bg-slate-800 group-hover:bg-slate-700'
+        <div className={`p-1.5 rounded-lg transition-all ${
+          isExpanded ? catInfo.bg : 'bg-white/5'
         }`}>
-          <CategoryIcon className="w-4 h-4" />
+          <CategoryIcon className={`w-4 h-4 ${isExpanded ? catInfo.text : ''}`} />
         </div>
-        <span className="flex-1 text-left font-medium">{categoryName}</span>
-        <span className={`text-xs px-2 py-0.5 rounded-full transition-all ${
-          isExpanded 
-            ? 'bg-slate-500 text-white' 
-            : 'bg-slate-700 text-gray-400'
+        <span className="flex-1 text-left">{categoryName}</span>
+        <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+          isExpanded ? 'bg-white/10' : 'bg-white/5 text-zinc-600'
         }`}>
           {tools.length}
         </span>
-        <ChevronRight className={`w-4 h-4 transition-all duration-300 ${isExpanded ? 'rotate-90 text-white' : 'group-hover:translate-x-0.5'}`} />
+        <motion.div
+          animate={{ rotate: isExpanded ? 180 : 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <ChevronDown className="w-4 h-4" />
+        </motion.div>
       </button>
       
-      {/* Right side flyout dropdown - Rendered via Portal */}
-      {typeof document !== 'undefined' && createPortal(flyoutContent, document.body)}
+      {/* Expanded Tools - Inline Accordion */}
+      <AnimatePresence>
+        {isExpanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeInOut' }}
+            className="overflow-hidden"
+          >
+            <div className={`mt-1 ml-3 pl-3 border-l-2 ${catInfo.border} space-y-0.5`}>
+              {tools.map((item, index) => (
+                <motion.div
+                  key={item.path}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.03 }}
+                >
+                  <Link
+                    to={item.path}
+                    onClick={onItemClick}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all ${
+                      pathname === item.path
+                        ? `bg-gradient-to-r ${catInfo.gradient} text-white shadow-lg`
+                        : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    <item.icon className="w-3.5 h-3.5" />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {item.isNew && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400 font-semibold">
+                        NEW
+                      </span>
+                    )}
+                    {pathname === item.path && (
+                      <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                    )}
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 });
 
-function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
+// ═══════════════════════════════════════════════════════════════════════════════
+// COLLAPSED SIDEBAR - Icon-only view
+// ═══════════════════════════════════════════════════════════════════════════════
+const CollapsedSidebar = memo(({ pathname }) => (
+  <aside 
+    className="fixed top-0 left-0 h-full w-14 flex-col border-r border-white/[0.06] hidden lg:flex"
+    style={{ backgroundColor: 'rgba(9, 9, 11, 0.98)', zIndex: 200 }}
+  >
+    {/* Logo */}
+    <div className="p-2 border-b border-white/10 flex items-center justify-center">
+      <Link to="/" className="p-1.5 rounded-xl hover:bg-white/10 transition-all">
+        <MoneySaarthiLogo size="xs" showText={false} variant="compact" />
+      </Link>
+    </div>
+    
+    {/* Quick Icons */}
+    <nav className="flex-1 overflow-y-auto py-2 px-1.5 space-y-1">
+      {/* Home */}
+      <Link
+        to="/"
+        title="Home"
+        className={`flex items-center justify-center p-2.5 rounded-xl transition-all ${
+          pathname === '/' 
+            ? 'bg-gradient-to-r from-violet-500 to-purple-600 text-white shadow-lg' 
+            : 'text-zinc-500 hover:text-white hover:bg-white/10'
+        }`}
+      >
+        <Home className="w-4.5 h-4.5" />
+      </Link>
+      
+      {/* All Tools */}
+      <Link
+        to="/tools"
+        title="All Tools"
+        className={`flex items-center justify-center p-2.5 rounded-xl transition-all ${
+          pathname === '/tools' 
+            ? 'bg-gradient-to-r from-fuchsia-500 to-pink-600 text-white shadow-lg' 
+            : 'text-zinc-500 hover:text-white hover:bg-white/10'
+        }`}
+      >
+        <Flame className="w-4.5 h-4.5" />
+      </Link>
+      
+      <div className="my-2 mx-1 border-t border-white/5" />
+      
+      {/* Category Icons */}
+      {categoryOrder.map(categoryName => {
+        const catInfo = colorMap[categoryName];
+        const CategoryIcon = catInfo?.icon || Star;
+        const isActive = (toolsByCategory[categoryName] || []).some(tool => pathname === tool.path);
+        
+        return (
+          <Link
+            key={categoryName}
+            to={(toolsByCategory[categoryName] || [])[0]?.path || '/tools'}
+            title={categoryName}
+            className={`flex items-center justify-center p-2.5 rounded-xl transition-all ${
+              isActive 
+                ? `bg-gradient-to-r ${catInfo.gradient} text-white shadow-lg` 
+                : 'text-zinc-500 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <CategoryIcon className="w-4.5 h-4.5" />
+          </Link>
+        );
+      })}
+    </nav>
+  </aside>
+));
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN SIDEBAR COMPONENT
+// ═══════════════════════════════════════════════════════════════════════════════
+function Sidebar({ user, onLogout, isOpen, setIsOpen }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [expandedCategory, setExpandedCategory] = useState(null);
@@ -246,195 +266,118 @@ function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
     if (activeTool) setExpandedCategory(activeTool.category);
   }, [location.pathname]);
 
-  // Close flyout when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      // Check if click is outside sidebar and flyout
-      if (expandedCategory && !e.target.closest('aside') && !e.target.closest('[data-flyout]')) {
-        setExpandedCategory(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [expandedCategory]);
-
   const toggleCategory = useCallback((categoryName) => {
     setExpandedCategory(prev => prev === categoryName ? null : categoryName);
   }, []);
 
   const closeSidebar = useCallback(() => setIsOpen(false), [setIsOpen]);
 
-  // Close flyout helper
-  const closeFlyout = useCallback(() => setExpandedCategory(null), []);
-
-  // Search
+  // Search filter
   const filtered = searchQuery 
-    ? allTools.filter(t => t.label.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5)
+    ? allTools.filter(t => t.label.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 6)
     : [];
 
   return (
     <>
-      {/* Desktop Collapsed Sidebar - Icons Only */}}
-      {!isOpen && (
-        <aside className="flex fixed top-0 left-0 h-full w-16 flex-col border-r border-white/10 backdrop-blur-xl" style={{ backgroundColor: 'rgba(15, 15, 30, 0.98)', zIndex: 9999 }}>
-          {/* Logo */}
-          <div className="p-2 border-b border-white/10 flex items-center justify-center">
-            <Link to="/" className="p-2 rounded-lg hover:bg-white/10 transition-colors">
-              <MoneySaarthiLogo size="xs" showText={false} />
-            </Link>
-          </div>
-          
-          {/* Icons */}
-          <nav className="flex-1 overflow-y-auto py-2 scrollbar-thin">
-            {/* Home */}
-            <div className="px-2 mb-1">
-              <Link
-                to="/"
-                title="Home"
-                className={`flex items-center justify-center p-3 rounded-xl transition-all ${
-                  location.pathname === '/' 
-                    ? 'bg-gradient-to-r from-violet-500 to-purple-600 text-white shadow-lg' 
-                    : 'text-gray-400 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                <Home className="w-5 h-5" />
-              </Link>
-            </div>
-            
-            {/* Category Icons */}
-            {categoryOrder.map(categoryName => {
-              const catInfo = colorMap[categoryName];
-              const CategoryIcon = catInfo?.icon || Star;
-              const isActive = (toolsByCategory[categoryName] || []).some(tool => location.pathname === tool.path);
-              
-              return (
-                <div key={categoryName} className="px-2 mb-1">
-                  <button
-                    onClick={() => setIsOpen(true)}
-                    title={categoryName}
-                    className={`w-full flex items-center justify-center p-3 rounded-xl transition-all ${
-                      isActive
-                        ? `bg-gradient-to-r ${catInfo?.gradient || 'from-violet-500 to-purple-600'} text-white shadow-lg`
-                        : 'text-gray-400 hover:text-white hover:bg-white/10'
-                    }`}
-                  >
-                    <CategoryIcon className="w-5 h-5" />
-                  </button>
-                </div>
-              );
-            })}
-          </nav>
-          
-          {/* User Icon at Bottom */}
-          {user && (
-            <div className="p-2 border-t border-white/10">
-              <button
-                onClick={() => setIsOpen(true)}
-                title={user.name || 'User'}
-                className="w-full flex items-center justify-center p-2 rounded-lg hover:bg-white/10 transition-colors"
-              >
-                {user.picture ? (
-                  <img src={user.picture} alt="" className="w-8 h-8 rounded-full border-2 border-violet-500/30" />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-violet-500/20 flex items-center justify-center">
-                    <span className="text-sm font-medium text-violet-300">{user.name?.[0]}</span>
-                  </div>
-                )}
-              </button>
-            </div>
-          )}
-        </aside>
-      )}
-
-      {/* Full Sidebar */}
-      <aside className={`fixed top-0 left-0 h-full transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full translate-x-0 opacity-0 pointer-events-none'}`} style={{ zIndex: 9999 }}>
-        <div className="w-64 h-full flex flex-col border-r border-white/10 backdrop-blur-xl" style={{ backgroundColor: 'rgba(15, 15, 30, 0.98)' }}>
-          
+      {/* Desktop Fixed Sidebar - Always visible on desktop when expanded */}
+      {!isOpen && <CollapsedSidebar pathname={location.pathname} />}
+      
+      {/* Desktop Expanded Fixed Sidebar - No overlay */}
+      {isOpen && (
+        <aside 
+          className="fixed top-0 left-0 h-full w-64 hidden lg:flex flex-col border-r border-white/[0.06]"
+          style={{ backgroundColor: 'rgba(9, 9, 11, 0.98)', zIndex: 200 }}
+        >
           {/* Header */}
           <div className="p-3 border-b border-white/10 flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2" onClick={closeSidebar}>
-              <MoneySaarthiLogo size="xs" showText={true} />
+            <Link to="/">
+              <MoneySaarthiLogo size="sm" showText={true} variant="compact" />
             </Link>
-            <button onClick={closeSidebar} className="p-2 rounded-lg hover:bg-white/10">
-              <X className="w-5 h-5 text-gray-400" />
-            </button>
           </div>
 
           {/* Search */}
           <div className="p-3 border-b border-white/5">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input
                 type="text"
                 placeholder="Search tools..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-white/5 border border-white/10 focus:border-violet-500/50 focus:outline-none text-white placeholder-gray-500"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-white/5 border border-white/10 focus:border-violet-500/50 focus:outline-none text-white placeholder-zinc-600"
               />
             </div>
-            {filtered.length > 0 && (
-              <div className="mt-2 rounded-lg border border-white/10 bg-slate-800/90 overflow-hidden">
-                {filtered.map(tool => (
-                  <Link
-                    key={tool.path}
-                    to={tool.path}
-                    onClick={() => { setSearchQuery(''); closeSidebar(); }}
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-gray-300 hover:bg-white/10 hover:text-white"
-                  >
-                    <tool.icon className="w-4 h-4 text-violet-400" />
-                    {tool.label}
-                  </Link>
-                ))}
-              </div>
-            )}
+            
+            {/* Search Results */}
+            <AnimatePresence>
+              {filtered.length > 0 && (
+                <motion.div 
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="mt-2 rounded-xl border border-white/10 bg-zinc-900/90 overflow-hidden"
+                >
+                  {filtered.map(tool => (
+                    <Link
+                      key={tool.path}
+                      to={tool.path}
+                      onClick={() => setSearchQuery('')}
+                      className="flex items-center gap-2 px-3 py-2 text-sm text-zinc-400 hover:bg-white/5 hover:text-white transition-all"
+                    >
+                      <tool.icon className="w-4 h-4" />
+                      <span>{tool.label}</span>
+                      <span className="ml-auto text-[10px] text-zinc-600">{tool.category}</span>
+                    </Link>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Nav */}
-          <nav className="flex-1 overflow-y-auto py-2 scrollbar-thin">
+          {/* Navigation */}
+          <nav className="flex-1 overflow-y-auto scrollbar-thin py-2 px-2">
             {/* Home */}
-            <div className="px-3 mb-1">
+            <div className="mb-1">
               <Link
                 to="/"
-                onClick={closeSidebar}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
                   location.pathname === '/' 
                     ? 'bg-gradient-to-r from-violet-500 to-purple-600 text-white shadow-lg' 
-                    : 'text-gray-400 hover:text-white hover:bg-white/5'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className={`p-2 rounded-lg ${location.pathname === '/' ? 'bg-white/20' : 'bg-white/5'}`}>
+                <div className={`p-1.5 rounded-lg ${location.pathname === '/' ? 'bg-white/20' : 'bg-white/5'}`}>
                   <Home className="w-4 h-4" />
                 </div>
                 Home
               </Link>
             </div>
 
-            {/* All Tools Link */}
-            <div className="px-3 mb-2">
+            {/* All Tools */}
+            <div className="mb-3">
               <Link
                 to="/tools"
-                onClick={closeSidebar}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
                   location.pathname === '/tools' 
                     ? 'bg-gradient-to-r from-fuchsia-500 to-pink-600 text-white shadow-lg' 
-                    : 'text-gray-400 hover:text-white hover:bg-white/5'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <div className={`p-2 rounded-lg ${location.pathname === '/tools' ? 'bg-white/20' : 'bg-white/5'}`}>
+                <div className={`p-1.5 rounded-lg ${location.pathname === '/tools' ? 'bg-white/20' : 'bg-white/5'}`}>
                   <Flame className="w-4 h-4" />
                 </div>
                 All Tools
-                <span className={`ml-auto text-xs px-2 py-0.5 rounded-full ${location.pathname === '/tools' ? 'bg-white/20' : 'bg-white/5 text-gray-500'}`}>
+                <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-white/10">
                   {allTools.length}
                 </span>
               </Link>
             </div>
 
-            <div className="mx-3 my-2 border-t border-white/5"></div>
+            <div className="mx-2 mb-3 border-t border-white/5" />
 
-            {/* Categories with Tools */}
+            {/* Accordion Categories */}
             {categoryOrder.map(categoryName => (
-              <CategoryDesktop
+              <AccordionCategory
                 key={categoryName}
                 categoryName={categoryName}
                 tools={toolsByCategory[categoryName] || []}
@@ -442,40 +385,219 @@ function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
                 isActive={(toolsByCategory[categoryName] || []).some(tool => location.pathname === tool.path)}
                 onToggle={toggleCategory}
                 pathname={location.pathname}
-                onItemClick={() => { setExpandedCategory(null); }}
-                navigate={navigate}
+                onItemClick={() => {}}
               />
             ))}
           </nav>
 
-          {/* User */}
+          {/* User Section */}
+          <div className="p-3 border-t border-white/10">
+            {user?.is_admin && (
+              <Link 
+                to="/admin"
+                className="flex items-center gap-3 px-3 py-2 mb-2 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/5 transition-all"
+              >
+                <Settings className="w-4 h-4" />
+                Admin Panel
+              </Link>
+            )}
+            
+            {user && (
+              <div className="flex items-center gap-3 px-2 py-2 rounded-xl bg-white/[0.02]">
+                {user.picture ? (
+                  <img src={user.picture} alt="" className="w-9 h-9 rounded-full border-2 border-violet-500/30" />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+                    <span className="text-sm font-bold text-white">{user.name?.[0]}</span>
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-white truncate">{user.name?.split(' ')[0]}</p>
+                  <p className="text-[10px] text-zinc-500 truncate">{user.email}</p>
+                </div>
+                <button
+                  onClick={onLogout}
+                  className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                  title="Logout"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Mobile Expanded Sidebar with Overlay */}
+      <AnimatePresence>
+        {isOpen && (
+          <div className="lg:hidden">
+            {/* Backdrop overlay */}
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+              style={{ zIndex: 250 }}
+              onClick={closeSidebar}
+            />
+            
+            {/* Expanded Sidebar Panel */}
+            <motion.aside
+              initial={{ x: -300, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -300, opacity: 0 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+              className="fixed top-0 left-0 h-full"
+              style={{ zIndex: 300, width: '280px' }}
+            >
+              <div 
+                className="w-full h-full flex flex-col border-r shadow-2xl"
+                style={{ 
+                  backgroundColor: 'rgba(9, 9, 11, 0.97)',
+                  backdropFilter: 'blur(24px)',
+                  borderColor: 'rgba(255, 255, 255, 0.06)'
+          }}
+        >
+          {/* Header */}
+          <div className="p-3 border-b border-white/10 flex items-center justify-between">
+            <Link to="/" onClick={closeSidebar}>
+              <MoneySaarthiLogo size="sm" showText={true} variant="compact" />
+            </Link>
+            <button 
+              onClick={closeSidebar} 
+              className="p-2 rounded-xl hover:bg-white/10 transition-all lg:hidden"
+            >
+              <X className="w-5 h-5 text-zinc-400" />
+            </button>
+          </div>
+
+          {/* Search */}
+          <div className="p-3 border-b border-white/5">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <input
+                type="text"
+                placeholder="Search tools..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-white/5 border border-white/10 focus:border-violet-500/50 focus:outline-none text-white placeholder-zinc-600"
+              />
+            </div>
+            
+            {/* Search Results */}
+            <AnimatePresence>
+              {filtered.length > 0 && (
+                <motion.div 
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="mt-2 rounded-xl border border-white/10 bg-zinc-900/90 overflow-hidden"
+                >
+                  {filtered.map(tool => (
+                    <Link
+                      key={tool.path}
+                      to={tool.path}
+                      onClick={() => { setSearchQuery(''); closeSidebar(); }}
+                      className="flex items-center gap-3 px-3 py-2 hover:bg-white/5 text-sm text-zinc-400 hover:text-white transition-colors"
+                    >
+                      <tool.icon className="w-4 h-4 text-violet-400" />
+                      <span>{tool.label}</span>
+                      <span className="ml-auto text-[10px] text-zinc-600">{tool.category}</span>
+                    </Link>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Navigation */}
+          <nav className="flex-1 overflow-y-auto py-3 px-2 scrollbar-thin">
+            {/* Home */}
+            <div className="mb-1">
+              <Link
+                to="/"
+                onClick={closeSidebar}
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                  location.pathname === '/' 
+                    ? 'bg-gradient-to-r from-violet-500 to-purple-600 text-white shadow-lg' 
+                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <div className={`p-1.5 rounded-lg ${location.pathname === '/' ? 'bg-white/20' : 'bg-white/5'}`}>
+                  <Home className="w-4 h-4" />
+                </div>
+                Home
+              </Link>
+            </div>
+
+            {/* All Tools */}
+            <div className="mb-3">
+              <Link
+                to="/tools"
+                onClick={closeSidebar}
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
+                  location.pathname === '/tools' 
+                    ? 'bg-gradient-to-r from-fuchsia-500 to-pink-600 text-white shadow-lg' 
+                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <div className={`p-1.5 rounded-lg ${location.pathname === '/tools' ? 'bg-white/20' : 'bg-white/5'}`}>
+                  <Flame className="w-4 h-4" />
+                </div>
+                All Tools
+                <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-white/10">
+                  {allTools.length}
+                </span>
+              </Link>
+            </div>
+
+            <div className="mx-2 mb-3 border-t border-white/5" />
+
+            {/* Accordion Categories */}
+            {categoryOrder.map(categoryName => (
+              <AccordionCategory
+                key={categoryName}
+                categoryName={categoryName}
+                tools={toolsByCategory[categoryName] || []}
+                isExpanded={expandedCategory === categoryName}
+                isActive={(toolsByCategory[categoryName] || []).some(tool => location.pathname === tool.path)}
+                onToggle={toggleCategory}
+                pathname={location.pathname}
+                onItemClick={closeSidebar}
+              />
+            ))}
+          </nav>
+
+          {/* User Section */}
           <div className="p-3 border-t border-white/10">
             {user?.is_admin && (
               <Link 
                 to="/admin"
                 onClick={closeSidebar}
-                className="flex items-center gap-3 px-3 py-2 mb-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/5"
+                className="flex items-center gap-3 px-3 py-2 mb-2 rounded-xl text-sm text-zinc-400 hover:text-white hover:bg-white/5 transition-all"
               >
                 <Settings className="w-4 h-4" />
-                Admin
+                Admin Panel
               </Link>
             )}
             
             {user && (
-              <div className="flex items-center gap-3 px-2 py-2">
+              <div className="flex items-center gap-3 px-2 py-2 rounded-xl bg-white/[0.02]">
                 {user.picture ? (
-                  <img src={user.picture} alt="" className="w-8 h-8 rounded-full border-2 border-violet-500/30" />
+                  <img src={user.picture} alt="" className="w-9 h-9 rounded-full border-2 border-violet-500/30" />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-violet-500/20 flex items-center justify-center">
-                    <span className="text-sm font-medium text-violet-300">{user.name?.[0]}</span>
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+                    <span className="text-sm font-bold text-white">{user.name?.[0]}</span>
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-white truncate">{user.name?.split(' ')[0]}</p>
+                  <p className="text-[10px] text-zinc-500 truncate">{user.email}</p>
                 </div>
                 <button
                   onClick={onLogout}
-                  className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                  className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-all"
                   title="Logout"
                 >
                   <LogOut className="w-4 h-4" />
@@ -484,41 +606,17 @@ function Sidebar({ user, onLogout, isOpen, setIsOpen, isCollapsed = false }) {
             )}
           </div>
         </div>
-      </aside>
-      
+      </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Scrollbar Styles */}
       <style>{`
-        .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+        .scrollbar-thin::-webkit-scrollbar { width: 3px; }
         .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-        .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.3); border-radius: 4px; }
-        
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateX(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-        
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        
-        @keyframes pulse-glow {
-          0%, 100% { box-shadow: 0 0 5px rgba(139, 92, 246, 0.3); }
-          50% { box-shadow: 0 0 15px rgba(139, 92, 246, 0.5); }
-        }
-        
-        .animate-slideIn {
-          animation: slideIn 0.3s ease-out forwards;
-        }
-        
-        .animate-fadeIn {
-          animation: fadeIn 0.2s ease-out forwards;
-        }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.2); border-radius: 3px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(139, 92, 246, 0.4); }
       `}</style>
     </>
   );

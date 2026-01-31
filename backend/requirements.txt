@@ -6,9 +6,6 @@ python-multipart==0.0.21
 
 # Database - Google Cloud Firestore
 google-cloud-firestore==2.16.0
-# Legacy MongoDB (commented out - migrated to Firestore)
-# motor==3.3.1
-# pymongo==4.5.0
 dnspython==2.8.0
 
 # Authentication

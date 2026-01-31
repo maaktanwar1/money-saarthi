@@ -4,7 +4,7 @@ import { Grid3X3, RefreshCw, Filter, TrendingUp, TrendingDown, Info } from 'luci
 import PageLayout from '../../components/PageLayout';
 import AdvancedStockChart from '../../components/AdvancedStockChart';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 // Color scale for heatmap - Dark theme compatible
@@ -29,6 +29,7 @@ const getColor = (value, type) => {
 export default function FNOHeatmap() {
   const [stocks, setStocks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [selectedStock, setSelectedStock] = useState(null);
   const [viewMode, setViewMode] = useState('price'); // price, oi, volume
 
@@ -39,10 +40,12 @@ export default function FNOHeatmap() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      setError(null);
       const response = await axios.get(`${API}/tools/fno-heatmap`);
       setStocks(response.data.stocks || response.data || []);
     } catch (error) {
       console.error('Error fetching heatmap data:', error);
+      setError('Failed to load heatmap data. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -123,6 +126,20 @@ export default function FNOHeatmap() {
         {loading ? (
           <div className="flex items-center justify-center p-12">
             <RefreshCw className="w-8 h-8 animate-spin text-amber-400" />
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center p-12 rounded-xl bg-red-500/10 border border-red-500/30">
+            <p className="text-red-400 mb-4">{error}</p>
+            <button
+              onClick={fetchData}
+              className="px-4 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-400 transition-colors"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : stocks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center p-12 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <p className="text-amber-400">No heatmap data available</p>
           </div>
         ) : (
           <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-9 gap-1">

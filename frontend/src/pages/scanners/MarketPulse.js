@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Activity, RefreshCw, TrendingUp, TrendingDown, Zap, Flame, Target, Eye, Info } from 'lucide-react';
+import { 
+  Activity, RefreshCw, TrendingUp, TrendingDown, Zap, Flame, Target, Eye, Info,
+  Award, BarChart3, Clock, ChevronDown, ChevronUp, Calendar
+} from 'lucide-react';
 import PageLayout from '../../components/PageLayout';
 import AdvancedStockChart from '../../components/AdvancedStockChart';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 // Signal badge with colors
@@ -46,14 +49,224 @@ const PulseScoreBar = ({ score }) => {
   );
 };
 
+// Accuracy Dashboard Component - Shows backtest results for 30 days
+const AccuracyDashboard = ({ accuracy, loading, onRefresh }) => {
+  const [expanded, setExpanded] = useState(false);
+  
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-white/10 p-6 mb-6" style={{ backgroundColor: 'var(--theme-card-bg, rgba(255, 255, 255, 0.08))' }}>
+        <div className="flex items-center justify-center py-8">
+          <RefreshCw className="w-6 h-6 animate-spin text-pink-400" />
+          <span className="ml-2 text-gray-400">Loading accuracy data...</span>
+        </div>
+      </div>
+    );
+  }
+  
+  if (!accuracy || accuracy.total_signals === 0) {
+    return (
+      <div className="rounded-2xl border border-white/10 p-6 mb-6" style={{ backgroundColor: 'var(--theme-card-bg, rgba(255, 255, 255, 0.08))' }}>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Target className="w-5 h-5 text-pink-400" />
+            <h3 className="font-semibold">Signal Accuracy Tracker (30 Days)</h3>
+          </div>
+          <button 
+            onClick={onRefresh}
+            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="text-center py-8">
+          <BarChart3 className="w-12 h-12 text-gray-600 mx-auto mb-3" />
+          <p className="text-gray-400">No signals tracked yet</p>
+          <p className="text-sm text-gray-500 mt-1">HOT signals will be automatically tracked daily for accuracy measurement</p>
+        </div>
+      </div>
+    );
+  }
+  
+  const winRateColor = accuracy.win_rate >= 60 ? 'text-green-400' : accuracy.win_rate >= 40 ? 'text-yellow-400' : 'text-red-400';
+  const avgReturnColor = accuracy.avg_return_pct >= 0 ? 'text-green-400' : 'text-red-400';
+  
+  return (
+    <div className="rounded-2xl border border-white/10 p-6 mb-6" style={{ backgroundColor: 'var(--theme-card-bg, rgba(255, 255, 255, 0.08))' }}>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <Target className="w-5 h-5 text-pink-400" />
+          <h3 className="font-semibold">Signal Accuracy - {accuracy.period_days} Days Backtest</h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={onRefresh}
+            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => setExpanded(!expanded)}
+            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors flex items-center gap-1"
+          >
+            <span className="text-xs">{expanded ? 'Less' : 'More'}</span>
+            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+      
+      {/* Key Stats Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+        <div className="bg-white/5 rounded-xl p-4 text-center">
+          <div className={`text-2xl font-bold ${winRateColor}`}>{accuracy.win_rate}%</div>
+          <div className="text-xs text-gray-400 mt-1">Win Rate</div>
+        </div>
+        <div className="bg-white/5 rounded-xl p-4 text-center">
+          <div className={`text-2xl font-bold ${avgReturnColor}`}>
+            {accuracy.avg_return_pct >= 0 ? '+' : ''}{accuracy.avg_return_pct}%
+          </div>
+          <div className="text-xs text-gray-400 mt-1">Avg Return</div>
+        </div>
+        <div className="bg-white/5 rounded-xl p-4 text-center">
+          <div className="text-2xl font-bold text-green-400">{accuracy.wins}</div>
+          <div className="text-xs text-gray-400 mt-1">Winning Trades</div>
+        </div>
+        <div className="bg-white/5 rounded-xl p-4 text-center">
+          <div className="text-2xl font-bold text-red-400">{accuracy.losses}</div>
+          <div className="text-xs text-gray-400 mt-1">Losing Trades</div>
+        </div>
+      </div>
+      
+      {/* Progress Bar */}
+      <div className="mb-4">
+        <div className="flex justify-between text-xs text-gray-400 mb-1">
+          <span>{accuracy.total_signals} total signals tracked</span>
+          <span>{accuracy.wins}W / {accuracy.losses}L / {accuracy.neutral || 0}N</span>
+        </div>
+        <div className="h-2 bg-white/10 rounded-full overflow-hidden flex">
+          <div 
+            className="h-full bg-green-500" 
+            style={{ width: `${(accuracy.wins / accuracy.total_signals) * 100}%` }}
+          />
+          <div 
+            className="h-full bg-gray-500" 
+            style={{ width: `${((accuracy.neutral || 0) / accuracy.total_signals) * 100}%` }}
+          />
+          <div 
+            className="h-full bg-red-500" 
+            style={{ width: `${(accuracy.losses / accuracy.total_signals) * 100}%` }}
+          />
+        </div>
+      </div>
+      
+      {/* Expanded Content */}
+      {expanded && (
+        <div className="mt-6 space-y-6 border-t border-white/10 pt-6">
+          {/* Accuracy by Pulse Score */}
+          {accuracy.accuracy_by_score && Object.keys(accuracy.accuracy_by_score).length > 0 && (
+            <div>
+              <h4 className="text-sm font-medium text-gray-300 mb-3 flex items-center gap-2">
+                <Award className="w-4 h-4 text-yellow-400" />
+                Win Rate by Pulse Score Range
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {Object.entries(accuracy.accuracy_by_score).map(([range, data]) => (
+                  <div key={range} className="bg-white/5 rounded-lg p-3 text-center">
+                    <div className="text-xs text-gray-400 mb-1">Score {range}</div>
+                    <div className={`text-lg font-bold ${data.win_rate >= 60 ? 'text-green-400' : data.win_rate >= 40 ? 'text-yellow-400' : 'text-red-400'}`}>
+                      {data.win_rate}%
+                    </div>
+                    <div className="text-xs text-gray-500">{data.total} trades</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {/* Recent Signals */}
+          {accuracy.recent_signals && accuracy.recent_signals.length > 0 && (
+            <div>
+              <h4 className="text-sm font-medium text-gray-300 mb-3 flex items-center gap-2">
+                <Clock className="w-4 h-4 text-blue-400" />
+                Recent Tracked Signals
+              </h4>
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {accuracy.recent_signals.map((signal, idx) => (
+                  <div key={idx} className="flex items-center justify-between bg-white/5 rounded-lg p-3 flex-wrap gap-2">
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold">{signal.symbol}</span>
+                      <SignalBadge signal={signal.signal} />
+                    </div>
+                    <div className="flex items-center gap-3 text-sm">
+                      <span className="text-gray-400">₹{signal.entry_price?.toFixed(2)}</span>
+                      <span className="text-gray-500">→</span>
+                      <span className="text-gray-400">₹{signal.current_price?.toFixed(2)}</span>
+                      <span className={`font-bold ${signal.pnl_pct >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        {signal.pnl_pct >= 0 ? '+' : ''}{signal.pnl_pct}%
+                      </span>
+                      <span className="text-xs text-gray-500 bg-white/5 px-2 py-0.5 rounded">{signal.days_tracked}d</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {/* Best/Worst Performers */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {accuracy.best_performers && accuracy.best_performers.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium text-green-400 mb-2 flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4" />
+                  Top Winners
+                </h4>
+                <div className="space-y-1">
+                  {accuracy.best_performers.slice(0, 5).map((s, i) => (
+                    <div key={i} className="flex justify-between text-sm bg-green-500/10 rounded-lg px-3 py-2">
+                      <span className="font-medium">{s.symbol}</span>
+                      <span className="text-green-400 font-bold">+{s.pnl_pct?.toFixed(2)}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {accuracy.worst_performers && accuracy.worst_performers.length > 0 && (
+              <div>
+                <h4 className="text-sm font-medium text-red-400 mb-2 flex items-center gap-2">
+                  <TrendingDown className="w-4 h-4" />
+                  Underperformers
+                </h4>
+                <div className="space-y-1">
+                  {accuracy.worst_performers.slice(0, 5).map((s, i) => (
+                    <div key={i} className="flex justify-between text-sm bg-red-500/10 rounded-lg px-3 py-2">
+                      <span className="font-medium">{s.symbol}</span>
+                      <span className="text-red-400 font-bold">{s.pnl_pct?.toFixed(2)}%</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export default function MarketPulse() {
   const [data, setData] = useState({ hot_stocks: [], bullish: [], bearish: [], all: [], summary: {} });
+  const [accuracy, setAccuracy] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [accuracyLoading, setAccuracyLoading] = useState(true);
   const [selectedStock, setSelectedStock] = useState(null);
   const [filter, setFilter] = useState('hot');
 
   useEffect(() => {
     fetchData();
+    fetchAccuracy();
+    autoTrackSignals();
     // Auto refresh every 2 minutes
     const interval = setInterval(fetchData, 120000);
     return () => clearInterval(interval);
@@ -84,6 +297,28 @@ export default function MarketPulse() {
     }
   };
 
+  const fetchAccuracy = async () => {
+    try {
+      setAccuracyLoading(true);
+      const response = await axios.get(`${API}/scanners/market-pulse/signal-accuracy?days=30`);
+      setAccuracy(response.data);
+    } catch (error) {
+      console.error('Error fetching accuracy:', error);
+      setAccuracy(null);
+    } finally {
+      setAccuracyLoading(false);
+    }
+  };
+
+  const autoTrackSignals = async () => {
+    try {
+      // Auto-track hot signals for backtest accuracy
+      await axios.post(`${API}/scanners/market-pulse/auto-track`);
+    } catch (error) {
+      console.error('Error auto-tracking signals:', error);
+    }
+  };
+
   // Get filtered stocks
   const getFilteredStocks = () => {
     switch(filter) {
@@ -108,7 +343,7 @@ export default function MarketPulse() {
             </div>
             <div>
               <h1 className="text-2xl font-bold">Market Pulse Scanner</h1>
-              <p className="text-gray-400 text-sm">Real-time momentum detection with pulse scoring</p>
+              <p className="text-gray-400 text-sm">Real-time momentum detection with 30-day backtest accuracy</p>
             </div>
           </div>
           <button
@@ -120,6 +355,13 @@ export default function MarketPulse() {
             Refresh
           </button>
         </div>
+
+        {/* Accuracy Dashboard - NEW FEATURE */}
+        <AccuracyDashboard 
+          accuracy={accuracy} 
+          loading={accuracyLoading} 
+          onRefresh={fetchAccuracy}
+        />
 
         {/* Summary Stats */}
         {summary.total_scanned && (
@@ -148,10 +390,13 @@ export default function MarketPulse() {
           <div className="flex gap-3">
             <Info className="w-5 h-5 text-pink-400 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-gray-300">
-              <p className="font-medium text-pink-400 mb-1">Pulse Score Algorithm</p>
-              <p><strong>Score 70+:</strong> HOT stock - High momentum + Volume spike + Technical strength</p>
+              <p className="font-medium text-pink-400 mb-1">Pulse Score Algorithm + Auto Tracking</p>
+              <p><strong>Score 70+:</strong> HOT stock - High momentum + Volume spike (Auto-tracked for accuracy)</p>
               <p><strong>Score 50-69:</strong> Active momentum - Worth monitoring</p>
               <p><strong>Score &lt;50:</strong> Low pulse - No significant activity</p>
+              <p className="mt-2 text-gray-400 flex items-center gap-1">
+                <Target className="w-3 h-3" /> HOT signals are tracked daily to calculate win rate over 30 days
+              </p>
             </div>
           </div>
         </div>

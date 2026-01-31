@@ -2769,6 +2769,144 @@ async def logout(request: Request, response: Response):
     return {"message": "Logged out successfully"}
 
 
+# ==================== REFERRAL SYSTEM ROUTES ====================
+
+class ReferralClick(BaseModel):
+    referral_code: str
+
+class ReferralConvert(BaseModel):
+    referral_code: str
+    new_user_id: str
+    new_user_email: Optional[str] = None
+
+@api_router.post("/referral/click")
+async def track_referral_click(data: ReferralClick):
+    """Track when someone clicks a referral link"""
+    try:
+        # Find the referrer by their referral code
+        referrer = await db.users.find_one({"referral_code": data.referral_code})
+        
+        # Create or update referral stats
+        await db.referral_clicks.insert_one({
+            "referral_code": data.referral_code,
+            "clicked_at": datetime.now(timezone.utc).isoformat(),
+            "referrer_id": referrer["user_id"] if referrer else None
+        })
+        
+        # Update referrer's click count
+        if referrer:
+            await db.users.update_one(
+                {"user_id": referrer["user_id"]},
+                {"$inc": {"referral_clicks": 1}}
+            )
+        
+        return {"status": "tracked"}
+    except Exception as e:
+        logging.error(f"Referral click tracking error: {e}")
+        return {"status": "error", "message": str(e)}
+
+@api_router.post("/referral/convert")
+async def track_referral_conversion(data: ReferralConvert):
+    """Track when a referred user signs up"""
+    try:
+        # Find the referrer
+        referrer = await db.users.find_one({"referral_code": data.referral_code})
+        
+        if referrer:
+            # Record the conversion
+            await db.referral_conversions.insert_one({
+                "referral_code": data.referral_code,
+                "referrer_id": referrer["user_id"],
+                "new_user_id": data.new_user_id,
+                "new_user_email": data.new_user_email,
+                "converted_at": datetime.now(timezone.utc).isoformat()
+            })
+            
+            # Update referrer's stats
+            await db.users.update_one(
+                {"user_id": referrer["user_id"]},
+                {
+                    "$inc": {"referral_signups": 1},
+                    "$push": {"referred_users": data.new_user_id}
+                }
+            )
+            
+            # Update new user with who referred them
+            await db.users.update_one(
+                {"user_id": data.new_user_id},
+                {"$set": {"referred_by": referrer["user_id"]}}
+            )
+            
+            return {"status": "converted", "referrer": referrer["name"]}
+        
+        return {"status": "referrer_not_found"}
+    except Exception as e:
+        logging.error(f"Referral conversion error: {e}")
+        return {"status": "error", "message": str(e)}
+
+@api_router.get("/referral/stats")
+async def get_referral_stats(user_id: str):
+    """Get referral statistics for a user"""
+    try:
+        user = await db.users.find_one({"user_id": user_id})
+        if not user:
+            return {"clicks": 0, "signups": 0, "active": 0}
+        
+        clicks = user.get("referral_clicks", 0)
+        signups = user.get("referral_signups", 0)
+        
+        # Count active referred users (logged in within last 7 days)
+        referred_users = user.get("referred_users", [])
+        active = 0
+        if referred_users:
+            week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+            active_count = await db.users.count_documents({
+                "user_id": {"$in": referred_users},
+                "last_login": {"$gte": week_ago}
+            })
+            active = active_count
+        
+        return {
+            "clicks": clicks,
+            "signups": signups,
+            "active": active,
+            "referral_code": user.get("referral_code")
+        }
+    except Exception as e:
+        logging.error(f"Referral stats error: {e}")
+        return {"clicks": 0, "signups": 0, "active": 0}
+
+@api_router.get("/referral/generate-code")
+async def generate_referral_code(current_user: User = Depends(get_current_user)):
+    """Generate or get referral code for a user"""
+    try:
+        user = await db.users.find_one({"user_id": current_user.user_id})
+        
+        if user and user.get("referral_code"):
+            return {"referral_code": user["referral_code"]}
+        
+        # Generate unique code
+        base = current_user.user_id[-8:].upper()
+        random_part = secrets.token_hex(2).upper()
+        referral_code = f"MS{base}{random_part}"[:10]
+        
+        # Save to user
+        await db.users.update_one(
+            {"user_id": current_user.user_id},
+            {"$set": {
+                "referral_code": referral_code,
+                "referral_clicks": 0,
+                "referral_signups": 0,
+                "referred_users": []
+            }}
+        )
+        
+        return {"referral_code": referral_code}
+    except Exception as e:
+        logging.error(f"Generate referral code error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ==================== ADMIN ROUTES ====================
 
 @api_router.get("/admin/users")
@@ -11962,6 +12100,310 @@ async def get_market_pulse():
     except Exception as e:
         logger.error(f"Error in market pulse: {e}")
         return {"hot_stocks": [], "bullish": [], "bearish": [], "all": [], "summary": {}}
+
+
+# ==================== SIGNAL TRACKING & BACKTEST ====================
+
+from datetime import datetime, timedelta
+from pydantic import BaseModel
+from typing import Optional, List
+
+class SignalRecord(BaseModel):
+    symbol: str
+    signal: str
+    price_at_signal: float
+    pulse_score: int
+    timestamp: Optional[str] = None
+
+@api_router.post("/scanners/market-pulse/track-signal")
+async def track_signal(signal: SignalRecord):
+    """
+    Record a signal for backtesting accuracy tracking.
+    Stores signal with entry price to measure future performance.
+    """
+    try:
+        if db is None:
+            return {"error": "Database unavailable", "success": False}
+        
+        signal_data = {
+            "symbol": signal.symbol,
+            "signal": signal.signal,
+            "price_at_signal": signal.price_at_signal,
+            "pulse_score": signal.pulse_score,
+            "timestamp": signal.timestamp or datetime.utcnow().isoformat(),
+            "status": "active",
+            "days_tracked": 0,
+            "current_price": signal.price_at_signal,
+            "pnl_pct": 0,
+            "verified": False
+        }
+        
+        collection = db.signal_history
+        await collection.insert_one(signal_data)
+        
+        return {"success": True, "message": f"Signal tracked for {signal.symbol}"}
+    except Exception as e:
+        logger.error(f"Error tracking signal: {e}")
+        return {"success": False, "error": str(e)}
+
+
+@api_router.post("/scanners/market-pulse/auto-track")
+async def auto_track_hot_signals():
+    """
+    Automatically track today's HOT signals (pulse_score >= 60).
+    Called once per day to record signals for backtest accuracy.
+    """
+    try:
+        if db is None:
+            return {"error": "Database unavailable", "tracked_count": 0}
+        
+        # Get current hot stocks from market pulse
+        pulse_data = await get_market_pulse()
+        hot_stocks = pulse_data.get("hot_stocks", [])
+        
+        if not hot_stocks:
+            return {"tracked_count": 0, "message": "No hot signals today"}
+        
+        tracked = 0
+        today = datetime.utcnow().strftime("%Y-%m-%d")
+        collection = db.signal_history
+        
+        for stock in hot_stocks:
+            if stock.get("pulse_score", 0) >= 60:  # Only HOT BUY signals
+                # Check if already tracked today
+                existing = await collection.find_one({
+                    "symbol": stock.get("symbol"),
+                    "timestamp": {"$regex": f"^{today}"}
+                })
+                
+                if not existing:
+                    price_str = stock.get("price", "0")
+                    price = float(str(price_str).replace("₹", "").replace(",", "")) if price_str else 0
+                    
+                    signal_data = {
+                        "symbol": stock.get("symbol"),
+                        "signal": stock.get("signal", "HOT BUY"),
+                        "price_at_signal": price,
+                        "pulse_score": stock.get("pulse_score", 0),
+                        "timestamp": datetime.utcnow().isoformat(),
+                        "date": today,
+                        "status": "active",
+                        "days_tracked": 0,
+                        "current_price": price,
+                        "pnl_pct": 0,
+                        "verified": False,
+                        "sector": stock.get("sector", "Unknown"),
+                        "signals": stock.get("signals", [])
+                    }
+                    
+                    await collection.insert_one(signal_data)
+                    tracked += 1
+        
+        return {"tracked_count": tracked, "message": f"Tracked {tracked} hot signals"}
+    except Exception as e:
+        logger.error(f"Error auto-tracking signals: {e}")
+        return {"tracked_count": 0, "error": str(e)}
+
+
+@api_router.get("/scanners/market-pulse/signal-accuracy")
+async def get_signal_accuracy(days: int = 30):
+    """
+    Calculate signal accuracy over the specified period.
+    Returns win rate, average return, and detailed performance stats.
+    """
+    try:
+        if db is None:
+            return get_demo_accuracy_stats()
+        
+        collection = db.signal_history
+        cutoff_date = (datetime.utcnow() - timedelta(days=days)).isoformat()
+        
+        # Get all signals from the period
+        cursor = collection.find({"timestamp": {"$gte": cutoff_date}})
+        signals = await cursor.to_list()
+        
+        if not signals:
+            return get_demo_accuracy_stats()
+        
+        # Update current prices for all tracked signals
+        updated_signals = await update_signal_prices(signals)
+        
+        # Calculate stats
+        total_signals = len(updated_signals)
+        wins = 0
+        losses = 0
+        total_return = 0
+        buy_signals = []
+        sell_signals = []
+        
+        for sig in updated_signals:
+            pnl = sig.get("pnl_pct", 0)
+            signal_type = sig.get("signal", "").upper()
+            
+            if "BUY" in signal_type:
+                buy_signals.append(sig)
+                if pnl > 0:
+                    wins += 1
+                elif pnl < 0:
+                    losses += 1
+            elif "SELL" in signal_type:
+                sell_signals.append(sig)
+                if pnl < 0:  # For sell signals, negative price move is a win
+                    wins += 1
+                elif pnl > 0:
+                    losses += 1
+            
+            total_return += pnl
+        
+        win_rate = (wins / total_signals * 100) if total_signals > 0 else 0
+        avg_return = total_return / total_signals if total_signals > 0 else 0
+        
+        # Best and worst performers
+        sorted_by_pnl = sorted(updated_signals, key=lambda x: x.get("pnl_pct", 0), reverse=True)
+        
+        return {
+            "period_days": days,
+            "total_signals": total_signals,
+            "wins": wins,
+            "losses": losses,
+            "neutral": total_signals - wins - losses,
+            "win_rate": round(win_rate, 1),
+            "avg_return_pct": round(avg_return, 2),
+            "total_return_pct": round(total_return, 2),
+            "buy_signals_count": len(buy_signals),
+            "sell_signals_count": len(sell_signals),
+            "best_performers": [format_signal_for_display(s) for s in sorted_by_pnl[:5]],
+            "worst_performers": [format_signal_for_display(s) for s in sorted_by_pnl[-5:]],
+            "recent_signals": [format_signal_for_display(s) for s in updated_signals[:10]],
+            "accuracy_by_score": calculate_accuracy_by_score(updated_signals)
+        }
+    except Exception as e:
+        logger.error(f"Error calculating signal accuracy: {e}")
+        return get_demo_accuracy_stats()
+
+
+async def update_signal_prices(signals: list) -> list:
+    """Update current prices and calculate P&L for all signals"""
+    try:
+        symbols = list(set([s.get("symbol", "") for s in signals if s.get("symbol")]))
+        
+        # Fetch current prices
+        symbol_prices = {}
+        try:
+            stock_data = await get_stocks_from_cache_or_fetch(symbols)
+            for stock in stock_data:
+                if stock:
+                    sym = stock.get("symbol", "").replace(".NS", "")
+                    symbol_prices[sym] = stock.get("price", 0)
+        except Exception as e:
+            logger.warning(f"Could not fetch prices: {e}")
+        
+        # Update signals with current prices and P&L
+        updated = []
+        for sig in signals:
+            symbol = sig.get("symbol", "").replace(".NS", "")
+            entry_price = sig.get("price_at_signal", 0)
+            current_price = symbol_prices.get(symbol, entry_price)
+            
+            if entry_price > 0 and current_price > 0:
+                pnl_pct = ((current_price - entry_price) / entry_price) * 100
+                sig["current_price"] = current_price
+                sig["pnl_pct"] = round(pnl_pct, 2)
+                
+                # Calculate days since signal
+                try:
+                    ts = sig.get("timestamp", "")
+                    if ts:
+                        signal_date = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                        days_tracked = (datetime.utcnow() - signal_date.replace(tzinfo=None)).days
+                        sig["days_tracked"] = days_tracked
+                except:
+                    sig["days_tracked"] = 0
+            
+            updated.append(sig)
+        
+        return updated
+    except Exception as e:
+        logger.error(f"Error updating signal prices: {e}")
+        return signals
+
+
+def format_signal_for_display(signal: dict) -> dict:
+    """Format a signal record for frontend display"""
+    return {
+        "symbol": signal.get("symbol", ""),
+        "signal": signal.get("signal", ""),
+        "entry_price": signal.get("price_at_signal", 0),
+        "current_price": signal.get("current_price", 0),
+        "pnl_pct": signal.get("pnl_pct", 0),
+        "pulse_score": signal.get("pulse_score", 0),
+        "date": signal.get("date", signal.get("timestamp", "")[:10]),
+        "days_tracked": signal.get("days_tracked", 0),
+        "sector": signal.get("sector", ""),
+        "signals": signal.get("signals", [])
+    }
+
+
+def calculate_accuracy_by_score(signals: list) -> dict:
+    """Calculate accuracy grouped by pulse score ranges"""
+    ranges = {
+        "60-69": {"signals": [], "wins": 0, "total": 0},
+        "70-79": {"signals": [], "wins": 0, "total": 0},
+        "80-89": {"signals": [], "wins": 0, "total": 0},
+        "90+": {"signals": [], "wins": 0, "total": 0}
+    }
+    
+    for sig in signals:
+        score = sig.get("pulse_score", 0)
+        pnl = sig.get("pnl_pct", 0)
+        is_buy = "BUY" in sig.get("signal", "").upper()
+        
+        if 60 <= score < 70:
+            key = "60-69"
+        elif 70 <= score < 80:
+            key = "70-79"
+        elif 80 <= score < 90:
+            key = "80-89"
+        elif score >= 90:
+            key = "90+"
+        else:
+            continue
+        
+        ranges[key]["total"] += 1
+        if (is_buy and pnl > 0) or (not is_buy and pnl < 0):
+            ranges[key]["wins"] += 1
+    
+    result = {}
+    for key, data in ranges.items():
+        result[key] = {
+            "total": data["total"],
+            "wins": data["wins"],
+            "win_rate": round((data["wins"] / data["total"] * 100) if data["total"] > 0 else 0, 1)
+        }
+    
+    return result
+
+
+def get_demo_accuracy_stats() -> dict:
+    """Return demo stats when database is unavailable"""
+    return {
+        "period_days": 30,
+        "total_signals": 0,
+        "wins": 0,
+        "losses": 0,
+        "neutral": 0,
+        "win_rate": 0,
+        "avg_return_pct": 0,
+        "total_return_pct": 0,
+        "buy_signals_count": 0,
+        "sell_signals_count": 0,
+        "best_performers": [],
+        "worst_performers": [],
+        "recent_signals": [],
+        "accuracy_by_score": {},
+        "demo_mode": True,
+        "message": "Start tracking signals to see accuracy data"
+    }
 
 
 # ==================== INDEX MOVER APIs ====================
@@ -21393,6 +21835,16 @@ except ImportError as e:
     logging.warning(f"⚠️ Dhan scanner routes not loaded: {e}")
 except Exception as e:
     logging.error(f"❌ Error loading Dhan scanner routes: {e}")
+
+# ==================== TRADE ALGO ROUTES ====================
+try:
+    from routes.trade_algo_routes import router as trade_algo_router
+    api_router.include_router(trade_algo_router)
+    logging.info("✅ Trade Algo routes loaded successfully")
+except ImportError as e:
+    logging.warning(f"⚠️ Trade Algo routes not loaded: {e}")
+except Exception as e:
+    logging.error(f"❌ Error loading Trade Algo routes: {e}")
 
 # ==================== DELTA NEUTRAL STRATEGY ROUTES ====================
 try:

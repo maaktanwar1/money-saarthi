@@ -6,7 +6,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
-const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 // ============================================
 // API FUNCTIONS
@@ -254,17 +254,15 @@ export const useHighVolumeScanner = (filters = {}) => {
 
 export const useOICompass = (options = {}) => {
   return useQuery({
-    queryKey: ['scanners', 'oi-compass', options.symbol, options.expiry],
+    queryKey: ['tools', 'oi-compass', options.symbol, options.expiry],
     queryFn: async () => {
-      const response = await fetchWithError('/api/v2/scanners/oi-compass', {
-        method: 'POST',
-        body: JSON.stringify({
-          symbol: options.symbol || 'NIFTY',
-          expiry: options.expiry || null,
-        }),
-      });
-      // v2 endpoint returns {status, scanner, timestamp, data, cached}
-      return response?.data || response;
+      // Build query params for GET request
+      const params = new URLSearchParams();
+      params.append('symbol', options.symbol || 'NIFTY');
+      if (options.expiry) params.append('expiry', options.expiry);
+      
+      const response = await fetchWithError(`/api/tools/oi-compass?${params.toString()}`);
+      return response;
     },
     staleTime: 10000, // 10 seconds for options data
     cacheTime: 60000,
@@ -280,15 +278,14 @@ export const useOICompass = (options = {}) => {
 
 export const useTradeSignals = (options = {}) => {
   return useQuery({
-    queryKey: ['scanners', 'trade-signals', options.symbol, options.expiry],
+    queryKey: ['tools', 'trade-signals', options.symbol, options.expiry],
     queryFn: async () => {
-      return fetchWithError('/api/v2/scanners/trade-signals', {
-        method: 'POST',
-        body: JSON.stringify({
-          symbol: options.symbol || 'NIFTY',
-          expiry: options.expiry || null,
-        }),
-      });
+      // Build query params for GET request
+      const params = new URLSearchParams();
+      if (options.symbol) params.append('symbol', options.symbol);
+      if (options.expiry) params.append('expiry', options.expiry);
+      
+      return fetchWithError(`/api/tools/trade-signals?${params.toString()}`);
     },
     staleTime: 30000,
     cacheTime: 2 * 60 * 1000,

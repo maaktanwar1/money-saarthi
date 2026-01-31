@@ -4,7 +4,7 @@ import { TrendingUp, TrendingDown, RefreshCw, Target, Layers, BarChart2, Info, A
 import PageLayout from '../../components/PageLayout';
 import AdvancedStockChart from '../../components/AdvancedStockChart';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 const API = `${BACKEND_URL}/api`;
 
 // Scan types with descriptions

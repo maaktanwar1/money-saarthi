@@ -35,7 +35,7 @@ import {
   BookOpen, Shield, Percent, Brain, Calculator, Timer
 } from 'lucide-react';
 
-const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || 'https://moneysaarthi-backend-517321998192.asia-south1.run.app';
 
 // Strategy metadata for UI display
 const STRATEGY_META = {
