@@ -347,7 +347,7 @@ async def get_quick_suggestions():
             scanner_service = get_scanner_service()
             gainers = await scanner_service.get_day_gainers({"min_score": 80})
             scanner_data = {"day_gainers": gainers}
-        except:
+        except Exception:
             pass
         
         result = await service.get_trade_suggestions(

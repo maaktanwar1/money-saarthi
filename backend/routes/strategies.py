@@ -294,7 +294,7 @@ async def get_all_signals(request: PriceDataRequest):
             if math.isnan(f) or math.isinf(f):
                 return 0.0
             return f
-        except:
+        except (ValueError, TypeError):
             return str(obj) if obj is not None else None
     
     try:

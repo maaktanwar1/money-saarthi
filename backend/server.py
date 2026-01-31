@@ -161,6 +161,45 @@ async def safe_db_operation(operation, fallback=None):
         logging.error(f"Database operation failed: {e}")
         return fallback
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# RATE LIMITING - Protect against brute force attacks
+# ═══════════════════════════════════════════════════════════════════════════════
+class RateLimiter:
+    """Simple in-memory rate limiter for auth endpoints"""
+    def __init__(self):
+        self._attempts: Dict[str, List[float]] = {}
+        self._lock = asyncio.Lock()
+    
+    async def check_rate_limit(self, key: str, max_attempts: int = 5, window_seconds: int = 60) -> bool:
+        """
+        Check if request should be rate limited.
+        Returns True if allowed, False if rate limited.
+        """
+        async with self._lock:
+            now = time.time()
+            if key not in self._attempts:
+                self._attempts[key] = []
+            
+            # Remove old attempts outside window
+            self._attempts[key] = [t for t in self._attempts[key] if now - t < window_seconds]
+            
+            # Check if over limit
+            if len(self._attempts[key]) >= max_attempts:
+                return False
+            
+            # Record this attempt
+            self._attempts[key].append(now)
+            return True
+    
+    async def reset(self, key: str):
+        """Reset attempts for a key (e.g., after successful login)"""
+        async with self._lock:
+            if key in self._attempts:
+                del self._attempts[key]
+
+# Global rate limiter instance
+auth_rate_limiter = RateLimiter()
+
 # Create the main app without a prefix
 app = FastAPI()
 
@@ -1436,7 +1475,7 @@ async def get_stock_quotes(symbols: List[str]):
                     }
                 else:
                     results[symbol] = {"error": "Not in cache"}
-            except:
+            except Exception:
                 results[symbol] = {"error": "Failed to fetch"}
         return {"source": "cache", "data": results}
 
@@ -1647,8 +1686,8 @@ MARKET_EVENTS = [
 
 
 # ==================== ADMIN & ACCESS CONTROL ====================
-# Super Admin Email
-SUPER_ADMIN_EMAIL = "maaktanwar@gmail.com"
+# Super Admin Email - loaded from environment variable
+SUPER_ADMIN_EMAIL = os.environ.get('SUPER_ADMIN_EMAIL', 'maaktanwar@gmail.com')
 
 # Razorpay Configuration (Add your keys later)
 RAZORPAY_KEY_ID = os.environ.get('RAZORPAY_KEY_ID', '')
@@ -2418,6 +2457,13 @@ async def get_strategy_config():
 async def google_auth(request: Request, response: Response):
     """Authenticate user with Google OAuth token"""
     try:
+        # Get client IP for rate limiting
+        client_ip = request.client.host if request.client else "unknown"
+        
+        # Check rate limit (10 attempts per minute for OAuth)
+        if not await auth_rate_limiter.check_rate_limit(f"google_auth:{client_ip}", max_attempts=10, window_seconds=60):
+            raise HTTPException(status_code=429, detail="Too many authentication attempts. Please try again later.")
+        
         data = await request.json()
         credential = data.get("credential")
         
@@ -2555,6 +2601,13 @@ async def register_with_email(data: EmailRegister, request: Request, response: R
     try:
         import bcrypt
         
+        # Get client IP for rate limiting
+        client_ip = request.client.host if request.client else "unknown"
+        
+        # Check rate limit (3 registrations per minute per IP)
+        if not await auth_rate_limiter.check_rate_limit(f"register:{client_ip}", max_attempts=3, window_seconds=60):
+            raise HTTPException(status_code=429, detail="Too many registration attempts. Please try again later.")
+        
         # Check if user already exists
         existing_user = await db.users.find_one({"email": data.email.lower()})
         if existing_user:
@@ -2631,6 +2684,14 @@ async def login_with_email(data: EmailLogin, request: Request, response: Respons
     try:
         import bcrypt
         
+        # Get client IP for rate limiting
+        client_ip = request.client.host if request.client else "unknown"
+        rate_key = f"login:{client_ip}:{data.email.lower()}"
+        
+        # Check rate limit (5 attempts per minute per email+IP)
+        if not await auth_rate_limiter.check_rate_limit(rate_key, max_attempts=5, window_seconds=60):
+            raise HTTPException(status_code=429, detail="Too many login attempts. Please try again in a minute.")
+        
         # Find user
         user = await db.users.find_one({"email": data.email.lower()})
         if not user:
@@ -2643,6 +2704,9 @@ async def login_with_email(data: EmailLogin, request: Request, response: Respons
         # Verify password
         if not bcrypt.checkpw(data.password.encode('utf-8'), user["password_hash"].encode('utf-8')):
             raise HTTPException(status_code=401, detail="Invalid email or password")
+        
+        # Reset rate limit on successful login
+        await auth_rate_limiter.reset(rate_key)
         
         # Create session
         session_token = secrets.token_urlsafe(32)
@@ -4817,7 +4881,7 @@ def safe_float(val, default=0.0):
         if math.isnan(f) or math.isinf(f):
             return default
         return f
-    except:
+    except (ValueError, TypeError):
         return default
 
 def calculate_supertrend(df, period=10, multiplier=3):
@@ -5202,7 +5266,7 @@ async def get_strategy_signals(request: StrategySignalsRequest):
             if math.isnan(f) or math.isinf(f):
                 return 0.0
             return f
-        except:
+        except (ValueError, TypeError):
             return str(obj) if obj is not None else None
     
     try:
@@ -5271,7 +5335,7 @@ async def get_strategy_signals(request: StrategySignalsRequest):
                     if math.isnan(f) or math.isinf(f):
                         return 0.0
                     return f
-                except:
+                except (ValueError, TypeError):
                     return str(obj)
             
             def encode(self, o):
@@ -6516,7 +6580,7 @@ async def _generate_simulated_option_chain(symbol: str):
             historical_vol = float(returns.std() * math.sqrt(252) * 100)  # Annualized volatility %
         else:
             historical_vol = 15.0  # Default 15% volatility
-    except:
+    except Exception:
         spot_price = 24500 if symbol == "NIFTY" else 51500
         historical_vol = 15.0
     
@@ -7340,7 +7404,7 @@ async def fetch_enhanced_stock_data(symbol: str) -> Optional[Dict]:
         try:
             info = ticker.info
             name = info.get('shortName', symbol.replace('.NS', ''))
-        except:
+        except Exception:
             name = symbol.replace('.NS', '')
         
         stock_data = {
@@ -11863,7 +11927,7 @@ async def get_fii_dii_data(timeframe: str = "week"):
                         "dii_net": float(entry.get("dii_net_value", 0) or 0),
                         "source": "NSE"
                     })
-                except:
+                except Exception:
                     continue
             
             if formatted_data:
@@ -12317,7 +12381,7 @@ async def update_signal_prices(signals: list) -> list:
                         signal_date = datetime.fromisoformat(ts.replace("Z", "+00:00"))
                         days_tracked = (datetime.utcnow() - signal_date.replace(tzinfo=None)).days
                         sig["days_tracked"] = days_tracked
-                except:
+                except Exception:
                     sig["days_tracked"] = 0
             
             updated.append(sig)
@@ -12475,7 +12539,7 @@ async def get_index_movers(index_name: str):
             else:
                 idx_current = 24500 if "nifty" in index_name.lower() else 51200
                 idx_change = 0
-        except:
+        except Exception:
             idx_current = 24500 if "nifty" in index_name.lower() else 51200
             idx_change = 0
         
@@ -12605,7 +12669,7 @@ async def get_option_oi_chart(index: str = "NIFTY50", expiry: str = None):
             ticker = yf.Ticker(index_symbol)
             hist = ticker.history(period="1d")
             spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else 24500
-        except:
+        except Exception:
             spot_price = 24500 if "NIFTY" in index.upper() else 51200
         
         # Generate realistic OI data for strikes
@@ -13100,7 +13164,7 @@ async def get_premium_pulse(index: str = "NIFTY", spot_price: float = None):
                 prev_close = float(hist['Close'].iloc[-2]) if len(hist) > 1 else spot_price
                 day_high = float(hist['High'].iloc[-1]) if not hist.empty else spot_price
                 day_low = float(hist['Low'].iloc[-1]) if not hist.empty else spot_price
-            except:
+            except Exception:
                 spot_price = 24500 if index.upper() == "NIFTY" else 51500
                 prev_close = spot_price
                 day_high = spot_price
@@ -13322,7 +13386,7 @@ async def get_ltp_calculator(index: str = "NIFTY", spot_price: float = None):
                 ticker = yf.Ticker(index_symbol)
                 hist = ticker.history(period="1d")
                 spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else (24500 if index == "NIFTY" else 51500)
-            except:
+            except Exception:
                 spot_price = 24500 if index.upper() == "NIFTY" else 51500
         
         # Lot sizes (NSE Jan 2026)
@@ -13639,7 +13703,7 @@ async def get_trade_signals(index: str = "NIFTY"):
                 # Simulate based on market direction
                 fii_net = day_change * 300  # Rough correlation
                 dii_net = -day_change * 150  # DIIs often counter FIIs
-        except:
+        except Exception:
             fii_net = day_change * 300
             dii_net = -day_change * 150
         
@@ -14060,7 +14124,7 @@ async def get_index_oi_analysis(index: str = "NIFTY"):
             ticker = yf.Ticker(index_symbol)
             hist = ticker.history(period="1d")
             spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else 24500
-        except:
+        except Exception:
             spot_price = 24500 if index.upper() == "NIFTY" else 51500
         
         strike_step = 50 if index.upper() == "NIFTY" else 100
@@ -14335,7 +14399,7 @@ async def get_strategy_builder(symbol: str = "NIFTY", strategy: str = "iron_cond
                 spot_price = 25050 if symbol_upper == "NIFTY" else 58500 if symbol_upper == "BANKNIFTY" else 1500
                 prev_close = spot_price
                 volatility = 15.0
-        except:
+        except Exception:
             spot_price = 25050 if symbol_upper == "NIFTY" else 58500 if symbol_upper == "BANKNIFTY" else 1500
             prev_close = spot_price
             volatility = 15.0
@@ -14752,7 +14816,7 @@ async def get_ai_strategy_suggestion(
                 range_pct = ((highs - lows) / spot_price) * 100
             else:
                 raise ValueError("No data")
-        except:
+        except Exception:
             spot_price = 25000 if symbol_upper == "NIFTY" else 58000 if symbol_upper == "BANKNIFTY" else 1500
             prev_close = spot_price * 0.995
             realized_vol = 15.0
@@ -15331,7 +15395,7 @@ async def ai_trading_agent(request: dict):
                 settings = await db.admin_settings.find_one({"setting_type": "api_credentials"})
                 if settings and settings.get("anthropic_api_key"):
                     anthropic_api_key = settings.get("anthropic_api_key")
-            except:
+            except Exception:
                 pass
         
         # Indian Standard Time
@@ -15432,7 +15496,7 @@ async def ai_trading_agent(request: dict):
                 gap_type = "GAP_UP" if gap > 0.3 else "GAP_DOWN" if gap < -0.3 else "FLAT"
             else:
                 raise ValueError("No data")
-        except:
+        except Exception:
             spot_price = 25000 if primary_symbol == "NIFTY" else 58000 if primary_symbol == "BANKNIFTY" else 1500
             prev_close = spot_price * 0.995
             day_high = spot_price * 1.005
@@ -16082,14 +16146,14 @@ async def get_comprehensive_option_chain(
             ticker = yf.Ticker(yf_symbol)
             hist = ticker.history(period="1d")
             spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else 24500
-        except:
+        except Exception:
             spot_price = 24500 if symbol == 'NIFTY' else 51500 if symbol == 'BANKNIFTY' else 1000
         
         # Try to get real data from NSE
         nse_data = None
         try:
             nse_data = await NSEIndia.get_option_chain(symbol)
-        except:
+        except Exception:
             pass
         
         # Generate expiry dates
@@ -16109,7 +16173,7 @@ async def get_comprehensive_option_chain(
             exp_dt = datetime.strptime(current_expiry, "%d-%b-%Y")
             days_to_expiry = max(1, (exp_dt - today).days)
             T = days_to_expiry / 365
-        except:
+        except Exception:
             days_to_expiry = 7
             T = 7 / 365
         
@@ -16489,7 +16553,7 @@ async def get_strategy_presets(symbol: str = "NIFTY", spot_price: float = None):
                 ticker = yf.Ticker(yf_symbol)
                 hist = ticker.history(period="1d")
                 spot_price = float(hist['Close'].iloc[-1]) if not hist.empty else 24500
-            except:
+            except Exception:
                 spot_price = 24500
         
         strike_step = 50 if symbol in ['NIFTY', 'FINNIFTY'] else 100
@@ -17589,7 +17653,7 @@ async def get_results_calendar(month: Optional[int] = None, year: Optional[int] 
                 result_date = datetime.strptime(r['date'], '%Y-%m-%d')
                 days_until = (result_date - now).days
                 events.append({'id': f"result_{r['symbol']}", 'symbol': r['symbol'], 'company': r['company'], 'date': r['date'], 'quarter': r['quarter'], 'timing': r['expected'], 'daysUntil': days_until, 'status': 'Upcoming' if days_until > 0 else ('Today' if days_until == 0 else 'Completed'), 'type': 'results'})
-            except:
+            except Exception:
                 pass
         
         events.sort(key=lambda x: x['date'])
@@ -17638,7 +17702,7 @@ async def get_dividend_calendar(month: Optional[int] = None, year: Optional[int]
                 dividend_yield = round((d['amount'] / price) * 100, 2)
                 
                 events.append({'id': f"div_{d['symbol']}", 'symbol': d['symbol'], 'company': d['company'], 'dividendType': d['dividendType'], 'amount': d['amount'], 'exDate': d['exDate'], 'recordDate': d['recordDate'], 'paymentDate': d['paymentDate'], 'daysUntilExDate': days_until, 'status': 'Upcoming' if days_until > 0 else ('Ex-Date Today' if days_until == 0 else 'Completed'), 'estimatedYield': dividend_yield, 'type': 'dividend'})
-            except:
+            except Exception:
                 pass
         
         events.sort(key=lambda x: x['exDate'])
@@ -17675,7 +17739,7 @@ async def get_board_meetings_calendar(month: Optional[int] = None, year: Optiona
                 meeting_date = datetime.strptime(m['date'], '%Y-%m-%d')
                 days_until = (meeting_date - now).days
                 events.append({'id': f"meeting_{m['symbol']}_{m['type']}", 'symbol': m['symbol'], 'company': m['company'], 'date': m['date'], 'meetingType': m['type'], 'purpose': m['purpose'], 'daysUntil': days_until, 'status': 'Upcoming' if days_until > 0 else ('Today' if days_until == 0 else 'Completed'), 'time': '11:00 AM' if m['type'] == 'AGM' else '3:00 PM'})
-            except:
+            except Exception:
                 pass
         
         events.sort(key=lambda x: x['date'])
@@ -19684,7 +19748,7 @@ async def ai_stock_screener(request: dict):
                         return None
                 
                 return stock_data
-            except:
+            except Exception:
                 return None
         
         tasks = [analyze_stock(s) for s in stocks_to_scan[:30]]
@@ -19825,7 +19889,7 @@ async def pattern_scanner(pattern_type: str = "all"):
                     "change_pct": round(change_pct, 2),
                     "patterns": patterns
                 }
-            except:
+            except Exception:
                 return None
         
         results = {"bullish": [], "bearish": [], "neutral": []}
@@ -19911,7 +19975,7 @@ async def get_correlation_matrix(sector: str = None):
                 hist = ticker.history(period="6mo")
                 if not hist.empty:
                     return (symbol.replace('.NS', ''), hist['Close'])
-            except:
+            except Exception:
                 pass
             return None
         
@@ -20039,7 +20103,7 @@ async def volatility_dashboard():
                     "regime": regime,
                     "iv_hv_ratio": round(iv_proxy / hv_20, 2) if hv_20 > 0 else 1
                 }
-            except:
+            except Exception:
                 return None
         
         # Process in parallel
@@ -20127,7 +20191,7 @@ async def relative_strength_ranking(period: str = "3mo"):
                     "rs_rating": round(float(rs_rating), 1),
                     "outperforming": bool(stock_return > nifty_return)
                 }
-            except:
+            except Exception:
                 return None
         
         # Process in parallel
@@ -20718,7 +20782,7 @@ async def get_paper_portfolio(user_id: str):
                 
                 total_holdings_value += current_value
                 total_invested += invested
-            except:
+            except Exception:
                 continue
         
         total_value = portfolio["cash"] + total_holdings_value
@@ -20803,7 +20867,7 @@ async def get_earnings_calendar(days: int = 30):
                                 },
                                 "quarter": f"Q{((month-1)//3)+1}"
                             })
-                except:
+                except Exception:
                     continue
         
         results = sorted(results, key=lambda x: x["days_away"])
@@ -20881,7 +20945,7 @@ async def analyze_portfolio(holdings: list):
                     "beta": round(beta, 2),
                     "volatility": round(volatility, 2)
                 })
-            except:
+            except Exception:
                 continue
         
         if not portfolio_data:
@@ -21152,7 +21216,7 @@ async def get_delivery_data():
                     "avg_delivery_pct": round(avg_delivery, 1),
                     "signal": signal
                 })
-            except:
+            except Exception:
                 continue
         
         # Sort by delivery percentage
@@ -21795,7 +21859,7 @@ async def get_index_contribution(index: str = "NIFTY50"):
                     "contribution_pts": round(contribution, 3),
                     "impact": "Positive" if contribution > 0 else "Negative"
                 })
-            except:
+            except Exception:
                 continue
         
         # Sort by absolute contribution

@@ -660,7 +660,7 @@ async def _get_option_chain_data(symbol: str, expiry: str = None) -> tuple:
                 calls = option_chain.calls.to_dict('records') if hasattr(option_chain, 'calls') else []
                 puts = option_chain.puts.to_dict('records') if hasattr(option_chain, 'puts') else []
                 return {"calls": calls, "puts": puts, "strikes": list(set(c.get('strike', 0) for c in calls))}, spot_price
-        except:
+        except Exception:
             pass
         
         return {"calls": [], "puts": [], "strikes": []}, spot_price

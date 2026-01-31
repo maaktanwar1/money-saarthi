@@ -35,6 +35,7 @@ class DataCache:
     _data: Dict[str, Any] = {}
     _last_fetch: Optional[datetime] = None
     _is_fetching: bool = False
+    _fetch_lock: asyncio.Lock = None  # Lock for thread-safe fetching
     _auto_refresh_task: Optional[asyncio.Task] = None
     _fetch_function: Optional[Callable] = None
     
@@ -42,6 +43,7 @@ class DataCache:
         if cls._instance is None:
             cls._instance = super().__new__(cls)
             cls._instance._load_from_file()
+            cls._instance._fetch_lock = asyncio.Lock()  # Initialize lock
         return cls._instance
     
     def _load_from_file(self):
@@ -198,19 +200,22 @@ class DataCache:
         - force=True: Always fetch new data
         - force=False: Only fetch if cache needs refresh (3 min) or is invalid
         """
-        if self._is_fetching:
-            return {"status": "already_fetching", "message": "Data fetch already in progress"}
-        
-        # If not forcing, check if we actually need to refresh
-        if not force and self.is_cache_valid() and not self.needs_refresh():
-            return {
-                "status": "cache_valid", 
-                "message": f"Cache is fresh. Next refresh in {self.get_cache_info()['minutes_until_refresh']} minutes",
-                "cache_info": self.get_cache_info()
-            }
+        # Use lock to prevent race conditions
+        async with self._fetch_lock:
+            if self._is_fetching:
+                return {"status": "already_fetching", "message": "Data fetch already in progress"}
+            
+            # If not forcing, check if we actually need to refresh
+            if not force and self.is_cache_valid() and not self.needs_refresh():
+                return {
+                    "status": "cache_valid", 
+                    "message": f"Cache is fresh. Next refresh in {self.get_cache_info()['minutes_until_refresh']} minutes",
+                    "cache_info": self.get_cache_info()
+                }
+            
+            self._is_fetching = True
         
         try:
-            self._is_fetching = True
             logging.info("🔄 Fetching fresh FNO data...")
             
             # Fetch all stocks

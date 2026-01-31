@@ -189,6 +189,7 @@ class UnifiedDataService:
         
         # State tracking
         self._is_fetching = False
+        self._fetch_lock = asyncio.Lock()  # Lock for thread-safe fetching
         self._auto_refresh_task = None
         self._http_client = None
         self._dhan_available = bool(DHAN_ACCESS_TOKEN)
@@ -558,17 +559,20 @@ class UnifiedDataService:
         Returns:
             Dict of stock data keyed by symbol
         """
-        if self._is_fetching:
-            logger.info("⏳ Fetch already in progress, returning cache")
-            return self._cache.get("stocks", {})
-        
-        # Check if cache is fresh (3 minute refresh)
-        if not force and self._cache["meta"].get("last_fetch"):
-            last_fetch = datetime.fromisoformat(self._cache["meta"]["last_fetch"])
-            if datetime.now() - last_fetch < timedelta(minutes=CACHE_REFRESH_MINUTES):
+        # Use lock to prevent race conditions
+        async with self._fetch_lock:
+            if self._is_fetching:
+                logger.info("⏳ Fetch already in progress, returning cache")
                 return self._cache.get("stocks", {})
+            
+            # Check if cache is fresh (3 minute refresh)
+            if not force and self._cache["meta"].get("last_fetch"):
+                last_fetch = datetime.fromisoformat(self._cache["meta"]["last_fetch"])
+                if datetime.now() - last_fetch < timedelta(minutes=CACHE_REFRESH_MINUTES):
+                    return self._cache.get("stocks", {})
+            
+            self._is_fetching = True
         
-        self._is_fetching = True
         symbols = symbols or FNO_STOCKS
         stocks_data = {}
         data_source = None

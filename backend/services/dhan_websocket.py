@@ -105,7 +105,7 @@ class DhanWebSocketService:
             if isinstance(response, bytes):
                 return {"status": "success"}
             return json.loads(response)
-        except:
+        except Exception:
             return {"status": "success"}  # Assume success for binary response
     
     async def subscribe(

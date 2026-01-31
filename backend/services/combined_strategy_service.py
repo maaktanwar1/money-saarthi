@@ -241,7 +241,7 @@ class CombinedStrategyService:
                 expiry = datetime.strptime(expiry_date, "%Y-%m-%d")
                 days_to_expiry = (expiry - datetime.now()).days
                 context.expiry_near = days_to_expiry <= 2
-            except:
+            except Exception:
                 pass
         
         return context

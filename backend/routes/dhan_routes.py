@@ -277,7 +277,7 @@ async def websocket_stream(websocket: WebSocket):
     async def forward_tick(tick: Dict):
         try:
             await websocket.send_json(tick)
-        except:
+        except Exception:
             pass
     
     try:
