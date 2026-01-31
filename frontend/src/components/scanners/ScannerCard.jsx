@@ -116,7 +116,7 @@ const ScannerCard = memo(({
             <div className="text-center p-2 bg-blue-500/10 rounded-lg">
               <span className="text-gray-400 block">Entry</span>
               <span className="font-semibold text-blue-400">
-                ₹{entry}
+                ₹{Number(entry).toFixed(2)}
               </span>
             </div>
           )}
@@ -124,7 +124,7 @@ const ScannerCard = memo(({
             <div className="text-center p-2 bg-red-500/10 rounded-lg">
               <span className="text-gray-400 block">SL</span>
               <span className="font-semibold text-red-400">
-                ₹{stop_loss}
+                ₹{Number(stop_loss).toFixed(2)}
               </span>
             </div>
           )}
@@ -132,7 +132,7 @@ const ScannerCard = memo(({
             <div className="text-center p-2 bg-green-500/10 rounded-lg">
               <span className="text-gray-400 block">T1</span>
               <span className="font-semibold text-green-400">
-                ₹{target_1}
+                ₹{Number(target_1).toFixed(2)}
               </span>
             </div>
           )}
@@ -140,7 +140,7 @@ const ScannerCard = memo(({
             <div className="text-center p-2 bg-green-500/10 rounded-lg">
               <span className="text-gray-400 block">T2</span>
               <span className="font-semibold text-green-400">
-                ₹{target_2}
+                ₹{Number(target_2).toFixed(2)}
               </span>
             </div>
           )}
