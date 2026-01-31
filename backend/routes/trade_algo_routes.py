@@ -20,6 +20,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from services.trade_algo_service import get_trade_algo_service, TradeAlgoService
+from middleware.error_handler import error_response, success_response
 
 logger = logging.getLogger(__name__)
 
@@ -421,13 +422,23 @@ async def configure_broker(credentials: BrokerCredentials):
                 "configured": service.upstox_fetcher.is_configured()
             }
         else:
-            raise HTTPException(status_code=400, detail="Invalid broker. Use 'dhan' or 'upstox'")
+            return error_response(
+                status_code=400,
+                message="Invalid broker. Use 'dhan' or 'upstox'",
+                error_code="INVALID_BROKER",
+                details={"valid_brokers": ["dhan", "upstox"]}
+            )
             
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"Error configuring broker: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        return error_response(
+            status_code=500,
+            message="Failed to configure broker",
+            error_code="BROKER_CONFIG_ERROR",
+            details={"error": str(e)}
+        )
 
 
 @router.get("/dashboard")

@@ -362,3 +362,96 @@ def log_scanner_execution(
         f"Time: {execution_time:.3f}s | "
         f"Cached: {cached}"
     )
+
+
+# ============================================
+# STANDARDIZED ERROR RESPONSE HELPER
+# ============================================
+
+def error_response(
+    status_code: int,
+    message: str,
+    error_code: str = None,
+    details: dict = None,
+    request_id: str = None
+) -> JSONResponse:
+    """
+    Create a standardized error response
+    
+    Usage:
+        return error_response(400, "Invalid input", "INVALID_INPUT", {"field": "email"})
+        return error_response(401, "Not authenticated", "AUTH_REQUIRED")
+        return error_response(500, "Database error", "DB_ERROR")
+    
+    Response format:
+        {
+            "status": "error",
+            "error_code": "AUTH_REQUIRED",
+            "message": "Not authenticated",
+            "details": {...},
+            "request_id": "abc123",
+            "timestamp": "2024-01-15T10:30:00.123456"
+        }
+    """
+    # Auto-generate error_code from status if not provided
+    if not error_code:
+        error_codes = {
+            400: "BAD_REQUEST",
+            401: "UNAUTHORIZED",
+            403: "FORBIDDEN",
+            404: "NOT_FOUND",
+            409: "CONFLICT",
+            422: "VALIDATION_ERROR",
+            429: "RATE_LIMITED",
+            500: "INTERNAL_ERROR",
+            502: "BAD_GATEWAY",
+            503: "SERVICE_UNAVAILABLE"
+        }
+        error_code = error_codes.get(status_code, "ERROR")
+    
+    content = {
+        "status": "error",
+        "error_code": error_code,
+        "message": message,
+        "timestamp": datetime.now().isoformat()
+    }
+    
+    if details:
+        content["details"] = details
+    
+    if request_id:
+        content["request_id"] = request_id
+    
+    return JSONResponse(status_code=status_code, content=content)
+
+
+def success_response(
+    data: Any,
+    message: str = None,
+    status_code: int = 200
+) -> JSONResponse:
+    """
+    Create a standardized success response
+    
+    Usage:
+        return success_response({"user_id": "123"}, "User created")
+        return success_response(stocks_list)
+    
+    Response format:
+        {
+            "status": "success",
+            "message": "User created",
+            "data": {...},
+            "timestamp": "2024-01-15T10:30:00.123456"
+        }
+    """
+    content = {
+        "status": "success",
+        "data": data,
+        "timestamp": datetime.now().isoformat()
+    }
+    
+    if message:
+        content["message"] = message
+    
+    return JSONResponse(status_code=status_code, content=content)
