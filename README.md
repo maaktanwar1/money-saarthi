@@ -9,7 +9,7 @@
 Frontend: Firebase Hosting (moneysaarthi.in)
 Backend:  Google Cloud Run (asia-south1)
 Database: Google Cloud Firestore
-Data:     Dhan API → Yahoo Finance fallback
+Data:     NSE India API → Dhan API → Yahoo Finance fallback
 ```
 
 ## 🎯 What is Money Saarthi?
@@ -47,7 +47,7 @@ Money Saarthi (meaning "Financial Guide" in Hindi) is a comprehensive F&O tradin
 ### Prerequisites
 - Node.js 18+
 - Python 3.10+
-- MongoDB
+- Google Cloud Firestore (configured via service account)
 
 ### Setup
 
@@ -76,10 +76,14 @@ npm install --legacy-peer-deps
 
 Create `backend/.env`:
 ```env
-MONGO_URL=mongodb://localhost:27017
-DB_NAME=money_saarthi
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/serviceAccountKey.json
 GOOGLE_CLIENT_ID=your-google-client-id
 SUPER_ADMIN_EMAIL=your-admin@email.com
+CORS_ORIGINS=http://localhost:3000
+
+# Optional: Dhan API for additional real-time data
+DHAN_ACCESS_TOKEN=your_dhan_access_token
+DHAN_CLIENT_ID=your_dhan_client_id
 ```
 
 Create `frontend/.env`:
@@ -114,8 +118,10 @@ Visit `http://localhost:3000`
 
 ### Backend
 - **FastAPI** - Modern Python web framework
-- **MongoDB** - NoSQL database with Motor async driver
-- **Yahoo Finance** - Real market data (no API key needed)
+- **Google Cloud Firestore** - NoSQL database
+- **NSE India API** - Official NSE website API for real market data
+- **Yahoo Finance** - Fallback market data (no API key needed)
+- **Dhan API** - Optional additional real-time data source
 - **Technical Analysis** - TA library for indicators
 
 ### Frontend
