@@ -743,3 +743,83 @@ async def clear_cache(cache_type: Optional[str] = None):
         "message": f"Cache cleared: {cache_type or 'all'}",
         "timestamp": datetime.now().isoformat()
     }
+
+
+@router.get("/health")
+async def health_check():
+    """
+    Health check endpoint for all scanners
+    Returns status of each scanner and overall system health
+    """
+    try:
+        scanner = get_scanner_service()
+        cache = get_cache_manager()
+        
+        # Quick test with minimal sample data
+        test_stock = {
+            "symbol": "TEST",
+            "ltp": 100,
+            "price": 100,
+            "prev_close": 99,
+            "volume": 1000000,
+            "avg_volume": 800000,
+            "change_percent": 1.0,
+        }
+        
+        scanner_status = {}
+        
+        # Test each scanner with minimal data
+        try:
+            await scanner.scan_day_gainers([test_stock], 0.5, {"min_score": 0, "limit": 1})
+            scanner_status["day_gainers"] = "healthy"
+        except Exception as e:
+            scanner_status["day_gainers"] = f"error: {str(e)[:50]}"
+        
+        try:
+            await scanner.scan_day_losers([test_stock], 0.5, {"min_score": 0, "limit": 1})
+            scanner_status["day_losers"] = "healthy"
+        except Exception as e:
+            scanner_status["day_losers"] = f"error: {str(e)[:50]}"
+        
+        try:
+            await scanner.scan_swing([test_stock], {"min_score": 0, "limit": 1})
+            scanner_status["swing"] = "healthy"
+        except Exception as e:
+            scanner_status["swing"] = f"error: {str(e)[:50]}"
+        
+        try:
+            await scanner.scan_money_flow([test_stock], {"min_confidence": 0, "limit": 1})
+            scanner_status["money_flow"] = "healthy"
+        except Exception as e:
+            scanner_status["money_flow"] = f"error: {str(e)[:50]}"
+        
+        try:
+            await scanner.scan_high_volume([test_stock], {"min_volume_ratio": 1.0, "limit": 1})
+            scanner_status["high_volume"] = "healthy"
+        except Exception as e:
+            scanner_status["high_volume"] = f"error: {str(e)[:50]}"
+        
+        # Overall health
+        healthy_count = sum(1 for status in scanner_status.values() if status == "healthy")
+        total_count = len(scanner_status)
+        overall_health = "healthy" if healthy_count == total_count else "degraded"
+        
+        return {
+            "status": "success",
+            "overall_health": overall_health,
+            "scanners": scanner_status,
+            "cache_status": "available" if cache else "unavailable",
+            "healthy_scanners": f"{healthy_count}/{total_count}",
+            "timestamp": datetime.now().isoformat(),
+            "date": "2026-02-01"
+        }
+    
+    except Exception as e:
+        logger.error(f"Health check error: {e}", exc_info=True)
+        return {
+            "status": "error",
+            "overall_health": "unhealthy",
+            "error": str(e),
+            "timestamp": datetime.now().isoformat(),
+            "date": "2026-02-01"
+        }

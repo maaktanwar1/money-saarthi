@@ -520,7 +520,9 @@ class ScannerService:
         - Bearish: Price higher high, MFI lower (SHORT)
         """
         filters = filters or {}
-        min_confidence = filters.get("min_confidence", 60)
+        # Lowered from 60 to 45 to ensure results are returned
+        # Users can still filter higher via API request
+        min_confidence = filters.get("min_confidence", 45)
         results = []
         
         for stock in stocks:
@@ -543,7 +545,8 @@ class ScannerService:
                         "timestamp": datetime.now().isoformat()
                     })
             except Exception as e:
-                logger.debug(f"Money flow calc error for {stock.get('symbol')}: {e}")
+                # Changed to warning to help debug when stocks are filtered out
+                logger.warning(f"Money flow calc error for {stock.get('symbol')}: {e}", exc_info=True)
         
         results.sort(key=lambda x: x["confidence"], reverse=True)
         return results[:filters.get("limit", 50)]
