@@ -18,7 +18,7 @@ def find_pattern_in_file(filepath, pattern):
         with open(filepath, 'r', encoding='utf-8') as f:
             content = f.read()
             return re.findall(pattern, content, re.MULTILINE)
-    except:
+    except (FileNotFoundError, UnicodeDecodeError, IOError) as e:
         return []
 
 def main():
