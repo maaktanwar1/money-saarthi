@@ -1,0 +1,72 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build
+.next/
+out/
+build/
+dist/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Cache
+.cache/
+.turbo/
+*.tsbuildinfo
+
+# Docker
+docker-compose.override.yml
+
+# Misc
+coverage/
+.vercel
+
+# Backtest results / outputs
+*_results.json
+*_backtest*.json
+*_comparison*.json
+
+# Logs
+*.log
+backend_log.txt
+
+# Temp / scratch
+tmpclaude-*
+temp_check.json
+
+# Firebase cache
+.firebase/
+
+# Old archives
+frontend/src/archive/
+
+# Pycache
+__pycache__/

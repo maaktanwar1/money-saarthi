@@ -1,0 +1,68 @@
+# Money Saarthi — Cursor Rules
+
+You are working on **Money Saarthi**, a live F&O trading companion for Indian stock market traders. The app is hosted at moneysaarthi.in.
+
+## Stack
+- Frontend: React 19 + Tailwind CSS + shadcn/ui + Lucide React + React Router
+- Backend: FastAPI (Python) + MongoDB (Motor async) — DO NOT MODIFY BACKEND
+- Auth: Google OAuth 2.0 with httpOnly cookies
+- Data: Dhan API (primary) → Yahoo Finance (fallback)
+- Hosting: Firebase Hosting (frontend) + Google Cloud Run asia-south1 (backend)
+
+## Design Direction: "Dark Luxury Fintech"
+- Dark mode ONLY (default and primary — never light mode)
+- Colors: #09090b bg, #18181b cards, #27272a elevated, brand gradient #6366f1→#8b5cf6→#a855f7
+- Fonts: DM Sans (UI text), JetBrains Mono (all numbers, prices, data values)
+- Green #22c55e for profits, Red #ef4444 for losses — ALWAYS consistent
+- Glassmorphism cards: rgba(24,24,27,0.7) + backdrop-blur(16px) + rgba(255,255,255,0.08) border
+- Skeleton shimmer for loading (NEVER spinners)
+- Sonner/react-hot-toast for notifications (NEVER alert/confirm)
+
+## Code Style
+- Use Tailwind utility classes inline — no separate CSS files per component
+- Functional components with hooks only (no class components)
+- Custom hooks in src/hooks/ for data fetching (useMarketData, useScannerData, etc.)
+- Feature-based folder structure: src/features/{dashboard,scanners,tools,learn,market,auth,pricing}/
+- Shared components in src/components/
+- shadcn/ui components in src/components/ui/
+- API utility in src/lib/api.js
+- Formatters (currency, percent, volume) in src/lib/formatters.js
+
+## Critical Constraints
+- NEVER modify backend files or API endpoints
+- NEVER change auth flow
+- NEVER use localStorage/sessionStorage
+- NEVER use Inter, Roboto, Arial, or system-ui fonts
+- NEVER use light backgrounds as default
+- NEVER use bullet-point spinners for loading
+- NEVER commit .env files
+- All financial numbers MUST use JetBrains Mono (font-mono class)
+- All positive % changes MUST be green, negative MUST be red
+- All pages MUST work at 375px mobile width
+- All data pages MUST have skeleton loading, error states, and empty states
+
+## API Endpoints (Read-Only Reference)
+Auth: POST /api/auth/google, GET /api/auth/me, PUT /api/auth/profile, POST /api/auth/logout
+Scanners: GET /api/scanners/{day-gainers,day-losers,high-volume,swing,sector-rotation,fno-by-sector}
+Data: GET /api/{watchlist,courses,strategies,crypto/prices,calendar/all,news}
+Watchlist: POST /api/watchlist (add stock)
+Admin: GET /api/admin/users, PUT /api/admin/users/{id}
+
+## Routes
+/ (landing), /login, /dashboard, /scanners/{gainers,losers,high-volume,swing,sector-rotation}
+/tools/{margin-calculator,sector-insights}, /fno-stocks, /watchlist, /crypto
+/news, /calendar, /courses, /strategies, /pricing, /admin
+
+## When Making Changes
+1. Read MONEY_SAARTHI_REDESIGN_PROMPT.md for detailed page specs
+2. Follow the phase order: Design System → Layout → Dashboard → Scanners → Tools → Learn → Polish
+3. Test mobile responsiveness after every component
+4. Ensure dark mode looks intentional, not just "inverted colors"
+5. Use animation sparingly on app pages (more on landing page is fine)
+
+## Component Patterns
+- Cards: glassmorphism (glass-bg + blur + subtle border + hover:translateY(-2px))
+- Tables: sticky header, alternating subtle rows, colored % pills, JetBrains Mono numbers
+- Buttons: Primary (gradient bg), Secondary (border only), Ghost (text only)
+- Transitions: 0.2s ease for hovers, fade+slideUp for page transitions
+- Data updates: brief color flash (green/red) when price values change
