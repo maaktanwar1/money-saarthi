@@ -1,9 +1,11 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChangeBadge } from "@/components/data/change-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   TrendingUp,
   TrendingDown,
@@ -13,45 +15,44 @@ import {
   Brain,
 } from "lucide-react";
 import Link from "next/link";
-
-// Index ticker data — replace with real API calls
-const indexTicker = [
-  { name: "NIFTY 50", value: 24385.5, change: 142.3, pct: 0.59 },
-  { name: "SENSEX", value: 80120.8, change: 468.7, pct: 0.59 },
-  { name: "BANK NIFTY", value: 51890.2, change: -87.4, pct: -0.17 },
-  { name: "NIFTY IT", value: 35740.6, change: -312.5, pct: -0.87 },
-  { name: "INDIA VIX", value: 13.42, change: -0.68, pct: -4.82 },
-];
-
-// Mock data — replace with real API calls via @tanstack/react-query
-const marketMood = { mood: "Bullish" as const, score: 68 };
-
-const topGainers = [
-  { symbol: "TATAMOTORS", ltp: 784.5, change_pct: 4.82, sector: "Auto" },
-  { symbol: "BAJFINANCE", ltp: 7250.3, change_pct: 3.15, sector: "NBFC" },
-  { symbol: "ADANIENT", ltp: 2890.6, change_pct: 2.94, sector: "Conglomerate" },
-  { symbol: "TATASTEEL", ltp: 142.75, change_pct: 2.67, sector: "Metals" },
-  { symbol: "SBIN", ltp: 782.4, change_pct: 2.35, sector: "Banking" },
-];
-
-const topLosers = [
-  { symbol: "WIPRO", ltp: 485.2, change_pct: -3.21, sector: "IT" },
-  { symbol: "INFY", ltp: 1542.8, change_pct: -2.15, sector: "IT" },
-  { symbol: "HCLTECH", ltp: 1387.5, change_pct: -1.89, sector: "IT" },
-  { symbol: "TECHM", ltp: 1216.4, change_pct: -1.56, sector: "IT" },
-  { symbol: "TCS", ltp: 3892.1, change_pct: -1.23, sector: "IT" },
-];
-
-const sectorPerf = [
-  { sector: "Auto", pct: 2.1 },
-  { sector: "Banking", pct: 1.5 },
-  { sector: "Metals", pct: 1.2 },
-  { sector: "Energy", pct: 0.4 },
-  { sector: "FMCG", pct: -0.3 },
-  { sector: "IT", pct: -1.8 },
-];
+import { scannerApi, aiApi } from "@/lib/api-client";
 
 export default function DashboardPage() {
+  const { data: gainersData, isLoading: gainersLoading } = useQuery({
+    queryKey: ["scanners", "gainers"],
+    queryFn: () => scannerApi.getDayGainers(5),
+  });
+
+  const { data: losersData, isLoading: losersLoading } = useQuery({
+    queryKey: ["scanners", "losers"],
+    queryFn: () => scannerApi.getDayLosers(5),
+  });
+
+  const { data: sectorsData, isLoading: sectorsLoading } = useQuery({
+    queryKey: ["scanners", "sectors"],
+    queryFn: () => scannerApi.getSectorRotation(),
+    staleTime: 120_000,
+    refetchInterval: 120_000,
+  });
+
+  const { data: moodData, isLoading: moodLoading } = useQuery({
+    queryKey: ["ai", "mood"],
+    queryFn: () => aiApi.getMood(),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+  });
+
+  const { data: indicesData, isLoading: indicesLoading } = useQuery({
+    queryKey: ["scanners", "market-stats"],
+    queryFn: () => scannerApi.getMarketStats(),
+  });
+
+  const topGainers = gainersData?.data ?? [];
+  const topLosers = losersData?.data ?? [];
+  const sectorPerf = (sectorsData?.data ?? []).slice(0, 6);
+  const indices = indicesData?.indices ?? [];
+  const mood = moodData ?? { mood: "Neutral" as const, score: 50 };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -64,35 +65,37 @@ export default function DashboardPage() {
 
       {/* ── Market Indices Banner ── */}
       <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-r from-[#0f0f23] via-[#131330] to-[#0f0f23]">
-        {/* Animated gradient accent line */}
         <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#6366f1] to-transparent animate-pulse" />
-        {/* Glow effects */}
         <div className="absolute -top-10 left-1/4 w-40 h-40 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-10 right-1/4 w-40 h-40 rounded-full bg-violet-500/10 blur-3xl pointer-events-none" />
 
         <div className="relative px-4 py-3 flex items-center gap-6 overflow-x-auto scrollbar-hide">
-          {indexTicker.map((idx) => (
-            <div
-              key={idx.name}
-              className="flex items-center gap-3 min-w-fit px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.04]"
-            >
-              <span className="text-xs font-semibold text-[#a1a1aa] tracking-wide uppercase">
-                {idx.name}
-              </span>
-              <span className="font-mono text-sm font-bold text-[#fafafa]">
-                {idx.value.toLocaleString("en-IN", { minimumFractionDigits: 1 })}
-              </span>
-              <span
-                className={`font-mono text-xs font-semibold ${
-                  idx.change >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"
-                }`}
-              >
-                {idx.change >= 0 ? "+" : ""}
-                {idx.change.toFixed(1)} ({idx.pct >= 0 ? "+" : ""}
-                {idx.pct.toFixed(2)}%)
-              </span>
-            </div>
-          ))}
+          {indicesLoading
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-40 rounded-xl shrink-0" />
+              ))
+            : indices.map((idx) => (
+                <div
+                  key={idx.name}
+                  className="flex items-center gap-3 min-w-fit px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.04]"
+                >
+                  <span className="text-xs font-semibold text-[#a1a1aa] tracking-wide uppercase">
+                    {idx.name}
+                  </span>
+                  <span className="font-mono text-sm font-bold text-[#fafafa]">
+                    {idx.value.toLocaleString("en-IN", { minimumFractionDigits: 1 })}
+                  </span>
+                  <span
+                    className={`font-mono text-xs font-semibold ${
+                      idx.change >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"
+                    }`}
+                  >
+                    {idx.change >= 0 ? "+" : ""}
+                    {idx.change.toFixed(1)} ({idx.pct >= 0 ? "+" : ""}
+                    {idx.pct.toFixed(2)}%)
+                  </span>
+                </div>
+              ))}
         </div>
       </div>
 
@@ -107,54 +110,44 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center">
-              <div className="relative w-32 h-32 mb-4">
-                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="42"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.05)"
-                    strokeWidth="8"
-                  />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="42"
-                    fill="none"
-                    stroke="url(#moodGradient)"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                    strokeDasharray={`${marketMood.score * 2.64} 264`}
-                  />
-                  <defs>
-                    <linearGradient id="moodGradient">
-                      <stop offset="0%" stopColor="#6366f1" />
-                      <stop offset="100%" stopColor="#22c55e" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="font-mono text-3xl font-bold text-[#fafafa]">
-                    {marketMood.score}
-                  </span>
-                  <span className="text-xs text-[#a1a1aa]">/ 100</span>
-                </div>
+            {moodLoading ? (
+              <div className="flex flex-col items-center gap-4">
+                <Skeleton className="w-32 h-32 rounded-full" />
+                <Skeleton className="h-7 w-20 rounded-full" />
               </div>
-              <Badge
-                variant={
-                  marketMood.mood === "Bullish"
-                    ? "profit"
-                    : marketMood.mood === "Bearish"
-                    ? "loss"
-                    : "warning"
-                }
-                className="text-sm px-4 py-1"
-              >
-                {marketMood.mood}
-              </Badge>
-            </div>
+            ) : (
+              <div className="flex flex-col items-center">
+                <div className="relative w-32 h-32 mb-4">
+                  <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="8" />
+                    <circle
+                      cx="50" cy="50" r="42" fill="none"
+                      stroke="url(#moodGradient)" strokeWidth="8"
+                      strokeLinecap="round"
+                      strokeDasharray={`${mood.score * 2.64} 264`}
+                    />
+                    <defs>
+                      <linearGradient id="moodGradient">
+                        <stop offset="0%" stopColor="#6366f1" />
+                        <stop offset="100%" stopColor="#22c55e" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="font-mono text-3xl font-bold text-[#fafafa]">{mood.score}</span>
+                    <span className="text-xs text-[#a1a1aa]">/ 100</span>
+                  </div>
+                </div>
+                <Badge
+                  variant={
+                    mood.mood === "Bullish" ? "profit" : mood.mood === "Bearish" ? "loss" : "warning"
+                  }
+                  className="text-sm px-4 py-1"
+                >
+                  {mood.mood}
+                </Badge>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -172,28 +165,36 @@ export default function DashboardPage() {
             </Link>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {sectorPerf.map((s) => (
-                <div
-                  key={s.sector}
-                  className={`rounded-xl p-3 border transition-colors ${
-                    s.pct >= 0
-                      ? "bg-[#22c55e]/5 border-[#22c55e]/10"
-                      : "bg-[#ef4444]/5 border-[#ef4444]/10"
-                  }`}
-                >
-                  <div className="text-xs text-[#a1a1aa] mb-1">{s.sector}</div>
+            {sectorsLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16 rounded-xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {sectorPerf.map((s) => (
                   <div
-                    className={`font-mono text-lg font-semibold ${
-                      s.pct >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"
+                    key={s.sector}
+                    className={`rounded-xl p-3 border transition-colors ${
+                      s.avg_change_pct >= 0
+                        ? "bg-[#22c55e]/5 border-[#22c55e]/10"
+                        : "bg-[#ef4444]/5 border-[#ef4444]/10"
                     }`}
                   >
-                    {s.pct >= 0 ? "+" : ""}
-                    {s.pct.toFixed(1)}%
+                    <div className="text-xs text-[#a1a1aa] mb-1">{s.sector}</div>
+                    <div
+                      className={`font-mono text-lg font-semibold ${
+                        s.avg_change_pct >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"
+                      }`}
+                    >
+                      {s.avg_change_pct >= 0 ? "+" : ""}
+                      {s.avg_change_pct.toFixed(1)}%
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -214,35 +215,35 @@ export default function DashboardPage() {
             </Link>
           </CardHeader>
           <CardContent>
-            <div className="space-y-1">
-              {topGainers.map((stock, i) => (
-                <div
-                  key={stock.symbol}
-                  className="flex items-center justify-between py-2.5 px-3 rounded-lg hover:bg-white/3 transition-colors row-enter"
-                  style={{ animationDelay: `${i * 50}ms` }}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-[#71717a] font-mono w-4">
-                      {i + 1}
-                    </span>
-                    <div>
-                      <div className="text-sm font-semibold text-[#fafafa]">
-                        {stock.symbol}
-                      </div>
-                      <div className="text-[10px] text-[#71717a]">
-                        {stock.sector}
+            {gainersLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {topGainers.map((stock, i) => (
+                  <div
+                    key={stock.symbol}
+                    className="flex items-center justify-between py-2.5 px-3 rounded-lg hover:bg-white/3 transition-colors row-enter"
+                    style={{ animationDelay: `${i * 50}ms` }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-[#71717a] font-mono w-4">{i + 1}</span>
+                      <div>
+                        <div className="text-sm font-semibold text-[#fafafa]">{stock.symbol}</div>
+                        <div className="text-[10px] text-[#71717a]">{stock.sector}</div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-sm text-[#fafafa]">
+                        ₹{stock.ltp.toLocaleString("en-IN")}
+                      </span>
+                      <ChangeBadge value={stock.change_pct} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm text-[#fafafa]">
-                      ₹{stock.ltp.toLocaleString("en-IN")}
-                    </span>
-                    <ChangeBadge value={stock.change_pct} />
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -260,35 +261,35 @@ export default function DashboardPage() {
             </Link>
           </CardHeader>
           <CardContent>
-            <div className="space-y-1">
-              {topLosers.map((stock, i) => (
-                <div
-                  key={stock.symbol}
-                  className="flex items-center justify-between py-2.5 px-3 rounded-lg hover:bg-white/3 transition-colors row-enter"
-                  style={{ animationDelay: `${i * 50}ms` }}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-[#71717a] font-mono w-4">
-                      {i + 1}
-                    </span>
-                    <div>
-                      <div className="text-sm font-semibold text-[#fafafa]">
-                        {stock.symbol}
-                      </div>
-                      <div className="text-[10px] text-[#71717a]">
-                        {stock.sector}
+            {losersLoading ? (
+              <div className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {topLosers.map((stock, i) => (
+                  <div
+                    key={stock.symbol}
+                    className="flex items-center justify-between py-2.5 px-3 rounded-lg hover:bg-white/3 transition-colors row-enter"
+                    style={{ animationDelay: `${i * 50}ms` }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-[#71717a] font-mono w-4">{i + 1}</span>
+                      <div>
+                        <div className="text-sm font-semibold text-[#fafafa]">{stock.symbol}</div>
+                        <div className="text-[10px] text-[#71717a]">{stock.sector}</div>
                       </div>
                     </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-sm text-[#fafafa]">
+                        ₹{stock.ltp.toLocaleString("en-IN")}
+                      </span>
+                      <ChangeBadge value={stock.change_pct} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm text-[#fafafa]">
-                      ₹{stock.ltp.toLocaleString("en-IN")}
-                    </span>
-                    <ChangeBadge value={stock.change_pct} />
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -306,9 +307,7 @@ export default function DashboardPage() {
               <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center">
                 <action.icon className="w-5 h-5 text-[#6366f1]" />
               </div>
-              <span className="text-sm font-medium text-[#fafafa]">
-                {action.label}
-              </span>
+              <span className="text-sm font-medium text-[#fafafa]">{action.label}</span>
             </div>
           </Link>
         ))}

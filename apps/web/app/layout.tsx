@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import { QueryProvider } from "@/providers/query-provider";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -51,7 +52,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-screen bg-[#09090b] font-sans antialiased">
-        {children}
+        <QueryProvider>
+          {children}
+        </QueryProvider>
         <Toaster
           theme="dark"
           position="bottom-right"
@@ -64,6 +67,7 @@ export default function RootLayout({
           }}
         />
       </body>
+
     </html>
   );
 }

@@ -9,6 +9,9 @@ router = APIRouter()
 market_data = MarketDataService()
 scanner = ScannerEngine(market_data)
 
+# Index names to include in the market strip
+_INDEX_NAMES = {"NIFTY 50", "NIFTY BANK", "SENSEX", "INDIA VIX"}
+
 
 @router.get("/day-gainers")
 async def get_day_gainers(
@@ -70,3 +73,24 @@ async def get_sector_rotation():
         return {"data": data, "count": len(data), "scanner": "sector-rotation"}
     except Exception as e:
         return {"data": [], "count": 0, "error": str(e)}
+
+
+@router.get("/market-stats")
+async def get_market_stats():
+    """Fetch normalized index data: NIFTY 50, BANK NIFTY, SENSEX, INDIA VIX."""
+    try:
+        raw = await market_data.get_market_stats()
+        items = raw.get("data", []) if isinstance(raw, dict) else []
+        indices = [
+            {
+                "name": item.get("index", ""),
+                "value": item.get("last", 0),
+                "change": item.get("variation", 0),
+                "pct": item.get("percentChange", 0),
+            }
+            for item in items
+            if item.get("index") in _INDEX_NAMES
+        ]
+        return {"indices": indices}
+    except Exception as e:
+        return {"indices": [], "error": str(e)}
